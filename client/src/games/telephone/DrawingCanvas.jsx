@@ -25,7 +25,8 @@ const TOOLS = [
  * terminé ou remplissage. Les opérations déjà faites sont gardées dans un canvas en mémoire :
  * un nouveau trait ne redessine pas tout le dessin (les remplissages coûtent cher).
  */
-export default function DrawingCanvas({ strokes, onChange, disabled = false, layout = 'desktop' }) {
+export default function DrawingCanvas({ strokes, onChange, onLive, disabled = false, layout = 'desktop' }) {
+  const liveAt = useRef(0);           // dernier aperçu envoyé du trait en cours
   const mobile = layout === 'mobile';
   const canvasRef = useRef(null);
   const areaRef = useRef(null);       // (mobile) place disponible pour la toile
@@ -165,6 +166,8 @@ export default function DrawingCanvas({ strokes, onChange, disabled = false, lay
       ctx.stroke();
       stroke.p.push(x, y);
     }
+    // Jeu en direct : les autres voient le trait pendant qu'il se dessine
+    if (onLive && Date.now() - liveAt.current > 90) { liveAt.current = Date.now(); onLive(stroke); }
   };
 
   const onPointerUp = (e) => {

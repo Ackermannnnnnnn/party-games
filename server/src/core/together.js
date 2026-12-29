@@ -12,6 +12,7 @@ const FORCED = {
   blindtest: { playMode: 'local', oral: true },
   bombparty: { oral: true },
   codenames: { oral: true },
+  dessin: { oral: true },
   whoisit: { oral: true, questions: 'both' },
 };
 

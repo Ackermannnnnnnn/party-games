@@ -27,6 +27,7 @@ export const GAME_LABELS = {
   imposter: "Jeu de l'imposteur", quiz: 'Quiz culture G', petitbac: 'Petit Bac', werewolf: 'Loup-Garou',
   telephone: 'Gartic Phone', bombparty: 'BombParty', cemantix: 'Cémantix', codenames: 'Codenames', blindtest: 'Blind Test', liarsbar: "Liar's Bar", whoisit: 'Qui est-ce ?', prophunt: 'Prop Hunt',
   mimes: 'Mimes et mots', front: 'Sur le front', verite: 'Action ou vérité',
+  dessin: 'Dessine, devine', bluff: 'Le Bluff', quidenous: 'Qui de nous ?', des: 'Dés menteurs',
 };
 
 const CHAR_NAMES = new Map(CHARACTERS.map((c) => [c.id, c.name]));
@@ -35,6 +36,7 @@ const CHAR_NAMES = new Map(CHARACTERS.map((c) => [c.id, c.name]));
 export const FINAL_PHASES = {
   quiz: 'PODIUM', blindtest: 'PODIUM', petitbac: 'PODIUM', bombparty: 'GAME_OVER', codenames: 'GAME_OVER',
   werewolf: 'GAME_OVER', imposter: 'RESULTS', telephone: 'ALBUM', cemantix: 'REVEAL', liarsbar: 'GAME_OVER', whoisit: 'GAME_OVER', prophunt: 'GAME_OVER', mimes: 'GAME_OVER', front: 'GAME_OVER', verite: 'GAME_OVER',
+  dessin: 'GAME_OVER', bluff: 'GAME_OVER', quidenous: 'GAME_OVER', des: 'GAME_OVER',
 };
 
 // ───────────────────────── Construction du récap ─────────────────────────
@@ -157,6 +159,10 @@ const EXTRACTORS = {
   verite(g, pub) {
     return { ranking: pub.ranking.map((r) => ({ id: r.id, score: r.score, detail: `${r.verite} vérité(s) · ${r.action} action(s) · ${r.refus} refus` })), recap: {} };
   },
+  dessin(g, pub) { return { ranking: pub.ranking.map((r) => ({ id: r.id, score: r.score })), recap: { words: g.gallery.map((x) => ({ by: x.by, word: x.word, found: x.found })) } }; },
+  bluff(g, pub) { return { ranking: pub.ranking.map((r) => ({ id: r.id, score: r.score, detail: `${g.fooled.get(r.id) || 0} joueur(s) piégé(s)` })), recap: {} }; },
+  quidenous(g, pub) { return { ranking: pub.ranking.map((r) => ({ id: r.id, score: r.score, detail: `désigné ${g.named.get(r.id) || 0} fois` })), recap: {} }; },
+  des(g, pub) { return { winnerId: pub.ranking[0]?.id || null, ranking: pub.ranking.map((r) => ({ id: r.id, score: null })), recap: { rounds: pub.round } }; },
   prophunt(g, pub) {
     const top = (pub.ranking || [])[0];
     return {

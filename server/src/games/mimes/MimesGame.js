@@ -1,4 +1,5 @@
 import { BaseGame } from '../../core/BaseGame.js';
+import { customCards } from '../kit/TableGame.js';
 import { cardsFor, cleanCategories, listCategories } from './words.js';
 
 /**
@@ -44,6 +45,8 @@ export class MimesGame extends BaseGame {
   constructor(room, options = {}) {
     super(room, options);
     this.options = MimesGame.sanitize(options);
+    this.mine = customCards(options?.custom);
+    this.onlyMine = options?.customOnly === true && this.mine.length >= 10;
     this.team = new Map();       // playerId → n° d'équipe
     this._reset();
   }
@@ -84,7 +87,10 @@ export class MimesGame extends BaseGame {
 
   // ───────── Déroulement ─────────
   _begin() {
-    this.deck = this.shuffle(cardsFor(this.options.categories)).slice(0, this.options.cards);
+    // les cartes écrites par l'hôte passent en premier, puis le paquet est complété
+    const own = this.shuffle(this.mine).map((w) => ({ w, c: 'perso', icon: '✍️' }));
+    const base = this.onlyMine ? [] : this.shuffle(cardsFor(this.options.categories));
+    this.deck = this.shuffle([...own, ...base].slice(0, this.options.cards));
     this.scores = Array.from({ length: this.teamsN }, () => this.options.modes.map(() => 0));
     this.nextIn = Array(this.teamsN).fill(0);
     this.roundIdx = 0;

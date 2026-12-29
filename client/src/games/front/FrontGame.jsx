@@ -5,7 +5,7 @@ import { socket } from '../../lib/socket.js';
 import { playBonus, playFail, playSuccess, playTurnChime } from '../../hooks/useSounds.js';
 import Avatar from '../../components/Avatar.jsx';
 import { serverNow } from '../blindtest/audio.js';
-import { Chrono, EndButtons, HostLink, Ranking, useSeconds, useTable } from '../kit/kit.jsx';
+import { Chrono, EndButtons, HostLink, Ranking, useSeconds, useTable, joinNames } from '../kit/kit.jsx';
 import { askTilt, useTilt } from './tilt.js';
 
 const act = (type, payload) => api.gameAction(type, payload);
@@ -154,7 +154,7 @@ function Over({ p, playerId, isHost }) {
   const w = p.ranking.filter((r) => r.score === top?.score && r.score > 0);
   return (
     <>
-      <p className="font-display text-5xl text-slate-50">{w.length ? `${w.map((r) => r.pseudo).join(' et ')} ${w.length > 1 ? 'gagnent' : 'gagne'} !` : 'Partie terminée'}</p>
+      <p className="font-display text-5xl text-slate-50">{w.length ? `${joinNames(w.map((r) => r.pseudo))} ${w.length > 1 ? 'gagnent' : 'gagne'} !` : 'Partie terminée'}</p>
       <Ranking rows={p.ranking} playerId={playerId} />
       <EndButtons isHost={isHost} />
     </>

@@ -1,10 +1,11 @@
 import { useGameOptions } from '../../hooks/useGameOptions.js';
-import { Categories, Choices, Start, useManifest } from '../kit/kit.jsx';
+import { Categories, Choices, CustomCards, Start, useCustomCards, useManifest } from '../kit/kit.jsx';
 
 const DEFAULTS = { teams: 2, turnSec: 45, cards: 30, modes: ['decrire', 'mot', 'mime'], categories: [] };
 
 export default function MimesOptions({ playerCount, onStart }) {
   const m = useManifest('mimes');
+  const cards = useCustomCards('mimes');
   const [o, setO, isHost] = useGameOptions('mimes', DEFAULTS);
   if (!m) return <p className="text-sm text-slate-400">Chargement des options…</p>;
   const set = (k) => (v) => setO((c) => ({ ...c, [k]: v }));
@@ -19,7 +20,8 @@ export default function MimesOptions({ playerCount, onStart }) {
       </div>
       <Categories list={m.categories} value={o.categories} onChange={set('categories')} disabled={!isHost} />
       {o.teams > Math.floor(playerCount / 2) && playerCount >= 4 && <p className="text-xs text-amber-200">Il faut deux joueurs par équipe : vous jouerez à {Math.floor(playerCount / 2)} équipes.</p>}
-      <Start isHost={isHost} disabled={playerCount < 4} onClick={() => onStart(o)}>Faire les équipes</Start>
+      <CustomCards cards={cards} isHost={isHost} min={10} help="Un mot ou une expression par ligne : prénoms de la bande, souvenirs, blagues entre vous…" placeholder={'Le chat des voisins\nLa soirée au bord du lac'} />
+      <Start isHost={isHost} disabled={playerCount < 4} onClick={() => onStart({ ...o, ...cards.payload })}>Faire les équipes</Start>
     </div>
   );
 }

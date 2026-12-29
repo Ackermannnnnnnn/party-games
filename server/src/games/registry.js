@@ -13,6 +13,10 @@ import { PropHuntGame } from './prophunt/PropHuntGame.js';
 import { MimesGame } from './mimes/MimesGame.js';
 import { FrontGame } from './front/FrontGame.js';
 import { VeriteGame } from './verite/VeriteGame.js';
+import { DessinGame } from './dessin/DessinGame.js';
+import { BluffGame } from './bluff/BluffGame.js';
+import { QuiDeNousGame } from './quidenous/QuiDeNousGame.js';
+import { DesGame } from './des/DesGame.js';
 
 export const GAMES = {
   [ImposterGame.id]: ImposterGame,
@@ -30,6 +34,10 @@ export const GAMES = {
   [MimesGame.id]: MimesGame,
   [FrontGame.id]: FrontGame,
   [VeriteGame.id]: VeriteGame,
+  [DessinGame.id]: DessinGame,
+  [BluffGame.id]: BluffGame,
+  [QuiDeNousGame.id]: QuiDeNousGame,
+  [DesGame.id]: DesGame,
 };
 
 export function getGameClass(gameId) {

@@ -28,6 +28,15 @@ import FrontGame        from './front/FrontGame.jsx';
 import FrontOptions     from './front/FrontOptions.jsx';
 import VeriteGame       from './verite/VeriteGame.jsx';
 import VeriteOptions    from './verite/VeriteOptions.jsx';
+import DessinGame       from './dessin/DessinGame.jsx';
+import DessinOptions    from './dessin/DessinOptions.jsx';
+import BluffGame        from './bluff/BluffGame.jsx';
+import BluffOptions     from './bluff/BluffOptions.jsx';
+import QuiDeNousGame    from './quidenous/QuiDeNousGame.jsx';
+import QuiDeNousOptions from './quidenous/QuiDeNousOptions.jsx';
+import DesGame          from './des/DesGame.jsx';
+import DesOptions       from './des/DesOptions.jsx';
+import { LIBRARY }      from './library.js';
 
 /**
  * together : ce qui change quand tout le monde est dans la même pièce (mode Réunis)
@@ -185,7 +194,49 @@ export const GAMES = {
     Component: VeriteGame,
     OptionsComp: VeriteOptions,
   },
+  dessin: {
+    id: 'dessin',
+    label: 'Dessine, devine',
+    icon: '🖍️',
+    description: 'Un joueur dessine en direct, les autres devinent le plus vite possible.',
+    together: 'Le dessin s\'affiche en grand, on crie la réponse et le dessinateur désigne le gagnant.',
+    minPlayers: 2,
+    Component: DessinGame,
+    OptionsComp: DessinOptions,
+  },
+  bluff: {
+    id: 'bluff',
+    label: 'Le Bluff',
+    icon: '🤥',
+    description: 'Des faits vrais mais incroyables : invente une fausse réponse et piège les autres.',
+    together: 'La phrase et les réponses s\'affichent en grand, on invente et on vote sur son téléphone.',
+    minPlayers: 2,
+    Component: BluffGame,
+    OptionsComp: BluffOptions,
+  },
+  quidenous: {
+    id: 'quidenous',
+    label: 'Qui de nous ?',
+    icon: '👉',
+    description: 'Votez en secret : qui de vous finirait dans une téléréalité ? Et tu préfères quoi ?',
+    together: 'La question s\'affiche en grand, chacun vote en secret, puis on s\'explique.',
+    minPlayers: 3,
+    Component: QuiDeNousGame,
+    OptionsComp: QuiDeNousOptions,
+  },
+  des: {
+    id: 'des',
+    label: 'Dés menteurs',
+    icon: '🎲',
+    description: 'Cache tes dés, fais monter les annonces et crie « Menteur ! » au bon moment.',
+    together: 'Tes dés restent cachés sur ton téléphone, les annonces s\'affichent pour tous.',
+    minPlayers: 2,
+    Component: DesGame,
+    OptionsComp: DesOptions,
+  },
 };
+
+for (const [id, info] of Object.entries(LIBRARY)) Object.assign(GAMES[id], info);
 
 export const GAME_LIST = Object.values(GAMES);
 

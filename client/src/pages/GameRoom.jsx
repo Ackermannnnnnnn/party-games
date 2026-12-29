@@ -8,6 +8,7 @@ import { GAMES, GAME_LIST, getGame } from '../games/registry.js';
 import { Identity } from './Home.jsx';
 import Avatar from '../components/Avatar.jsx';
 import InvitePanel from '../components/InvitePanel.jsx';
+import { FILTERS } from '../games/library.js';
 import TogetherCard from '../components/TogetherCard.jsx';
 import MatchProgress from '../components/MatchProgress.jsx';
 import { PartyBar, PartyBoard, PartyBuilder } from '../components/Party.jsx';
@@ -36,7 +37,7 @@ export default function GameRoom() {
   return (
     <div className="mt-2 sm:mt-4 lg:grid lg:grid-cols-[1fr_300px] lg:gap-4">
       {/* Bandeau de la room : code à partager, joueurs, quitter */}
-      <div className="card !py-3 !px-3 sm:!px-4 flex items-center gap-3 mb-3 lg:mb-4 lg:col-span-2">
+      <div className="card !py-3 !px-3 sm:!px-4 flex items-center gap-2 sm:gap-3 mb-3 lg:mb-4 lg:col-span-2">
         <button onClick={() => setInviting(true)} className="ticket group" style={{ minHeight: 0 }} title="Inviter : QR code et lien">
           <span className="ticket-code text-xl sm:text-2xl">{room.code}</span>
           <span className="rounded-lg bg-black/10 px-2 py-1 text-xs font-semibold group-hover:bg-black/15 transition">
@@ -52,9 +53,9 @@ export default function GameRoom() {
         <p className="hidden md:block text-sm text-slate-400 truncate">
           {inGame ? `${getGame(room.gameId)?.icon || ''} ${getGame(room.gameId)?.label || ''}` : `${room.players.length} joueur${room.players.length > 1 ? 's' : ''} dans la room`}
         </p>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
           {inGame && isHost && <StopGameButton />}
-          <button onClick={leave} className="btn btn-ghost text-sm !px-3 !py-2 !min-h-0">
+          <button onClick={leave} className="btn btn-ghost text-sm !px-2.5 sm:!px-3 !py-2 !min-h-0">
             Quitter
           </button>
         </div>
@@ -126,7 +127,7 @@ function StopGameButton() {
     <button
       type="button"
       onClick={() => { if (confirm) { api.stopGame(); setConfirm(false); } else setConfirm(true); }}
-      className={`btn text-sm !px-3 !py-2 !min-h-0 whitespace-nowrap ${confirm ? 'bg-rose-500 hover:bg-rose-600 text-white' : 'btn-ghost'}`}
+      className={`btn text-sm !px-2.5 sm:!px-3 !py-2 !min-h-0 whitespace-nowrap ${confirm ? 'bg-rose-500 hover:bg-rose-600 text-white' : 'btn-ghost'}`}
       title="Arrêter la partie pour tout le monde et revenir à la salle d'attente"
     >
       {confirm ? 'Confirmer ?' : <><span className="sm:hidden">Arrêter</span><span className="hidden sm:inline">Arrêter la partie</span></>}
@@ -151,10 +152,18 @@ function TabBtn({ active, onClick, children }) {
 
 function Lobby({ room, isHost }) {
   const [building, setBuilding] = useState(false);
+  const [filter, setFilter] = useState('tous');
   const party = room.party;
   const selectedId = room.selectedGameId || 'imposter';
   const selected = getGame(selectedId);
   const OptionsComp = selected?.OptionsComp;
+
+  const shown = GAME_LIST.filter((g) => filter === 'tous' || g.tags.includes(filter));
+  const surprise = () => {
+    const ok = shown.filter((g) => g.id !== selectedId && room.players.length >= g.minPlayers);
+    const pick = ok[Math.floor(Math.random() * ok.length)];
+    if (pick) api.setGame(pick.id);
+  };
 
   const enoughPlayers = selected ? room.players.length >= selected.minPlayers : false;
 
@@ -177,8 +186,15 @@ function Lobby({ room, isHost }) {
           </div>
           <button type="button" className="btn btn-ghost shrink-0 text-sm !px-3 !py-2 !min-h-0" onClick={() => setBuilding(true)}>🎉 Mode soirée</button>
         </div>
+        <div className="flex gap-1.5 overflow-x-auto pb-3 -mx-1 px-1 sm:flex-wrap sm:overflow-visible" role="group" aria-label="Filtrer les jeux">
+          <button type="button" onClick={surprise} style={{ minHeight: 0 }} className="shrink-0 rounded-full px-3 py-1.5 text-sm font-semibold text-token ring-1 ring-token/40 hover:bg-token/10">Au hasard</button>
+          {FILTERS.map((f) => (
+            <button key={f.id} type="button" onClick={() => setFilter(f.id)} aria-pressed={filter === f.id} style={{ minHeight: 0 }}
+              className={`shrink-0 rounded-full px-3 py-1.5 text-sm font-semibold transition ${filter === f.id ? 'bg-slate-100 text-slate-900' : 'bg-white/[0.05] text-slate-300 hover:text-white'}`}>{f.label}</button>
+          ))}
+        </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-          {GAME_LIST.map((g) => {
+          {shown.map((g) => {
             const active = g.id === selectedId;
             const tooFew = room.players.length < g.minPlayers;
             return (
@@ -221,6 +237,10 @@ function Lobby({ room, isHost }) {
               {room.together && selected.together && <p className="mt-1.5 text-sm text-token">{selected.together}</p>}
             </div>
           </div>
+          <details key={selected.id} className="mb-4 rounded-xl bg-white/[0.03] ring-1 ring-white/[0.06] px-3 py-2.5">
+            <summary className="cursor-pointer text-sm font-semibold text-slate-200">Comment jouer <span className="font-normal text-slate-400">· {selected.time}</span></summary>
+            <ul className="mt-2 space-y-1.5 list-disc pl-5 text-sm text-slate-300">{selected.rules.map((r) => <li key={r}>{r}</li>)}</ul>
+          </details>
           {OptionsComp && (
             <OptionsComp
               isHost={isHost}

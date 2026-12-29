@@ -67,6 +67,51 @@ export function Categories({ list, value, onChange, disabled }) {
   return <Choices label={value.length ? 'Catégories' : 'Catégories (aucune choisie : toutes)'} value={value} items={list} onChange={toggle} disabled={disabled} />;
 }
 
+/** Cartes écrites par l'hôte : gardées sur son appareil, envoyées au lancement de la partie. */
+export function useCustomCards(gameId) {
+  const key = `cartes:${gameId}`;
+  const [state, setState] = useState(() => { try { return { text: '', only: false, ...JSON.parse(localStorage.getItem(key) || '{}') }; } catch { return { text: '', only: false }; } });
+  const save = (next) => { setState(next); try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* stockage plein */ } };
+  const count = state.text.split('\n').filter((l) => l.trim()).length;
+  return { ...state, count, save, payload: { custom: state.text, customOnly: state.only } };
+}
+
+export function CustomCards({ cards, isHost, help, placeholder, min = 1 }) {
+  if (!isHost) return null;
+  const missing = cards.only && cards.count < min;
+  return (
+    <details className="rounded-xl bg-white/[0.03] ring-1 ring-white/[0.06] px-3 py-2.5">
+      <summary className="cursor-pointer text-sm font-semibold text-slate-200">Mes cartes{cards.count > 0 ? ` (${cards.count})` : ''}</summary>
+      <div className="mt-2 space-y-2">
+        <p className="text-xs text-slate-400">{help}</p>
+        <textarea value={cards.text} onChange={(e) => cards.save({ text: e.target.value.slice(0, 20000), only: cards.only })} rows={5} placeholder={placeholder} aria-label="Mes cartes, une par ligne"
+          className="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-base outline-none" />
+        <label className="flex items-center gap-2 text-sm text-slate-300">
+          <input type="checkbox" checked={cards.only} onChange={(e) => cards.save({ text: cards.text, only: e.target.checked })} className="w-5 h-5 accent-brand" /> Jouer seulement avec mes cartes
+        </label>
+        {missing && <p className="text-xs text-amber-200">Il en faut au moins {min} pour jouer sans les cartes du jeu.</p>}
+      </div>
+    </details>
+  );
+}
+
+/** « Moh, Lina et Yanis » */
+export const joinNames = (list) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} et ${list.at(-1)}` : list[0] || '');
+
+/** Rangée d'avatars : qui a déjà répondu. */
+export function Waiting({ players, doneIds, label }) {
+  const done = new Set(doneIds);
+  const list = players.filter((p) => p.here !== false);
+  return (
+    <div className="text-center">
+      {label && <p className="text-sm text-slate-400 mb-2">{label}</p>}
+      <div className="flex flex-wrap justify-center gap-2">
+        {list.map((p) => <span key={p.id} title={p.pseudo} className={`rounded-full transition ${done.has(p.id) ? 'ring-2 ring-emerald-400' : 'opacity-35'}`}><Avatar id={p.avatar} size="sm" /></span>)}
+      </div>
+    </div>
+  );
+}
+
 export function Ranking({ rows, playerId, unit = '' }) {
   return (
     <ol className="max-w-lg mx-auto w-full space-y-1.5 text-left">

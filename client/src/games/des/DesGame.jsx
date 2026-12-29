@@ -1,0 +1,146 @@
+import { useEffect, useState } from 'react';
+import { motion } from 'framer-motion';
+import { api } from '../../hooks/useSocket.js';
+import { playBonus, playFail, playSuccess, playTurnChime } from '../../hooks/useSounds.js';
+import { socket } from '../../lib/socket.js';
+import Avatar from '../../components/Avatar.jsx';
+import { Chrono, EndButtons, HostLink, useTable } from '../kit/kit.jsx';
+
+const act = (type, payload) => api.gameAction(type, payload);
+const PIPS = { 1: [[50, 50]], 2: [[27, 27], [73, 73]], 3: [[25, 25], [50, 50], [75, 75]], 4: [[27, 27], [73, 27], [27, 73], [73, 73]], 5: [[25, 25], [75, 25], [50, 50], [25, 75], [75, 75]], 6: [[27, 22], [73, 22], [27, 50], [73, 50], [27, 78], [73, 78]] };
+const NAME = { 1: 'as', 2: 'deux', 3: 'trois', 4: 'quatre', 5: 'cinq', 6: 'six' };
+
+/** Un dé. `hit` : il compte pour l'annonce. */
+export function Die({ v, size = 44, hit, dim }) {
+  return (
+    <svg viewBox="0 0 100 100" width={size} height={size} role="img" aria-label={NAME[v]} className={`shrink-0 transition ${dim ? 'opacity-30' : ''}`}>
+      <rect x="4" y="4" width="92" height="92" rx="20" fill={hit ? '#ffc93c' : '#f8fafc'} />
+      {PIPS[v].map(([x, y]) => <circle key={`${x}-${y}`} cx={x} cy={y} r="9.5" fill={v === 1 ? '#e11d48' : '#1e1b2e'} />)}
+    </svg>
+  );
+}
+
+const Bid = ({ b, size = 36, text = 'text-3xl' }) => <span className={`inline-flex items-center gap-2 font-display ${text}`}>{b.count} × <Die v={b.face} size={size} /></span>;
+
+export default function DesGame() {
+  const t = useTable();
+  const { p, playerId, speaker } = t;
+  const mine = p?.turnId === playerId;
+  useEffect(() => { if (mine) { playTurnChime(); navigator.vibrate?.(120); } }, [mine, p?.round]);
+  useEffect(() => {
+    const on = (e) => { if (e?.type === 'dice' && speaker) (e.payload.ok ? playSuccess : playFail)(); };
+    socket.on('game:event', on);
+    return () => socket.off('game:event', on);
+  }, [speaker]);
+  useEffect(() => { if (speaker && p?.phase === 'GAME_OVER') playBonus(); }, [p?.phase]);
+  if (!p) return null;
+  if (p.phase === 'GAME_OVER') return <Over {...t} />;
+  return (
+    <div className="card !p-4 sm:!p-6 space-y-5">
+      <div className="flex items-center justify-between"><p className="text-sm text-slate-400">Manche {p.round} · {p.total} dés sur la table</p>{p.phase === 'BID' && <Chrono endsAt={p.endsAt} />}</div>
+      {p.phase === 'BID' ? <Bidding {...t} mine={mine} /> : <Reveal {...t} />}
+    </div>
+  );
+}
+
+function Seats({ p, playerId, tv }) {
+  return (
+    <ul className={`grid gap-2 ${tv ? 'grid-cols-4 gap-3' : 'grid-cols-2 sm:grid-cols-4'}`}>
+      {p.players.map((x) => (
+        <li key={x.id} className={`flex items-center gap-2 rounded-xl px-2.5 py-2 ring-1 ${p.turnId === x.id ? 'bg-token/15 ring-token' : 'bg-white/[0.04] ring-white/[0.06]'} ${x.dice ? '' : 'opacity-35'}`}>
+          <Avatar id={x.avatar} size={tv ? 'md' : 'sm'} />
+          <div className="min-w-0"><p className={`truncate font-semibold ${tv ? 'text-xl' : 'text-sm'}`}>{x.pseudo}{x.id === playerId ? ' (toi)' : ''}</p><p className="flex gap-1 mt-1" aria-label={`${x.dice} dés`}>{x.dice ? Array.from({ length: x.dice }, (_, i) => <span key={i} className={`${tv ? 'w-4 h-4' : 'w-2.5 h-2.5'} rounded-[3px] bg-slate-300`} />) : <span className="text-xs">éliminé</span>}</p></div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Bidding({ p, priv, person, mine, playerId, tv, isHost }) {
+  const last = p.bid;
+  return (
+    <>
+      <div className="text-center min-h-[6rem] flex flex-col items-center justify-center gap-1">
+        {last ? <><p className={`${tv ? 'text-2xl' : ''} text-slate-300`}><strong>{person(last.id).pseudo}</strong> annonce au moins</p><motion.div key={`${last.count}-${last.face}`} initial={{ scale: 0.7 }} animate={{ scale: 1 }}><Bid b={last} size={tv ? 110 : 56} text={tv ? 'text-8xl' : 'text-5xl'} /></motion.div></> : <p className={`${tv ? 'text-3xl' : 'text-xl'} text-slate-200`}><strong>{person(p.turnId).pseudo}</strong> ouvre les annonces</p>}
+        {last && !mine && <p className={`${tv ? 'text-2xl' : ''} text-slate-300`}>Au tour de <strong className="text-token">{person(p.turnId).pseudo}</strong></p>}
+      </div>
+      {priv.dice?.length > 0 && (
+        <div className="rounded-2xl bg-white/[0.04] p-3 text-center"><p className="text-xs text-slate-400 mb-2">Tes dés, à ne montrer à personne</p><div className="flex flex-wrap justify-center gap-2">{priv.dice.map((d, i) => <Die key={i} v={d} size={52} />)}</div></div>
+      )}
+      {mine && <BidForm p={p} last={last} />}
+      <Seats p={p} playerId={playerId} tv={tv} />
+      <HostLink show={isHost && !mine} onClick={() => act('skip')}>Jouer à la place de {person(p.turnId).pseudo}</HostLink>
+    </>
+  );
+}
+
+function BidForm({ p, last }) {
+  const wild = p.options.wild;
+  const first = last ? (p.mins[last.face - 1] <= p.total ? last.face : 6) : 2;
+  const [face, setFace] = useState(first);
+  const min = p.mins[face - 1];
+  const [count, setCount] = useState(min);
+  useEffect(() => { setFace(first); setCount(p.mins[first - 1]); }, [last?.count, last?.face, p.round]);
+  const pick = (f) => { setFace(f); setCount((c) => Math.max(p.mins[f - 1], Math.min(c, p.total))); };
+  const can = count >= min && count <= p.total;
+  return (
+    <div className="space-y-3">
+      <div className="flex justify-center gap-1.5">
+        {[1, 2, 3, 4, 5, 6].map((f) => {
+          const off = p.mins[f - 1] > p.total || (!last && f === 1 && wild);
+          return <button key={f} type="button" disabled={off} onClick={() => pick(f)} aria-pressed={face === f} className={`rounded-xl p-1.5 transition ${face === f ? 'ring-2 ring-token bg-token/20' : ''} disabled:opacity-25`} style={{ minHeight: 0 }}><Die v={f} size={40} /></button>;
+        })}
+      </div>
+      <div className="flex items-center justify-center gap-4">
+        <button type="button" aria-label="Un de moins" className="w-12 h-12 rounded-full bg-white/10 text-2xl font-bold disabled:opacity-30" disabled={count <= min} onClick={() => setCount(count - 1)}>−</button>
+        <Bid b={{ count, face }} size={48} text="text-5xl" />
+        <button type="button" aria-label="Un de plus" className="w-12 h-12 rounded-full bg-white/10 text-2xl font-bold disabled:opacity-30" disabled={count >= p.total} onClick={() => setCount(count + 1)}>+</button>
+      </div>
+      <button type="button" className="btn btn-token w-full !text-lg disabled:opacity-40" disabled={!can} onClick={() => act('bid', { count, face })}>{can ? 'Annoncer' : 'Impossible de monter plus haut'}</button>
+      {last && (
+        <div className={`grid gap-2 ${p.options.exact ? 'grid-cols-2' : ''}`}>
+          <button type="button" className="btn bg-rose-500 hover:bg-rose-600 text-white" onClick={() => act('liar')}>Menteur !</button>
+          {p.options.exact && <button type="button" className="btn btn-ghost" onClick={() => act('exact')}>Pile !</button>}
+        </div>
+      )}
+      {wild && <p className="text-center text-xs text-slate-400">Les <span className="text-rose-300 font-semibold">1</span> comptent pour toutes les valeurs.</p>}
+    </div>
+  );
+}
+
+function Reveal({ p, person, playerId, tv, isHost }) {
+  const r = p.result;
+  const counts = (d) => d === r.bid.face || (p.options.wild && r.bid.face !== 1 && d === 1);
+  const caller = person(r.callerId).pseudo; const bidder = person(r.bid.id).pseudo;
+  const verdict = r.exact
+    ? (r.loserId ? `Raté : ${caller} perd un dé.` : r.gainId ? `Pile ! ${caller} récupère un dé.` : `Pile ! Bien vu, ${caller}.`)
+    : r.loserId === r.callerId ? `L'annonce était vraie : ${caller} perd un dé.` : `C'était un mensonge : ${bidder} perd un dé.`;
+  return (
+    <div className="space-y-4">
+      <div className="text-center space-y-1">
+        <p className={`${tv ? 'text-2xl' : ''} text-slate-300`}>{caller} {r.exact ? 'dit « Pile ! »' : 'crie « Menteur ! »'} sur l'annonce de {bidder}</p>
+        <p className="flex flex-wrap items-center justify-center gap-3"><Bid b={r.bid} size={44} text="text-4xl" /><span className={`font-display text-4xl ${r.real >= r.bid.count ? 'text-emerald-300' : 'text-rose-300'}`}>→ il y en a {r.real}</span></p>
+        <p className={`font-semibold ${tv ? 'text-3xl' : 'text-xl'} text-token`}>{verdict}{r.eliminated ? ` ${person(r.loserId).pseudo} est éliminé.` : ''}</p>
+      </div>
+      <ul className={`grid gap-2 ${tv ? 'grid-cols-2' : 'sm:grid-cols-2'}`}>
+        {p.players.filter((x) => x.shown.length).map((x) => (
+          <li key={x.id} className="flex items-center gap-2 rounded-xl bg-white/[0.04] px-3 py-2"><Avatar id={x.avatar} size="sm" /><span className="w-20 truncate text-sm font-semibold">{x.pseudo}</span><span className="flex flex-wrap gap-1">{x.shown.map((d, i) => <Die key={i} v={d} size={tv ? 48 : 30} hit={counts(d)} dim={!counts(d)} />)}</span></li>
+        ))}
+      </ul>
+      {(isHost || p.nextFirst === playerId) && <button type="button" className="btn btn-token w-full" onClick={() => act('next')}>Manche suivante</button>}
+    </div>
+  );
+}
+
+function Over({ p, playerId, isHost }) {
+  return (
+    <div className="card !p-4 sm:!p-6 space-y-5 text-center">
+      <Avatar id={p.ranking[0]?.avatar} size="xl" className="mx-auto" />
+      <p className="font-display text-5xl text-slate-50">{p.ranking[0]?.pseudo} gagne !</p>
+      <ol className="max-w-md mx-auto space-y-1.5 text-left">
+        {p.ranking.map((r, i) => <li key={r.id} className={`flex items-center gap-3 rounded-xl px-3 py-2 ${r.id === playerId ? 'bg-brand/20' : 'bg-white/[0.04]'}`}><span className={`w-6 text-center font-bold ${i ? 'text-slate-400' : 'text-token'}`}>{i + 1}</span><Avatar id={r.avatar} size="sm" /><span className="font-semibold">{r.pseudo}</span></li>)}
+      </ol>
+      <EndButtons isHost={isHost} />
+    </div>
+  );
+}

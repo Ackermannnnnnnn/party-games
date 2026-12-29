@@ -47,3 +47,15 @@ test('appli installable : le manifeste et ses icônes existent', () => {
   const m = JSON.parse(fs.readFileSync(path.join(pub, 'manifest.webmanifest'), 'utf8'));
   for (const i of m.icons) assert.ok(fs.existsSync(path.join(pub, i.src)), i.src);
 });
+
+test('chaque jeu a sa fiche : règles, durée, étiquettes', async () => {
+  const { LIBRARY, FILTERS } = await import('../../client/src/games/library.js');
+  const { GAMES } = await import('../src/games/registry.js');
+  assert.deepEqual(Object.keys(LIBRARY).sort(), Object.keys(GAMES).sort());
+  const tags = new Set(FILTERS.map((f) => f.id));
+  for (const [id, g] of Object.entries(LIBRARY)) {
+    assert.ok(g.rules.length >= 3 && g.time && g.tags.length, id);
+    assert.ok(g.tags.every((t) => tags.has(t)), id);
+    assert.equal(g.tags.includes('duo'), GAMES[id].minPlayers <= 2, `${id} : à deux`);
+  }
+});

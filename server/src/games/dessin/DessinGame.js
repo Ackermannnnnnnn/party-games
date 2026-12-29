@@ -1,0 +1,218 @@
+import { TableGame, customCards } from '../kit/TableGame.js';
+import { cardsFor, cleanCategories, listCategories } from '../mimes/words.js';
+import { matches } from '../blindtest/BlindTestGame.js';
+import { sanitizeStrokes, MAX_STROKES } from '../telephone/drawing.js';
+
+/**
+ * Dessine, devine : un joueur dessine en direct, les autres tapent ce qu'ils reconnaissent.
+ * Mode Réunis (oral) : on crie sa réponse, le dessinateur touche le nom de celui qui a trouvé.
+ * CHOOSE (3 mots au choix) → DRAW → REVEAL → … → GAME_OVER (galerie)
+ *
+ * Le dessin voyage trait par trait (événement « draw ») : le renvoyer en entier à chaque réponse serait trop lourd.
+ */
+const SECS = [60, 80, 100, 120];
+const CHOOSE_MS = 20_000;
+const REVEAL_MS = 8_000;
+const GALLERY = 18;
+const DEFAULTS = { laps: 1, drawSec: 80, hints: true, categories: [], custom: '', customOnly: false };
+
+export class DessinGame extends TableGame {
+  static id = 'dessin';
+  static label = 'Dessine, devine';
+  static minPlayers = 2;
+  static maxPlayers = 14;
+
+  static getOptionsManifest() { return { defaults: DEFAULTS, drawSecs: SECS, categories: listCategories() }; }
+
+  constructor(room, options = {}) {
+    super(room, options);
+    const o = { ...DEFAULTS, ...(options || {}) };
+    this.options = {
+      laps: Math.max(1, Math.min(4, parseInt(o.laps, 10) || 1)),
+      drawSec: SECS.includes(Number(o.drawSec)) ? Number(o.drawSec) : 80,
+      hints: o.hints !== false,
+      categories: cleanCategories(o.categories),
+      oral: o.oral === true,
+    };
+    this.mine = customCards(o.custom, { len: 40 });
+    this.onlyMine = o.customOnly === true && this.mine.length >= 3;
+    this._clear();
+  }
+
+  _clear() {
+    this.queue = []; this.pile = []; this.turn = 0; this.turns = 0;
+    this.drawerId = null; this.choices = []; this.word = null; this.ops = []; this.key = 0;
+    this.found = new Map(); this.feed = []; this.revealed = new Set(); this.endsAt = null; this.gains = {}; this.gallery = [];
+  }
+
+  start() {
+    this.resetTable();
+    this._clear();
+    const ids = this.shuffle(this.here());
+    for (let l = 0; l < this.options.laps; l++) this.queue.push(...ids);
+    this._refill();
+    this._next();
+  }
+
+  _refill() {
+    const own = this.mine.map((w) => ({ w, icon: '✍️' }));
+    this.pile = this.shuffle(this.onlyMine ? own : [...own, ...cardsFor(this.options.categories)]);
+  }
+
+  _next() {
+    this.clearAllTimers();
+    this.drawerId = this.queue.shift() || null;
+    if (!this.drawerId || this.here().length < 2) return this._over();
+    if (this.room.players.get(this.drawerId)?.connected === false) return this._next();
+    this.turn += 1; this.key += 1;
+    this.word = null; this.ops = []; this.found = new Map(); this.feed = []; this.revealed = new Set(); this.gains = {};
+    if (this.pile.length < 3) this._refill();
+    this.choices = this.pile.splice(0, 3);
+    this.until(CHOOSE_MS, () => this._choose(0));
+    this.setPhase('CHOOSE');
+  }
+
+  _choose(i) {
+    if (this.phase !== 'CHOOSE') return;
+    const c = this.choices[i] || this.choices[0];
+    this.word = c.w; this.icon = c.icon;
+    this.startedAt = Date.now();
+    this.until(this.options.drawSec * 1000, () => this._reveal());
+    if (this.options.hints) for (const f of [0.45, 0.65, 0.82]) this.setTimer(this.options.drawSec * 1000 * f, () => this._hint());
+    this.setPhase('DRAW');
+  }
+
+  /** Révèle une lettre de plus (jamais plus du tiers du mot). */
+  _hint() {
+    const letters = [...this.word].map((ch, i) => (/[\p{L}\p{N}]/u.test(ch) ? i : -1)).filter((i) => i >= 0);
+    const left = letters.filter((i) => !this.revealed.has(i));
+    if (this.revealed.size + 1 > letters.length / 3 || !left.length) return;
+    this.revealed.add(this.pickRandom(left));
+    this.room.emitGameState();
+  }
+
+  /** « _ _ u _   _ _ _ » : les espaces, tirets et apostrophes sont visibles. */
+  mask() { return this.word ? [...this.word].map((ch, i) => (/[\p{L}\p{N}]/u.test(ch) && !this.revealed.has(i) ? '_' : ch)) : null; }
+
+  _frac() { return Math.max(0, Math.min(1, (this.endsAt - Date.now()) / (this.options.drawSec * 1000))); }
+
+  _hit(id) {
+    const pts = 50 + Math.round(100 * this._frac());
+    this.found.set(id, pts);
+    this.add(id, pts); this.gains[id] = pts;
+    this.room.broadcast('game:event', { type: 'found', payload: { id } });
+  }
+
+  _guessers() { return this.here().filter((id) => id !== this.drawerId); }
+
+  _reveal() {
+    if (this.phase !== 'DRAW') return;
+    const n = Math.max(1, this._guessers().length);
+    if (this.found.size) {
+      const pts = this.options.oral ? 75 : Math.round((150 * Math.min(this.found.size, n)) / n);
+      this.add(this.drawerId, pts); this.gains[this.drawerId] = pts;
+    }
+    if (this.ops.length) this.gallery.push({ by: this.drawerId, word: this.word, ops: this.ops, found: this.found.size });
+    if (this.gallery.length > GALLERY) this.gallery.shift();
+    this.until(REVEAL_MS, () => this._next());
+    this.setPhase('REVEAL');
+  }
+
+  _over() { this.clearAllTimers(); this.endsAt = null; this.drawerId = null; this.setPhase('GAME_OVER'); }
+
+  _checkAll() {
+    const g = this._guessers();
+    if (this.phase === 'DRAW' && (!g.length || g.every((id) => this.found.has(id)))) this._reveal();
+    else this.room.emitGameState();
+  }
+
+  onPlayerJoinedMidGame(id) { if (this.phase !== 'GAME_OVER') { this.know(id); this.queue.push(id); } this.room.emitGameState(); }
+
+  onPlayerLeft(id) {
+    this.queue = this.queue.filter((x) => x !== id);
+    if (this.phase === 'GAME_OVER') return this.room.emitGameState();
+    if (this.here().length < 2) return this._over();
+    if (id === this.drawerId) return this.phase === 'DRAW' ? this._reveal() : this._next();
+    this._checkAll();
+  }
+
+  _push(event) { this.room.broadcast('game:event', { type: 'draw', payload: { key: this.key, ...event } }); }
+
+  handleAction(pid, type, payload) {
+    if (this.common(pid, type)) return;
+    const mine = pid === this.drawerId;
+    switch (type) {
+      case 'choose': if (mine && this.phase === 'CHOOSE') this._choose(payload?.i); return;
+      case 'op': { // un trait ou un remplissage de plus
+        if (!mine || this.phase !== 'DRAW' || payload?.key !== this.key || this.ops.length >= MAX_STROKES) return;
+        const ok = sanitizeStrokes([...this.ops, payload.op]);
+        if (!ok || ok.length !== this.ops.length + 1) return this._push({ ops: this.ops });
+        this.ops = ok;
+        this._push({ n: ok.length, op: ok.at(-1) });
+        return;
+      }
+      case 'live': // trait en cours, pour l'aperçu : ni vérifié en détail, ni gardé
+        if (mine && this.phase === 'DRAW' && Array.isArray(payload?.op?.p) && payload.op.p.length <= 1200) {
+          const one = sanitizeStrokes([payload.op]);
+          if (one?.length) this._push({ live: one[0] });
+        }
+        return;
+      case 'set': { // annuler, tout effacer
+        if (!mine || this.phase !== 'DRAW' || payload?.key !== this.key) return;
+        const ok = sanitizeStrokes(payload?.ops);
+        if (ok) { this.ops = ok; this._push({ ops: ok }); }
+        return;
+      }
+      case 'sync': this.room.emitToPlayer(pid, 'game:event', { type: 'draw', payload: { key: this.key, ops: this.ops } }); return;
+      case 'guess': {
+        if (this.phase !== 'DRAW' || mine || this.options.oral || this.found.has(pid)) return;
+        const text = String(payload?.text ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 50);
+        if (!text) return;
+        this.know(pid);
+        if (matches(text, [this.word])) { this._hit(pid); return this._checkAll(); }
+        this.feed.push({ id: pid, text });
+        if (this.feed.length > 40) this.feed.shift();
+        return this.room.emitGameState();
+      }
+      case 'award': // mode Réunis : le dessinateur désigne celui qui a crié la bonne réponse
+        if (!this.options.oral || this.phase !== 'DRAW' || !(mine || this.isHost(pid)) || !this._guessers().includes(payload?.id)) return;
+        this._hit(payload.id);
+        return this._reveal();
+      case 'skip': // passer le mot, le dessinateur ou l'annonce
+        if (this.phase === 'DRAW' && (mine || this.isHost(pid))) return this._reveal();
+        if (this.phase === 'CHOOSE' && this.isHost(pid)) return this._next();
+        if (this.phase === 'REVEAL' && this.isHost(pid)) return this._next();
+        return;
+      default:
+    }
+  }
+
+  getPublicState() {
+    const over = this.phase === 'GAME_OVER';
+    return {
+      phase: this.phase, options: this.options, serverNow: Date.now(), endsAt: this.endsAt, drawMs: this.options.drawSec * 1000,
+      turn: this.turn, turnsLeft: this.queue.length,
+      drawerId: this.drawerId, nextId: this.queue[0] || null,
+      key: this.key, opCount: this.ops.length,
+      mask: this.phase === 'DRAW' && !this.options.oral ? this.mask() : null,
+      letters: this.phase === 'DRAW' ? this.word.length : 0,
+      word: this.phase === 'REVEAL' ? this.word : null,
+      foundIds: [...this.found.keys()], gains: this.phase === 'REVEAL' ? this.gains : {},
+      feed: this.phase === 'DRAW' ? this.feed.slice(-12) : [],
+      players: this.people(),
+      ranking: this.ranking(),
+      gallery: over ? this.gallery : [],
+    };
+  }
+
+  /** La télé ne peut pas redemander le dessin : elle le reçoit en entier. */
+  getScreenState() { return { ops: this.ops, key: this.key }; }
+
+  getPrivateStateFor(pid) {
+    const mine = pid === this.drawerId;
+    return {
+      choices: mine && this.phase === 'CHOOSE' ? this.choices.map((c) => ({ w: c.w, icon: c.icon })) : null,
+      word: this.phase === 'DRAW' && (mine || this.found.has(pid)) ? this.word : null,
+    };
+  }
+}

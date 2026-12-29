@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { api } from '../../hooks/useSocket.js';
 import { playBonus, playTurnChime } from '../../hooks/useSounds.js';
 import Avatar from '../../components/Avatar.jsx';
-import { EndButtons, HostLink, Ranking, useTable } from '../kit/kit.jsx';
+import { EndButtons, HostLink, Ranking, useTable, joinNames } from '../kit/kit.jsx';
 
 const act = (type, payload) => api.gameAction(type, payload);
 
@@ -23,7 +23,7 @@ export default function VeriteGame() {
     const best = p.ranking.filter((r) => r.score === p.ranking[0]?.score && r.score > 0);
     return (
       <div className="card !p-4 sm:!p-6 space-y-5 text-center">
-        <p className="font-display text-5xl text-slate-50">{best.length ? `${best.map((r) => r.pseudo).join(' et ')} ${best.length > 1 ? 'gagnent' : 'gagne'} !` : 'Partie terminée'}</p>
+        <p className="font-display text-5xl text-slate-50">{best.length ? `${joinNames(best.map((r) => r.pseudo))} ${best.length > 1 ? 'gagnent' : 'gagne'} !` : 'Partie terminée'}</p>
         <Ranking rows={p.ranking} playerId={playerId} />
         <EndButtons isHost={isHost} />
       </div>

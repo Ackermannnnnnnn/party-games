@@ -1,4 +1,5 @@
 import { BaseGame } from '../../core/BaseGame.js';
+import { customCards } from '../kit/TableGame.js';
 import { cardsFor, cleanCategories, listCategories } from '../mimes/words.js';
 
 /**
@@ -30,6 +31,8 @@ export class FrontGame extends BaseGame {
   constructor(room, options = {}) {
     super(room, options);
     this.options = FrontGame.sanitize(options);
+    this.mine = customCards(options?.custom);
+    this.onlyMine = options?.customOnly === true && this.mine.length >= 10;
     this._reset();
   }
 
@@ -56,7 +59,12 @@ export class FrontGame extends BaseGame {
     if (!this.scores.has(id)) this.scores.set(id, 0);
   }
 
-  _refill() { this.pile = this.shuffle(cardsFor(this.options.categories)); }
+  _refill() {
+    const own = this.mine.map((w) => ({ w, c: 'perso', icon: '✍️' }));
+    // on pioche par la fin : les cartes de l'hôte sortent mélangées à un paquet pas trop gros
+    const base = this.onlyMine ? [] : this.shuffle(cardsFor(this.options.categories));
+    this.pile = [...base.slice(own.length * 2), ...this.shuffle([...own, ...base.slice(0, own.length * 2)])];
+  }
 
   _next() {
     this.clearAllTimers();
