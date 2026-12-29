@@ -1,5 +1,133 @@
 [
  {
+  "id": "2026-12-29-17f4cda4",
+  "game": "quisuisje",
+  "label": "Qui suis-je ?",
+  "room": "RSJ5RP",
+  "startedAt": 1798585048386,
+  "endedAt": 1798585927888,
+  "durationSec": 880,
+  "host": "Mo",
+  "players": [
+   {
+    "pseudo": "Mo",
+    "avatar": "photo:a424d13a45463dc6"
+   },
+   {
+    "pseudo": "Dolfi",
+    "avatar": "photo:d7a48acca3e6c538"
+   },
+   {
+    "pseudo": "Albannnn",
+    "avatar": "img:perso/batman"
+   },
+   {
+    "pseudo": "HBB",
+    "avatar": "img:perso/venom"
+   }
+  ],
+  "winner": "Mo, Dolfi",
+  "ranking": [
+   {
+    "rank": 1,
+    "pseudo": "Mo",
+    "avatar": "photo:a424d13a45463dc6",
+    "score": 2,
+    "detail": null
+   },
+   {
+    "rank": 2,
+    "pseudo": "Dolfi",
+    "avatar": "photo:d7a48acca3e6c538",
+    "score": 2,
+    "detail": null
+   },
+   {
+    "rank": 3,
+    "pseudo": "Albannnn",
+    "avatar": "img:perso/batman",
+    "score": 0,
+    "detail": null
+   },
+   {
+    "rank": 4,
+    "pseudo": "Thor",
+    "avatar": "img:perso/thor",
+    "score": 0,
+    "detail": null
+   },
+   {
+    "rank": 5,
+    "pseudo": "HBB",
+    "avatar": "img:perso/venom",
+    "score": 0,
+    "detail": null
+   }
+  ],
+  "recap": {
+   "mode": "Duos qui tournent",
+   "events": [
+    {
+     "round": 1,
+     "text": "Manche 1 · maître du jeu : HBB"
+    },
+    {
+     "text": "Thor était « Grenade » (0 question)",
+     "accent": false
+    },
+    {
+     "text": "Albannnn était « Miroir » (0 question)",
+     "accent": false
+    },
+    {
+     "round": 2,
+     "text": "Manche 2 · maître du jeu : Thor"
+    },
+    {
+     "text": "HBB était « Butch » (0 question)",
+     "accent": false
+    },
+    {
+     "text": "Dolfi était « Hisoka » (1 question)",
+     "accent": true
+    },
+    {
+     "round": 3,
+     "text": "Manche 3"
+    },
+    {
+     "text": "Mo était « Donkey Kong » (2 questions)",
+     "accent": true
+    },
+    {
+     "text": "Thor était « Neo » (0 question)",
+     "accent": false
+    },
+    {
+     "round": 4,
+     "text": "Manche 4 · maître du jeu : Dolfi"
+    },
+    {
+     "text": "Mo était « Harbor » (0 question)",
+     "accent": false
+    },
+    {
+     "text": "HBB était « Lamello ball » (0 question)",
+     "accent": false
+    }
+   ]
+  },
+  "options": {
+   "format": "tournant",
+   "laps": 1,
+   "pace": "tour",
+   "again": true,
+   "turnSec": 0,
+   "decks": [],
+   "oral": true
+  }
+ },
+ {
   "id": "2026-12-29-515974fe",
   "game": "quidenous",
   "label": "Qui de nous ?",
