@@ -27,22 +27,19 @@ export const storageState = () => (githubEnabled() ? tokenState : 'none');
 
 export async function gh(path, opts = {}) {
   const { raw, ...rest } = opts;
-  const call = (auth) => http.fetch(`https://api.github.com/repos/${repo()}${path}`, {
+  const res = await http.fetch(`https://api.github.com/repos/${repo()}${path}`, {
     ...rest,
     headers: {
       Accept: raw ? 'application/vnd.github.raw' : 'application/vnd.github+json',
-      ...(auth ? { Authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {}),
+      Authorization: `Bearer ${process.env.GITHUB_TOKEN}`,
       'User-Agent': 'party-games-server',
       'X-GitHub-Api-Version': '2022-11-28',
       ...(rest.body ? { 'Content-Type': 'application/json' } : {}),
     },
   });
-  let res = await call(true);
   if (res.status === 401 || res.status === 403) {
     tokenState = 'refused';
-    // Le dépôt est public : la lecture marche encore sans jeton (jeton expiré → profils et contenu restent lisibles)
-    if (!rest.method || rest.method === 'GET') res = await call(false);
-    if (res.status === 401 || res.status === 403) throw fail(TOKEN_ERR);
+    throw Object.assign(fail(TOKEN_ERR), { refused: true });
   } else if (res.ok) tokenState = 'ok';
   if (raw === 'binary') return { status: res.status, ok: res.ok, buf: res.ok ? Buffer.from(await res.arrayBuffer()) : null, type: res.headers.get('content-type') };
   if (raw) return { status: res.status, ok: res.ok, text: res.ok ? await res.text() : null };
@@ -50,9 +47,24 @@ export async function gh(path, opts = {}) {
   return { status: res.status, ok: res.ok, body };
 }
 
+/**
+ * Jeton expiré ou refusé : le dépôt est public, on lit donc le fichier sans jeton (hors API, dont la
+ * limite sans jeton est partagée entre tous les serveurs de l'hébergeur). Les données restent visibles.
+ */
+async function readPublic(path, branch) {
+  const res = await http.fetch(`https://raw.githubusercontent.com/${repo()}/${encodeURIComponent(branch)}/${encodePath(path)}`);
+  if (res.status === 404) return null;
+  if (!res.ok) throw fail(`GitHub a répondu ${res.status}.`);
+  return res;
+}
+
 /** Lit un fichier texte du dépôt (null s'il n'existe pas). Fonctionne aussi pour les gros fichiers. */
 export async function readText(path, branch = mainBranch()) {
-  const r = await gh(`/contents/${encodePath(path)}?ref=${encodeURIComponent(branch)}`, { raw: true });
+  let r;
+  try { r = await gh(`/contents/${encodePath(path)}?ref=${encodeURIComponent(branch)}`, { raw: true }); } catch (e) {
+    if (!e.refused) throw e;
+    return (await readPublic(path, branch))?.text() ?? null;
+  }
   if (r.status === 404) return null;
   if (!r.ok) throw fail(`GitHub a répondu ${r.status}.`);
   return r.text;

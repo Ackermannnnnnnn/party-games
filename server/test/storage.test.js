@@ -51,8 +51,13 @@ test('profils : XP, statistiques par jeu, clé jamais écrite en clair', async (
 
 test('jeton expiré : on lit encore, et le serveur le signale', async () => {
   const gh = fakeGitHub({ 'x.json': 'contenu' });
-  http.fetch = async (url, o) => (o.headers.Authorization ? { status: 401, ok: false, headers: { get: () => null }, json: async () => ({}) } : gh.fetch(url, o));
+  http.fetch = async (url) => {
+    if (url.startsWith('https://api.github.com')) return { status: 401, ok: false, headers: { get: () => null }, json: async () => ({}) };
+    const f = gh.files[url.split('/data/')[1]];
+    return { status: f ? 200 : 404, ok: !!f, text: async () => f };
+  };
   assert.equal(await readText('x.json', 'data'), 'contenu');
+  assert.equal(await readText('absent.json', 'data'), null);
   assert.equal(storageState(), 'refused');
   await assert.rejects(commitFiles([{ path: 'y', content: 'y' }], 'y', { branch: 'data' }), /Jeton GitHub refusé/);
 });
