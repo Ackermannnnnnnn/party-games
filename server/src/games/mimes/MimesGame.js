@@ -1,10 +1,12 @@
 import { BaseGame } from '../../core/BaseGame.js';
 import { customCards } from '../kit/TableGame.js';
+import { freshOrder, markSeen } from '../kit/fresh.js';
 import { cardsFor, cleanCategories, listCategories } from './words.js';
 
 /**
- * Mimes et mots : des équipes, un paquet de cartes, trois manches avec LES MÊMES cartes.
+ * Mimes et mots : des équipes, un paquet de cartes, trois manches.
  *   1. on décrit avec des phrases   2. un seul mot   3. on mime, sans parler
+ * De nouvelles cartes à chaque manche, ou les mêmes si l'hôte le choisit (`same`).
  *
  * TEAMS → READY (le joueur prend son téléphone) → TURN (chrono) → READY … → ROUND_END → READY … → GAME_OVER
  * La carte n'est visible que de celui qui fait deviner et des équipes adverses (qui surveillent),
@@ -18,7 +20,10 @@ const MODES = {
 const TURN_SECS = [30, 45, 60, 90];
 const DECKS = [20, 30, 40, 50];
 const COLORS = ['rouge', 'bleu', 'vert', 'jaune'];
-const DEFAULTS = { teams: 2, turnSec: 45, cards: 30, modes: ['decrire', 'mot', 'mime'], categories: [] };
+const DEFAULTS = { teams: 2, turnSec: 45, cards: 30, modes: ['decrire', 'mot', 'mime'], same: false, categories: [] };
+
+/** Cartes par manche : moins que demandé plutôt que de répéter un mot, sans descendre sous 10. */
+export function cardsPerRound(cards, pool, rounds, same) { return Math.min(cards, pool, same ? cards : Math.max(10, Math.floor(pool / rounds))); }
 
 export class MimesGame extends BaseGame {
   static id = 'mimes';
@@ -38,6 +43,7 @@ export class MimesGame extends BaseGame {
       turnSec: TURN_SECS.includes(Number(o.turnSec)) ? Number(o.turnSec) : 45,
       cards: DECKS.includes(Number(o.cards)) ? Number(o.cards) : 30,
       modes: modes.length ? modes : DEFAULTS.modes,
+      same: o.same === true,
       categories: cleanCategories(o.categories),
     };
   }
@@ -52,7 +58,7 @@ export class MimesGame extends BaseGame {
   }
 
   _reset() {
-    this.deck = []; this.pile = [];
+    this.decks = []; this.pile = []; // une liste de cartes par manche
     this.roundIdx = 0;
     this.turnTeam = 0;
     this.nextIn = [];            // par équipe : rang du prochain joueur
@@ -88,14 +94,18 @@ export class MimesGame extends BaseGame {
   // ───────── Déroulement ─────────
   _begin() {
     // les cartes écrites par l'hôte passent en premier, puis le paquet est complété
-    const own = this.shuffle(this.mine).map((w) => ({ w, c: 'perso', icon: '✍️' }));
-    const base = this.onlyMine ? [] : this.shuffle(cardsFor(this.options.categories));
-    this.deck = this.shuffle([...own, ...base].slice(0, this.options.cards));
+    const own = this.mine.map((w) => ({ w, c: 'perso', icon: '✍️' }));
+    const order = freshOrder(this.room, this.onlyMine ? [] : cardsFor(this.options.categories), own);
+    const { modes, cards, same } = this.options;
+    const per = cardsPerRound(cards, order.length, modes.length, same);
+    const picked = this.shuffle(order.slice(0, same ? per : per * modes.length));
+    // trop peu de cartes pour toutes les manches : on repart du début du paquet
+    this.decks = modes.map((_, r) => (same ? picked : Array.from({ length: per }, (_, k) => picked[(r * per + k) % picked.length])));
     this.scores = Array.from({ length: this.teamsN }, () => this.options.modes.map(() => 0));
     this.nextIn = Array(this.teamsN).fill(0);
     this.roundIdx = 0;
     this.turnTeam = Math.floor(Math.random() * this.teamsN);
-    this.pile = this.shuffle(this.deck);
+    this.pile = this.shuffle(this.decks[0]);
     this._toReady();
   }
 
@@ -128,7 +138,7 @@ export class MimesGame extends BaseGame {
     this.setPhase('TURN');
   }
 
-  _draw() { this.card = this.pile.shift() || null; this.cardNo += 1; }
+  _draw() { this.card = this.pile.shift() || null; this.cardNo += 1; if (this.card) markSeen(this.room, this.card.w); }
 
   _found() {
     this.won.push(this.card);
@@ -160,7 +170,7 @@ export class MimesGame extends BaseGame {
 
   _nextRound() {
     this.roundIdx += 1;
-    this.pile = this.shuffle(this.deck);
+    this.pile = this.shuffle(this.decks[this.roundIdx]);
     this._toReady();
   }
 
@@ -234,7 +244,7 @@ export class MimesGame extends BaseGame {
       actorId: this.actorId,
       endsAt: this.endsAt,
       left: this.pile.length + (this.card ? 1 : 0),
-      total: this.deck.length,
+      total: this.decks[this.roundIdx]?.length || 0,
       found: this.phase === 'TURN' ? this.won.map((c) => c.w) : [],
       cardNo: this.cardNo,
       lastTurn: this.lastTurn,

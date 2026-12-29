@@ -147,9 +147,9 @@ test('cartes personnalisées : nettoyées, en priorité, et jamais dans l\'état
   assert.equal(customCards(42).length, 0); assert.equal(customCards(Array.from({ length: 500 }, (_, i) => `c${i}`).join('\n')).length, 200);
   const own = Array.from({ length: 12 }, (_, i) => `Perso ${i}`).join('\n');
   const { g, ids } = setup(MimesGame, 4, { cards: 20, custom: own }); g.handleAction(ids[0], 'begin');
-  assert.equal(g.deck.filter((c) => c.c === 'perso').length, 12); assert.equal(g.deck.length, 20);
+  assert.equal(g.decks.flat().filter((c) => c.c === 'perso').length, 12); assert.deepEqual(g.decks.map((d) => d.length), [20, 20, 20]);
   assert.ok(!JSON.stringify(g.getPublicState()).includes('Perso')); g.cleanup();
-  const o = setup(MimesGame, 4, { custom: own, customOnly: true }); o.g.handleAction(o.ids[0], 'begin'); assert.equal(o.g.deck.length, 12); o.g.cleanup();
+  const o = setup(MimesGame, 4, { custom: own, customOnly: true }); o.g.handleAction(o.ids[0], 'begin'); assert.deepEqual(o.g.decks.map((d) => d.length), [10, 10, 10]); assert.ok(o.g.decks.every((d) => new Set(d.map((c) => c.w)).size === 10)); o.g.cleanup();
   const v = setup(VeriteGame, 3, { custom: 'A: Saute\nV: Dis tout\nQuestion simple', customOnly: true });
   assert.deepEqual(v.g.mine, { verite: ['Dis tout', 'Question simple'], action: ['Saute'] });
   v.g.setPhase('CHOOSE'); v.g.handleAction(v.g.playerId, 'choose', { kind: 'action' }); assert.equal(v.g.prompt, 'Saute'); v.g.cleanup();

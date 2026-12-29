@@ -180,7 +180,7 @@ export const GAMES = {
     id: 'mimes',
     label: 'Mimes et mots',
     icon: '🙆',
-    description: 'En équipes et contre la montre : décrire, puis un seul mot, puis mimer, avec les mêmes cartes.',
+    description: 'En équipes et contre la montre : décrire, puis un seul mot, puis mimer.',
     minPlayers: 4,
     inPerson: true,
     Component: MimesGame,

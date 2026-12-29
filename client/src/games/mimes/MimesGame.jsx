@@ -173,7 +173,7 @@ function RoundEnd({ p, isHost, person }) {
     <div className="space-y-5 text-center">
       <p className="font-display text-4xl text-slate-50">Paquet terminé !</p>
       {p.lastTurn && <LastTurn p={p} person={person} />}
-      {next && <div><p className="text-slate-400">Prochaine manche, mêmes cartes</p><p className="font-display text-5xl text-token mt-1"><span aria-hidden="true">{next.icon}</span> {next.label}</p><p className="text-slate-300 mt-1">{next.rule}</p></div>}
+      {next && <div><p className="text-slate-400">Prochaine manche, {p.options.same ? 'mêmes' : 'nouvelles'} cartes</p><p className="font-display text-5xl text-token mt-1"><span aria-hidden="true">{next.icon}</span> {next.label}</p><p className="text-slate-300 mt-1">{next.rule}</p></div>}
       {isHost ? <button type="button" className="btn btn-token w-full" onClick={() => act('next')}>Manche suivante</button> : <p className="text-sm text-slate-400">L'hôte lance la suite.</p>}
     </div>
   );

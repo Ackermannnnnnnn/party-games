@@ -1,5 +1,6 @@
 import { TableGame, customCards } from '../kit/TableGame.js';
 import { cardsOf, cleanDecks, listDecks } from './cards.js';
+import { freshOrder, markSeen } from '../kit/fresh.js';
 
 /**
  * Qui suis-je ? en équipes : dans chaque duo, l'un a une carte sur le front et pose les questions,
@@ -101,16 +102,9 @@ export class QuiSuisJeGame extends TableGame {
 
   // ───────── Cartes ─────────
   _draw() {
-    if (!this.pile.length) {
-      const own = this.shuffle(this.mine.map((w) => ({ w, icon: '✍️' })));
-      const seen = new Set(this.room._suisSeen || []);
-      const all = this.onlyMine ? [] : this.shuffle(cardsOf(this.options.decks));
-      // on pioche par la fin : cartes de l'hôte mêlées aux premières, cartes déjà vues en dernier
-      const fresh = all.filter((c) => !seen.has(c.w));
-      this.pile = [...all.filter((c) => seen.has(c.w)), ...fresh.slice(own.length * 2), ...this.shuffle([...own, ...fresh.slice(0, own.length * 2)])];
-    }
-    const card = this.pile.pop();
-    this.room._suisSeen = [card.w, ...(this.room._suisSeen || [])].slice(0, 250);
+    if (!this.pile.length) this.pile = freshOrder(this.room, this.onlyMine ? [] : cardsOf(this.options.decks), this.mine.map((w) => ({ w, icon: '✍️' })), { spread: true });
+    const card = this.pile.shift();
+    markSeen(this.room, card.w);
     return card;
   }
 

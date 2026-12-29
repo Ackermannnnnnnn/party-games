@@ -1,6 +1,7 @@
 import { BaseGame } from '../../core/BaseGame.js';
 import { customCards } from '../kit/TableGame.js';
 import { cardsFor, cleanCategories, listCategories } from '../mimes/words.js';
+import { freshOrder, markSeen } from '../kit/fresh.js';
 
 /**
  * Sur le front : un joueur tient son téléphone sur le front, les autres lui font deviner le mot affiché.
@@ -61,9 +62,7 @@ export class FrontGame extends BaseGame {
 
   _refill() {
     const own = this.mine.map((w) => ({ w, c: 'perso', icon: '✍️' }));
-    // on pioche par la fin : les cartes de l'hôte sortent mélangées à un paquet pas trop gros
-    const base = this.onlyMine ? [] : this.shuffle(cardsFor(this.options.categories));
-    this.pile = [...base.slice(own.length * 2), ...this.shuffle([...own, ...base.slice(0, own.length * 2)])];
+    this.pile = freshOrder(this.room, this.onlyMine ? [] : cardsFor(this.options.categories), own, { spread: true });
   }
 
   _next() {
@@ -75,7 +74,7 @@ export class FrontGame extends BaseGame {
     this.setPhase('READY');
   }
 
-  _draw() { if (!this.pile.length) this._refill(); this.card = this.pile.pop(); this.cardNo += 1; }
+  _draw() { if (!this.pile.length) this._refill(); this.card = this.pile.shift(); this.cardNo += 1; markSeen(this.room, this.card.w); }
 
   _go() {
     this._draw();

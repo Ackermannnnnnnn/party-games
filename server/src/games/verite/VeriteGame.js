@@ -1,6 +1,7 @@
 import { BaseGame } from '../../core/BaseGame.js';
 import { customCards } from '../kit/TableGame.js';
 import { LEVELS, PROMPTS } from './prompts.js';
+import { freshOrder, markSeen } from '../kit/fresh.js';
 
 /**
  * Action ou vérité : SPIN (qui ?) → CHOOSE (action ou vérité) → PROMPT → SPIN … → GAME_OVER
@@ -85,17 +86,17 @@ export class VeriteGame extends BaseGame {
 
   _over() { this.clearAllTimers(); this.playerId = null; this.setPhase('GAME_OVER'); }
 
-  /** Les cartes de l'hôte sortent en premier, mélangées à autant de cartes du jeu. */
+  /** Les cartes de l'hôte sortent en premier, mêlées à des cartes du jeu. */
   _pile(kind) {
-    const own = this.mine[kind];
-    if (this.onlyMine && own.length) return this.shuffle(own);
-    const base = this.shuffle(PROMPTS[this.options.level][kind]);
-    return [...base.slice(own.length), ...this.shuffle([...own, ...base.slice(0, own.length)])];
+    const cards = (list) => list.map((w) => ({ w }));
+    const own = cards(this.mine[kind]);
+    return freshOrder(this.room, this.onlyMine && own.length ? [] : cards(PROMPTS[this.options.level][kind]), own, { bag: 'verite', spread: true }).map((c) => c.w);
   }
 
   _draw(kind) {
     if (!this.piles[kind].length) this.piles[kind] = this._pile(kind);
-    const text = this.piles[kind].pop();
+    const text = this.piles[kind].shift();
+    markSeen(this.room, text, 'verite');
     const others = this._here().filter((id) => id !== this.playerId);
     const other = this.stats.get(this.pickRandom(others))?.pseudo || 'ton voisin';
     return text.replaceAll('{x}', other);

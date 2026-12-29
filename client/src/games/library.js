@@ -58,7 +58,7 @@ export const LIBRARY = {
     'Les cachés gagnent si l\'un d\'eux tient jusqu\'à la fin.'] },
   mimes: { tags: ['reunis', 'equipe', 'mots'], time: '20 min', rules: [
     'Fais deviner un maximum de cartes à ton équipe avant la fin du chrono.',
-    'Manche 1 : on décrit. Manche 2 : un seul mot. Manche 3 : on mime. Les cartes restent les mêmes.',
+    'Manche 1 : on décrit. Manche 2 : un seul mot. Manche 3 : on mime. Les cartes changent à chaque manche, sauf si l\'hôte choisit de garder les mêmes.',
     'L\'équipe adverse voit ta carte et peut signaler une faute.'] },
   front: { tags: ['reunis', 'duo', 'mots'], time: '10 min', rules: [
     'Pose le téléphone sur ton front : les autres te font deviner le mot affiché.',

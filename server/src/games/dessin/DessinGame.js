@@ -2,6 +2,7 @@ import { TableGame, customCards } from '../kit/TableGame.js';
 import { cardsFor, cleanCategories, listCategories } from '../mimes/words.js';
 import { matches } from '../blindtest/BlindTestGame.js';
 import { sanitizeStrokes, MAX_STROKES } from '../telephone/drawing.js';
+import { freshOrder, markSeen } from '../kit/fresh.js';
 
 /**
  * Dessine, devine : un joueur dessine en direct, les autres tapent ce qu'ils reconnaissent.
@@ -56,7 +57,7 @@ export class DessinGame extends TableGame {
 
   _refill() {
     const own = this.mine.map((w) => ({ w, icon: '✍️' }));
-    this.pile = this.shuffle(this.onlyMine ? own : [...own, ...cardsFor(this.options.categories)]);
+    this.pile = freshOrder(this.room, this.onlyMine ? [] : cardsFor(this.options.categories), own, { spread: true });
   }
 
   _next() {
@@ -68,6 +69,7 @@ export class DessinGame extends TableGame {
     this.word = null; this.ops = []; this.found = new Map(); this.feed = []; this.revealed = new Set(); this.gains = {};
     if (this.pile.length < 3) this._refill();
     this.choices = this.pile.splice(0, 3);
+    markSeen(this.room, this.choices.map((c) => c.w));
     this.until(CHOOSE_MS, () => this._choose(0));
     this.setPhase('CHOOSE');
   }
