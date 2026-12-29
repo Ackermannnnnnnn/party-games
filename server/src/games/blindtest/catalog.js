@@ -17,6 +17,7 @@
  *
  * Pour vérifier que tout est bien trouvé sur Deezer : `node tools/blindtest-check.mjs`
  */
+import { MORE_FILMS, MORE_SERIES, MORE_ANIME, MORE_MUSIQUE } from './catalog-extra.js';
 
 const W = (answer, alt, artist, song, pop, extra = {}) => ({ answer, alt, artist, song, pop, ...extra });
 const M = (artist, song, pop, extra = {}) => ({ answer: song, artist, song, pop, ...extra });
@@ -50,7 +51,7 @@ const FILMS = [
   W('Retour vers le futur', ['Back to the Future'], 'Alan Silvestri', 'Back to the Future', 1, { q: 'Alan Silvestri Back to the Future Theme' }),
   W('SOS Fantômes', ['Ghostbusters'], 'Ray Parker Jr.', 'Ghostbusters', 1),
   W('Le Bon, la Brute et le Truand', ['The Good, the Bad and the Ugly', 'Le Bon la Brute et le Truand'], 'Ennio Morricone', 'The Good, the Bad and the Ugly', 1),
-  W("Il était une fois dans l'Ouest", ['Once Upon a Time in the West'], 'Ennio Morricone', "L'uomo dell'armonica", 2, { q: "Ennio Morricone Once Upon a Time in the West Man with a Harmonica" }),
+  W("Il était une fois dans l'Ouest", ['Once Upon a Time in the West'], 'Ennio Morricone', "L'uomo dell'armonica", 2, { as: ['The Man With The Harmonica'], q: "Ennio Morricone Once Upon a Time in the West Man with a Harmonica" }),
   W('Le Professionnel', [], 'Ennio Morricone', 'Chi Mai', 2),
   W("Le Fabuleux Destin d'Amélie Poulain", ['Amélie Poulain', 'Amélie'], 'Yann Tiersen', "Comptine d'un autre été, l'après-midi", 1),
   W('Intouchables', [], 'Ludovico Einaudi', 'Fly', 2),
@@ -93,7 +94,6 @@ const FILMS = [
   W('Forrest Gump', [], 'Alan Silvestri', 'Feather Theme', 2),
   W('La La Land', [], 'Ryan Gosling', 'City of Stars', 1, { aa: ['Emma Stone'] }),
   W('The Greatest Showman', ['Greatest Showman'], 'Keala Settle', 'This Is Me', 1),
-  W('Matrix', ['The Matrix'], 'Rob Dougan', 'Clubbed to Death', 2),
   W('Le Dernier des Mohicans', ['The Last of the Mohicans', 'Dernier des Mohicans'], 'Trevor Jones', 'Promentory', 2),
   W('Braveheart', [], 'James Horner', 'For the Love of a Princess', 2),
   W('Le Flic de Beverly Hills', ['Beverly Hills Cop', 'Flic de Beverly Hills'], 'Harold Faltermeyer', 'Axel F', 1),
@@ -120,7 +120,6 @@ const FILMS = [
 const SERIES = [
   W('Game of Thrones', ['GOT', 'Le Trône de fer'], 'Ramin Djawadi', 'Main Title', 1, { q: 'Ramin Djawadi Game of Thrones Main Title' }),
   W('Friends', [], 'The Rembrandts', "I'll Be There for You", 1),
-  W('The Office', ['Office'], 'Jay Ferguson', 'The Office Theme', 2, { q: 'The Office Theme Jay Ferguson' }),
   W('Breaking Bad', [], 'Dave Porter', 'Breaking Bad Main Title Theme', 2),
   W('Stranger Things', [], 'Kyle Dixon', 'Stranger Things', 1, { aa: ['Michael Stein'], q: 'Kyle Dixon Michael Stein Stranger Things' }),
   W('La Casa de Papel', ['Money Heist', 'Casa de Papel'], 'Manu Pilas', 'Bella Ciao', 1),
@@ -130,7 +129,6 @@ const SERIES = [
   W('Twin Peaks', [], 'Angelo Badalamenti', 'Twin Peaks Theme', 2),
   W('Prison Break', [], 'Ramin Djawadi', 'Prison Break Main Title', 2),
   W('Dexter', [], 'Rolfe Kent', 'Dexter Main Title', 2, { q: 'Rolfe Kent Dexter Main Title' }),
-  W('The Walking Dead', ['Walking Dead'], 'Bear McCreary', 'The Walking Dead Main Title', 2),
   W('Peaky Blinders', [], 'Nick Cave & The Bad Seeds', 'Red Right Hand', 1, { aa: ['Nick Cave'] }),
   W('Squid Game', [], 'Jung Jae-il', 'Way Back Then', 1),
   W('Mercredi', ['Wednesday'], 'The Cramps', 'Goo Goo Muck', 2),
@@ -146,7 +144,6 @@ const SERIES = [
   W('How I Met Your Mother', ['HIMYM'], 'The Solids', 'Hey Beautiful', 2),
   W('Le Prince de Bel-Air', ['The Fresh Prince of Bel-Air', 'Prince de Bel Air', 'Fresh Prince'], 'DJ Jazzy Jeff & The Fresh Prince', 'The Fresh Prince of Bel-Air', 1, { aa: ['Will Smith'] }),
   W('Scrubs', [], 'Lazlo Bane', 'Superman', 2),
-  W('Malcolm', ['Malcolm in the Middle'], 'They Might Be Giants', 'Boss of Me', 1),
   W('Buffy contre les vampires', ['Buffy', 'Buffy the Vampire Slayer'], 'Nerf Herder', 'Buffy the Vampire Slayer Theme', 2),
   W('Charmed', [], 'Love Spit Love', 'How Soon Is Now?', 2),
   W('Smallville', [], 'Remy Zero', 'Save Me', 2),
@@ -158,8 +155,6 @@ const SERIES = [
   W('The Last of Us', ['Last of Us'], 'Gustavo Santaolalla', 'The Last of Us', 2),
   W('Arcane', [], 'Imagine Dragons', 'Enemy', 1, { aa: ['JID'] }),
   W('Mad Men', [], 'RJD2', 'A Beautiful Mine', 2),
-  W('Desperate Housewives', [], 'Danny Elfman', 'Desperate Housewives Main Title', 2),
-  W('Dallas', [], 'Jerrold Immel', 'Dallas Theme', 2, { q: 'Dallas Main Theme Jerrold Immel' }),
   W('MacGyver', ['Mac Gyver'], 'Randy Edelman', 'MacGyver Theme', 2),
   W('Vikings', [], 'Fever Ray', 'If I Had a Heart', 2),
   W('Sons of Anarchy', [], 'Curtis Stigers', 'This Life', 2),
@@ -191,14 +186,12 @@ const ANIME = [
   W('Oshi no Ko', [], 'YOASOBI', 'Idol', 1),
   W('Sword Art Online', ['SAO'], 'LiSA', 'crossing field', 2),
   W('Code Geass', [], 'FLOW', 'COLORS', 2),
-  W('Steins;Gate', ['Steins Gate'], 'Kanako Itō', 'Hacking to the Gate', 2),
   W('Your Name', ['Kimi no Na wa'], 'RADWIMPS', 'Zenzenzense', 2),
   W('Mob Psycho 100', ['Mob Psycho'], 'MOB CHOIR', '99', 2),
   W('One Punch Man', ['One-Punch Man', 'OPM'], 'JAM Project', 'THE HERO !! ~Ikareru Kobushi ni Hi wo Tsukero~', 1, { q: 'JAM Project The Hero One Punch Man' }),
   W("JoJo's Bizarre Adventure", ['JoJo', 'Jojo no Kimyou na Bouken'], 'Hiroaki "TOMMY" Tominaga', 'Sono Chi no Sadame', 2, { q: 'Sono Chi no Sadame Jojo' }),
   W("JoJo's Bizarre Adventure", ['JoJo', 'Golden Wind', 'Vento Aureo'], 'Coda', "Fighting Gold", 2),
   W('Haikyuu!!', ['Haikyu', 'Haikyuu'], 'SPYAIR', 'Imagination', 2),
-  W('Black Clover', [], 'Kankaku Piero', 'Haruka Mirai', 2),
   W('Fairy Tail', [], 'Funkist', 'Snow Fairy', 2),
   W('Vinland Saga', [], 'Survive Said The Prophet', 'MUKANJYO', 2),
   W('Blue Lock', [], 'UNISON SQUARE GARDEN', 'Chaos ga Kiwamaru', 2),
@@ -208,8 +201,6 @@ const ANIME = [
   W('Mon voisin Totoro', ['Totoro', 'My Neighbor Totoro', 'Tonari no Totoro'], 'Joe Hisaishi', 'My Neighbor Totoro', 1),
   W('Le Château ambulant', ["Howl's Moving Castle", 'Château ambulant'], 'Joe Hisaishi', 'Merry-Go-Round of Life', 2),
   W('Princesse Mononoké', ['Princess Mononoke', 'Mononoke Hime'], 'Joe Hisaishi', 'Princess Mononoke', 2),
-  W('Les Chevaliers du Zodiaque', ['Saint Seiya', 'Chevaliers du Zodiaque'], 'MAKE-UP', 'Pegasus Fantasy', 2),
-  W('Akira', [], 'Geinoh Yamashirogumi', 'Kaneda', 2),
   W('Ghost in the Shell', [], 'Kenji Kawai', 'Making of Cyborg', 2),
   W('Tokyo Revengers', [], 'Official HIGE DANdism', 'Cry Baby', 2),
   W('Re:Zero', ['Re Zero'], 'Konomi Suzuki', 'Redo', 2),
@@ -312,7 +303,6 @@ const MUSIQUE = [
   M('Cesária Évora', 'Sodade', 2),
   M('Rachid Taha', 'Ya Rayah', 2),
   M('Amr Diab', 'Tamally Maak', 2),
-  M('Oum Kalthoum', 'Enta Omri', 2, { aa: ['Umm Kulthum', 'Oum Kalsoum'] }),
   M('Serge Gainsbourg', 'La Javanaise', 2, { aa: ['Gainsbourg'] }),
   M('Françoise Hardy', 'Tous les garçons et les filles', 2),
   M('Alain Bashung', 'Osez Joséphine', 2, { aa: ['Bashung'] }),
@@ -356,10 +346,10 @@ function build(universe, list) {
 }
 
 export const CATALOG = [
-  ...build('film', FILMS),
-  ...build('serie', SERIES),
-  ...build('anime', ANIME),
-  ...build('musique', MUSIQUE),
+  ...build('film', [...FILMS, ...MORE_FILMS]),
+  ...build('serie', [...SERIES, ...MORE_SERIES]),
+  ...build('anime', [...ANIME, ...MORE_ANIME]),
+  ...build('musique', [...MUSIQUE, ...MORE_MUSIQUE]),
 ];
 
 export function isValidUniverse(id) {

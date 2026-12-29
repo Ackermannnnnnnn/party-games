@@ -17,6 +17,7 @@ export class Player {
       pseudo: this.pseudo,
       avatar: this.avatar,
       connected: this.connected,
+      level: this.level || null,
     };
   }
 }

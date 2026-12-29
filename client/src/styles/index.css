@@ -446,6 +446,7 @@ input::placeholder, textarea::placeholder { color: #6c6785; }
 .lg-scene {
   position: relative;
   overflow: hidden;
+  overflow: clip; /* jamais décalable, même quand un bouton prend le focus */
   isolation: isolate;
   border-radius: 1.75rem;
   color: #f8fafc;

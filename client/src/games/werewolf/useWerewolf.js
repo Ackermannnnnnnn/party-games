@@ -26,14 +26,16 @@ export function useWerewolf() {
   if (priv.lover) { addTag(priv.lover, '❤️'); addTag(playerId, '❤️'); }
   if (priv.role === 'cupidon') for (const id of priv.lovers || []) addTag(id, '💘');
   if (ghost) for (const id of ghost.lovers || []) addTag(id, '❤️');
+  for (const id of priv.charmed || ghost?.charmed || (s.phase === 'GAME_OVER' && s.charmed) || []) addTag(id, '🎵');
+  if (s.raven) addTag(s.raven, '🪶');
   if (s.phase === 'GAME_OVER') for (const id of s.lovers || []) addTag(id, '❤️');
 
   return { s, priv, playerId, me, byId, name, isHost, alive, ghost, isWolfRole, known, tags, spectator: !!priv.spectator };
 }
 
 /** Voix pondérées (le maire compte double). */
-export function weightedCounts(votes, mayorId) {
-  const c = {};
+export function weightedCounts(votes, mayorId, raven = null) {
+  const c = raven ? { [raven]: 2 } : {};
   for (const [voter, target] of Object.entries(votes || {})) {
     if (!target || target === 'none') continue;
     c[target] = (c[target] || 0) + (voter === mayorId ? 2 : 1);

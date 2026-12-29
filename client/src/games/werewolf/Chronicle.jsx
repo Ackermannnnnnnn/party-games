@@ -5,14 +5,19 @@ const r = (id) => (id ? ` (${role(id).icon} ${role(id).short})` : '');
 /** Une ligne de la chronique publique. */
 export function publicLine(e, name) {
   switch (e.k) {
-    case 'dawn':
-      if (!e.deaths.length) return { icon: '🕊️', text: 'Personne n\'est mort cette nuit.' };
-      return { icon: '🪦', text: e.deaths.map((d) => `${name(d.id)}${r(d.role)}${d.cause === 'love' ? ' meurt de chagrin' : ''}`).join(', ') + (e.deaths.length > 1 ? ' sont morts.' : ' est mort.') };
+    case 'dawn': {
+      const bear = e.bear ? ' 🐻 L\'ours a grogné.' : '';
+      if (!e.deaths.length) return { icon: '🕊️', text: `Personne n'est mort cette nuit.${bear}` };
+      return { icon: '🪦', text: e.deaths.map((d) => `${name(d.id)}${r(d.role)}${d.cause === 'love' ? ' meurt de chagrin' : ''}`).join(', ') + (e.deaths.length > 1 ? ' sont morts.' : ' est mort.') + bear };
+    }
+    case 'curse':
+      return { icon: '🥀', text: 'Le village a tué l\'Ancien : les villageois perdent leurs pouvoirs.' };
     case 'mayor':
       if (e.how === 'succession') return { icon: '👑', text: `${name(e.id)} devient maire${e.from ? ` (choisi par ${name(e.from)})` : ''}.` };
       return { icon: '👑', text: `${name(e.id)} est élu maire${e.how === 'draw' ? ' (tirage au sort entre ex-æquo)' : ''}.` };
     case 'vote':
       if (!e.id) return { icon: '⚖️', text: e.tie ? 'Égalité : personne n\'est éliminé.' : 'Personne n\'est éliminé.' };
+      if (e.spared) return { icon: '🤪', text: `${name(e.id)} est l'idiot du village : gracié, il ne vote plus.` };
       return { icon: '⚖️', text: `Le village élimine ${name(e.id)}${r(e.role)}.${(e.also || []).map((d) => ` ${name(d.id)} meurt de chagrin.`).join('')}` };
     case 'hunter':
       if (!e.id) return { icon: '🏹', text: `${name(e.by)} n'a pas tiré.` };
@@ -34,6 +39,10 @@ export function secretLine(e, name) {
     case 'seer': return { icon: '🔮', text: `La voyante sonde ${name(e.id)} : ${role(e.role).short}.` };
     case 'heal': return { icon: '💚', text: `La sorcière sauve ${name(e.id)}.` };
     case 'poison': return { icon: '☠️', text: `La sorcière empoisonne ${name(e.id)}.` };
+    case 'ancient': return { icon: '👴', text: `…mais ${name(e.id)}, l'Ancien, résiste à l'attaque !` };
+    case 'fox': return { icon: '🦊', text: `Le renard flaire ${e.ids.map(name).join(', ')} : ${e.wolf ? 'un loup est parmi eux' : 'aucun loup, il perd son flair'}.` };
+    case 'raven': return { icon: '🪶', text: `Le corbeau accuse ${name(e.id)}.` };
+    case 'charm': return { icon: '🎶', text: `Le joueur de flûte envoûte ${e.ids.map(name).join(' et ') || 'personne'}.` };
     case 'spy': return { icon: '👀', text: 'La petite fille espionne la meute.' };
     default: return null;
   }

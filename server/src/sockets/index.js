@@ -65,6 +65,7 @@ export function registerSocketHandlers(io, socket) {
     profileStore.get(key).then((p) => {
       player.skin = p.skin || 'survivorMaleB';
       player.level = levelOf(p.xp);
+      room?.emitRoomState(); // niveau affiché dans la liste des joueurs
       if (room?.gameInstance) room.emitGameState();
     }).catch(() => {});
   });
@@ -212,10 +213,30 @@ export function registerSocketHandlers(io, socket) {
     if (!room || !player) return socket.emit('error', { code: 'NOT_IN_ROOM' });
     if (player.id !== room.hostId) return socket.emit('error', { code: 'NOT_HOST' });
     if (!getGameClass(parsed.gameId)) return socket.emit('error', { code: 'UNKNOWN_GAME' });
+    if (room.party?.current) return; // pendant une soirée, c'est le programme qui décide
     if (room.gameInstance) return socket.emit('error', { code: 'GAME_IN_PROGRESS' });
     room.selectedGameId = parsed.gameId;
     room.emitRoomState();
   });
+
+  // ───────── MODE SOIRÉE ─────────
+  const hostOnly = (fn) => () => {
+    const { room, player } = _getContext(socket);
+    if (!room || !player) return socket.emit('error', { code: 'NOT_IN_ROOM' });
+    if (player.id !== room.hostId) return socket.emit('error', { code: 'NOT_HOST', message: 'Seul l\'hôte gère la soirée.' });
+    return fn(room);
+  };
+  on('party:start', (data) => {
+    const parsed = validate(socket, schemas.partyStart, data);
+    if (!parsed) return;
+    if (!parsed.games.every((id) => getGameClass(id))) return socket.emit('error', { code: 'UNKNOWN_GAME' });
+    hostOnly((room) => {
+      if (room.gameInstance) return socket.emit('error', { code: 'GAME_IN_PROGRESS', message: 'Termine la partie en cours avant de lancer une soirée.' });
+      room.startParty(parsed.games);
+    })();
+  });
+  on('party:next', hostOnly((room) => room.nextPartyStep()));
+  on('party:stop', hostOnly((room) => room.stopParty()));
 
   // Synchronisation temps réel des options du jeu sélectionné (lobby uniquement)
   on('room:setOptions', (data) => {

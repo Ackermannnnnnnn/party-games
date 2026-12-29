@@ -1,0 +1,10 @@
+{
+  "repo": "Ackermannnnnnnn/party-games",
+  "models": "1569acd76191d07ae4b15953fe4ffb6d7bf08b74",
+  "textures": "680ff5eaed54fca4d50590201c34335fe4c0a9d8",
+  "probe": {
+    "models": "food/avocado.glb",
+    "textures": "weapons3/grenade.glb"
+  },
+  "digest": "5c2eac18831c450d"
+}

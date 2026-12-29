@@ -68,10 +68,18 @@ function artistOk(entry, track) {
   return names.some((n) => got.includes(n) || n.includes(got) || overlap(n, got) >= 0.6);
 }
 
+const squish = (s) => norm(s).replace(/ /g, '');
+
+/** « Main Title », « Overture »… : un titre que toutes les BO ont, il faut donc aussi reconnaître l'œuvre. */
+const GENERIC = new Set(['main', 'title', 'titles', 'theme', 'from', 'end', 'credits', 'the', 'of', 'overture', 'suite', 'prelude']);
+const isGeneric = (song) => tokens(song).every((t) => GENERIC.has(t));
+
 function titleOk(entry, track) {
   const titles = [entry.song, ...(entry.as || [])];
   const got = `${track?.title || ''} ${track?.title_short || ''}`;
-  return titles.some((t) => overlap(t, got) >= 0.6);
+  // « T.N.T. », ou « Hikari Are » écrit « Hikariare » : on compare aussi sans les espaces
+  const flat = [track?.title, track?.title_short].map(squish);
+  return titles.some((t) => overlap(t, got) >= 0.6 || (squish(t) && flat.includes(squish(t))));
 }
 
 /** Note un résultat de recherche : plus c'est haut, plus on est sûr que c'est le bon morceau. */
@@ -85,10 +93,11 @@ function score(entry, track, rank) {
   // En « musique », l'artiste fait partie de la réponse : il doit être le bon.
   if (entry.universe === 'musique' && !(a && t)) return -1;
   if (!a && !t) return -1;
-  if (!a && entry.universe !== 'musique') {
-    // Titre seul : on accepte seulement si l'œuvre apparaît dans l'album (BO officielle)
+  if ((!(a && t) || isGeneric(entry.song)) && entry.universe !== 'musique') {
+    // Titre seul ou artiste seul : on accepte seulement si l'œuvre apparaît dans l'album
+    // (sinon un compositeur connu renverrait la musique d'un autre film)
     const work = [entry.answer, ...(entry.alt || [])];
-    if (!work.some((w) => overlap(w, track.album?.title || '') >= 0.6)) return -1;
+    if (!work.some((w) => overlap(w, `${track.album?.title || ''} ${track.title || ''}`) >= 0.6)) return -1;
   }
   return (a ? 2 : 0) + (t ? 2 : 0) - rank * 0.05;
 }

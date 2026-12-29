@@ -27,18 +27,23 @@ export function narrate(s, name) {
         case 'WHITE_WOLF': return { title: 'Le loup blanc', text: 'Le loup blanc se réveille… et peut dévorer l\'un des siens.' };
         case 'SEER': return { title: 'La voyante', text: 'La voyante se réveille et sonde l\'âme d\'un joueur.' };
         case 'WITCH': return { title: 'La sorcière', text: 'La sorcière se réveille. Elle découvre la victime… va-t-elle utiliser ses potions ?' };
+        case 'FOX': return { title: 'Le renard', text: 'Le renard se réveille et flaire un groupe de trois voisins.' };
+        case 'RAVEN': return { title: 'Le corbeau', text: 'Le corbeau se réveille. Qui va-t-il accuser au petit matin ?' };
+        case 'PIPER': return { title: 'Le joueur de flûte', text: 'Une mélodie s\'élève dans la nuit… le joueur de flûte envoûte deux habitants.' };
         default: return { title: `Nuit ${n}`, text: 'Le village dort.' };
       }
     case 'MORNING': {
       const deaths = s.morning?.deaths || [];
-      if (!deaths.length) return { title: `Jour ${n}`, text: 'Le soleil se lève sur Thiercelieux… et miracle, personne n\'est mort cette nuit !' };
+      const bear = s.morning?.bear === true ? ' L\'ours grogne : un loup est assis à côté de son maître !' : s.morning?.bear === false ? ' L\'ours reste calme.' : '';
+      const raven = s.raven ? ` Le corbeau accuse ${name(s.raven)} : deux voix contre lui.` : '';
+      if (!deaths.length) return { title: `Jour ${n}`, text: `Le soleil se lève sur Thiercelieux… et miracle, personne n'est mort cette nuit !${bear}${raven}` };
       const names = deaths.map((d) => name(d.id));
       const intro = deaths.length === 1 ? `Le soleil se lève. Cette nuit, ${names[0]} a été retrouvé sans vie.` : `Le soleil se lève sur un triste spectacle : ${names.slice(0, -1).join(', ')} et ${names.at(-1)} sont morts cette nuit.`;
       const roles = reveal ? ' ' + deaths.map(deathLine).join(' ') : '';
-      return { title: `Jour ${n}`, text: intro + roles };
+      return { title: `Jour ${n}`, text: intro + roles + bear + raven };
     }
     case 'HUNTER': return { title: 'Le chasseur', text: `${name(s.hunterId)} était chasseur ! Dans un dernier souffle, il épaule son fusil…` };
-    case 'SUCCESSION': return { title: 'Le maire est mort', text: `${name(s.successionFrom)} doit désigner son successeur avant de rendre l'âme.` };
+    case 'SUCCESSION': return s.players?.find((p) => p.id === s.successionFrom)?.alive ? { title: 'Le maire est destitué', text: `${name(s.successionFrom)} perd son écharpe et doit désigner son successeur.` } : { title: 'Le maire est mort', text: `${name(s.successionFrom)} doit désigner son successeur avant de rendre l'âme.` };
     case 'MAYOR_ELECTION': return { title: 'Élection du maire', text: 'Avant de débattre, le village doit élire son maire. Sa voix comptera double.' };
     case 'MAYOR_ELECTED': return { title: 'Vive le maire !', text: `${name(s.mayorId)} est élu maire de Thiercelieux.` };
     case 'DEBATE': return { title: `Jour ${n} — le débat`, text: 'Qui sont les loups-garous ? Débattez, accusez… puis votez pour éliminer un suspect.' };
@@ -48,6 +53,7 @@ export function narrate(s, name) {
       const e = s.execution;
       if (!e?.id) return { title: 'Le village hésite', text: e?.tie ? 'Impossible de se départager : personne n\'est éliminé aujourd\'hui.' : 'Le village n\'a désigné personne. Tout le monde rentre chez soi…' };
       const who = name(e.id);
+      if (e.spared) return { title: 'Gracié !', text: `Le village allait éliminer ${who}… mais c'est l'idiot du village ! Il reste en vie, et ne votera plus.` };
       const what = e.role ? ` C'était ${withArticle(e.role, true)}${e.role === 'loup_garou' || e.role === 'loup_blanc' ? ' !' : '…'}` : '';
       const also = (e.also || []).map((d) => ` ${name(d.id)} meurt de chagrin.`).join('');
       return { title: 'Le verdict', text: `Le village a tranché : ${who} est éliminé.${what}${also}` };

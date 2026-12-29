@@ -48,6 +48,9 @@ export const useGameStore = create((set) => ({
   // Petits messages d'information (pas des erreurs)
   notice: null,
   setNotice: (n) => set({ notice: n }),
+  // XP gagnée à la fin d'une partie
+  matchProgress: null,
+  setMatchProgress: (p) => set({ matchProgress: p }),
   setPlayerId: (id) => {
     if (id) localStorage.setItem('playerId', id);
     set({ playerId: id });

@@ -13,12 +13,12 @@ import Chronicle from './Chronicle.jsx';
 import { narrate, narrationKey, speak, stopSpeaking } from './narration.js';
 import { useWerewolf } from './useWerewolf.js';
 
-const STEP_SOUND = { CUPIDON: 'ww_cupid', LOVERS: 'ww_cupid', GUARD: 'ww_guard', WOLVES: 'ww_wolves', WHITE_WOLF: 'ww_wolves', SEER: 'ww_seer', WITCH: 'ww_witch', DUSK: 'ww_night' };
+const STEP_SOUND = { CUPIDON: 'ww_cupid', LOVERS: 'ww_cupid', GUARD: 'ww_guard', WOLVES: 'ww_wolves', WHITE_WOLF: 'ww_wolves', SEER: 'ww_seer', WITCH: 'ww_witch', FOX: 'ww_guard', RAVEN: 'ww_seer', PIPER: 'ww_cupid', DUSK: 'ww_night' };
 
 function skyFor(s) {
   if (s.phase === 'DEAL' || s.phase === 'NIGHT') return 'night';
   if (s.phase === 'MORNING') return 'dawn';
-  if (s.phase === 'GAME_OVER') return { wolves: 'blood', village: 'gold', lovers: 'rose', white_wolf: 'night' }[s.result?.winner] || 'night';
+  if (s.phase === 'GAME_OVER') return { wolves: 'blood', village: 'gold', lovers: 'rose', white_wolf: 'night', piper: 'rose' }[s.result?.winner] || 'night';
   return 'day';
 }
 
@@ -27,11 +27,12 @@ function isMyTurn(ctx) {
   if (s.phase === 'HUNTER') return s.hunterId === playerId;
   if (s.phase === 'SUCCESSION') return s.successionFrom === playerId;
   if (s.phase === 'TIEBREAK') return s.mayorId === playerId;
-  if (s.phase !== 'NIGHT' || !alive) return false;
+  if (s.phase !== 'NIGHT' || !alive || (priv.powerless && s.step !== 'LOVERS')) return false;
   const r = priv.role;
   return (s.step === 'CUPIDON' && r === 'cupidon') || (s.step === 'LOVERS' && !!priv.lover) || (s.step === 'GUARD' && r === 'garde')
     || (s.step === 'WOLVES' && (r === 'loup_garou' || r === 'loup_blanc' || r === 'petite_fille'))
-    || (s.step === 'WHITE_WOLF' && r === 'loup_blanc') || (s.step === 'SEER' && r === 'voyante') || (s.step === 'WITCH' && r === 'sorciere');
+    || (s.step === 'WHITE_WOLF' && r === 'loup_blanc') || (s.step === 'SEER' && r === 'voyante') || (s.step === 'WITCH' && r === 'sorciere')
+    || (s.step === 'FOX' && r === 'renard' && (!priv.foxLost || priv.foxHistory?.at(-1)?.n === s.night)) || (s.step === 'RAVEN' && r === 'corbeau') || (s.step === 'PIPER' && r === 'joueur_flute');
 }
 
 export default function WerewolfGame() {

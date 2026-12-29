@@ -24,6 +24,7 @@ export const schemas = {
     gameId:  z.string().min(1).max(40),
     options: z.record(z.any()),
   }),
+  partyStart: z.object({ games: z.array(z.string().min(1).max(40)).min(2).max(12) }),
   gameStart:  z.object({
     gameId:  z.string().min(1).max(40).optional(),
     options: z.record(z.any()).optional(),

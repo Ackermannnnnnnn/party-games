@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { socket, SERVER_URL } from '../../lib/socket.js';
 import { serverNow } from '../blindtest/audio.js';
 import { reloadForUpdate } from '../../lib/version.js';
+import { useGameStore } from '../../store/gameStore.js';
 import { getMap, hasMap, PLAYER, WEAPONS, WEAPON_ORDER, ABILITIES, TAUNTS, MODELS, modelBounds, canDisguiseAs } from './shared.js';
 import { World, buildMapMeshes, buildPhInstances, material, modelParts, rayModel, disguiseCollider, hitNormal, grenadePath, setQuality as setWorldQuality } from './world.js';
 import { createInput, attachDesktop, attachTouch, isTouch } from './controls.js';
@@ -30,7 +31,9 @@ const TARGET_RANGE = 5;
 const TAUNT_CD = 2500;
 const QUALITY_KEY = 'prophuntQuality';
 const angLerp = (a, b, t) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * t; };
-const defaultQuality = () => { try { return localStorage.getItem(QUALITY_KEY) || (isTouch ? 'low' : 'medium'); } catch { return isTouch ? 'low' : 'medium'; } };
+const QUALITY_STEPS = ['low', 'medium', 'high'];
+const AUTO_KEY = 'prophuntQualityAuto'; // qualité trouvée automatiquement (la touche du menu reste prioritaire)
+const defaultQuality = () => { try { return localStorage.getItem(QUALITY_KEY) || localStorage.getItem(AUTO_KEY) || (isTouch ? 'low' : 'medium'); } catch { return isTouch ? 'low' : 'medium'; } };
 
 export default function PropHunt3D({ p, playerId, isHost }) {
   const input = useMemo(() => createInput(), []);
@@ -45,6 +48,15 @@ export default function PropHunt3D({ p, playerId, isHost }) {
   const [quality, setQualityState] = useState(defaultQuality);
   setWorldQuality(quality);
   const setQuality = (q) => { try { localStorage.setItem(QUALITY_KEY, q); } catch { /* */ } setQualityState(q); };
+  // Trop saccadé : on baisse d'un cran (sauf si le joueur a choisi lui-même sa qualité)
+  const lowerQuality = () => {
+    try { if (localStorage.getItem(QUALITY_KEY)) return; } catch { /* */ }
+    const q = QUALITY_STEPS[QUALITY_STEPS.indexOf(quality) - 1];
+    if (!q) return;
+    try { localStorage.setItem(AUTO_KEY, q); } catch { /* */ }
+    setQualityState(q);
+    useGameStore.getState().setNotice({ message: 'Image saccadée : qualité baissée pour que le jeu reste fluide (réglable dans ☰).' });
+  };
   const [hud, setHud] = useState({ target: null, locked: false, ammo: WEAPONS.smg.mag, weapon: 'smg', ammoAll: {}, reloading: false, reloadPct: 0, spread: 0, noRoom: 0 });
   const [scoreboard, setScoreboard] = useState(false);
   const [menu, setMenu] = useState(false);
@@ -217,6 +229,7 @@ export default function PropHunt3D({ p, playerId, isHost }) {
       <Canvas key={quality} shadows={quality !== 'low'} dpr={quality === 'low' ? [1, 1] : quality === 'high' ? [1, 2] : [1, 1.5]}
         gl={{ antialias: quality !== 'low', powerPreference: 'high-performance' }}
         camera={{ fov: 74, near: 0.04, far: 400, position: [0, 2, 5] }}>
+        {assetsReady === p.mapId && <FpsWatch quality={quality} onSlow={lowerQuality} />}
         {assetsReady === p.mapId && <Scene p={p} playerId={playerId} world={world} map={map} input={input} me={me} net={net} fx={fx} pRef={pRef} setHud={setHud}
           quality={quality} boardRef={boardRef} setBoard={setBoard} pickRef={pickRef} soundListRef={soundListRef} />}
       </Canvas>
@@ -279,6 +292,23 @@ export default function PropHunt3D({ p, playerId, isHost }) {
       {isTouch && !blind && <TouchControls input={input} role={role} alive={alive} stick={stick} decoysLeft={(p.options?.decoys || 0) - myDecoys} hud={hud} phase={p.phase} onBoard={() => setBoard((b) => !b)} />}
     </div>
   );
+}
+
+/** Mesure la fluidité : moins de 26 images/s pendant 6 s de suite → onSlow(). */
+function FpsWatch({ quality, onSlow }) {
+  const st = useRef({ frames: 0, t: 0, slow: 0, skip: 3 });
+  useEffect(() => { st.current = { frames: 0, t: 0, slow: 0, skip: 3 }; }, [quality]); // les premières secondes servent au chargement
+  useFrame((_, dt) => {
+    const s = st.current;
+    if (document.hidden || dt > 1) { s.frames = 0; s.t = 0; return; }
+    s.frames += 1; s.t += dt;
+    if (s.t < 2) return;
+    const fps = s.frames / s.t; s.frames = 0; s.t = 0;
+    if (s.skip > 0) { s.skip -= 1; return; }
+    s.slow = fps < 26 ? s.slow + 1 : 0;
+    if (s.slow >= 3) { s.slow = 0; onSlow(); }
+  });
+  return null;
 }
 
 /** Toutes les copies d'un modèle photoréaliste dans la map (un seul appel de dessin). */

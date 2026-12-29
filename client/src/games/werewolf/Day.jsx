@@ -34,7 +34,7 @@ function DeathCard({ ctx, d, delay = 0 }) {
 }
 
 export function Morning({ ctx }) {
-  const { s, isHost } = ctx;
+  const { s, isHost, priv, playerId, alive } = ctx;
   const deaths = s.morning?.deaths || [];
   return (
     <div className="space-y-4">
@@ -53,6 +53,10 @@ export function Morning({ ctx }) {
           </>
         )}
       </div>
+      {s.morning?.bear === true && <p className="lg-glass p-3 text-center lg-title text-amber-200">🐻 L'ours grogne : un loup est assis à côté de son maître !</p>}
+      {alive && priv.role !== 'joueur_flute' && priv.charmed?.includes(playerId) && <p className="text-center text-sm text-teal-200">🎵 Tu es envoûté par le joueur de flûte. Il gagne si tous les survivants le sont.</p>}
+      {alive && priv.ancientHit && <p className="text-center text-sm text-amber-200">👴 Les loups t'ont attaqué. Tu as survécu, mais pas deux fois.</p>}
+      {alive && priv.powerless && priv.role !== 'villageois' && <p className="text-center text-sm text-rose-200">🥀 L'Ancien est mort par la faute du village : tu n'as plus de pouvoir.</p>}
       {isHost && <div className="text-center"><button type="button" className="lg-btn lg-btn-ghost !py-2 text-sm" onClick={() => act('skip')}>Continuer ⏭</button></div>}
     </div>
   );
@@ -86,11 +90,11 @@ export function Succession({ ctx }) {
   return (
     <div className="space-y-3">
       <Village players={s.players} meId={playerId} known={known} tags={tags}
-        canPick={mine ? (p) => p.alive : undefined} picked={sel ? [sel] : []} onPick={(id) => setSel(id === sel ? null : id)}
+        canPick={mine ? (p) => p.alive && p.id !== playerId : undefined} picked={sel ? [sel] : []} onPick={(id) => setSel(id === sel ? null : id)}
         center={<Campfire icon="👑" label={mine ? 'Ton successeur ?' : `${name(s.successionFrom)} choisit…`} />} />
       {mine && (
         <ActionBar>
-          <p className="text-sm text-slate-300">Avant de mourir, transmets ton écharpe de maire.</p>
+          <p className="text-sm text-slate-300">{ctx.alive ? 'Le village ne te fait plus confiance : transmets ton écharpe de maire.' : 'Avant de mourir, transmets ton écharpe de maire.'}</p>
           <button type="button" className="lg-btn" disabled={!sel} onClick={() => act('succession', { targetId: sel })}>👑 Nommer {sel ? name(sel) : '…'}</button>
         </ActionBar>
       )}
@@ -143,8 +147,9 @@ export function Debate({ ctx }) {
   const { s, priv, playerId, alive, name, known, tags, isHost } = ctx;
   const runoff = s.phase === 'RUNOFF';
   const votes = s.votes || {};
-  const counts = s.options.publicVotes ? weightedCounts(votes, s.mayorId) : {};
-  const aliveCount = s.players.filter((p) => p.alive).length;
+  const counts = s.options.publicVotes ? weightedCounts(votes, s.mayorId, runoff ? null : s.raven) : {};
+  const aliveCount = s.players.filter((p) => p.alive && !p.noVote).length;
+  const noVote = !!ctx.me?.noVote;
   const my = priv.myVote;
   const canVoteFor = (p) => p.alive && p.id !== playerId && (!s.candidates || s.candidates.includes(p.id));
   return (
@@ -157,11 +162,14 @@ export function Debate({ ctx }) {
       )}
       <AllVotedCountdown at={s.allVotedAt} />
       <Village players={s.players} meId={playerId} known={known} tags={tags}
-        canPick={alive ? canVoteFor : undefined} picked={my && my !== 'none' ? [my] : []}
+        canPick={alive && !noVote ? canVoteFor : undefined} picked={my && my !== 'none' ? [my] : []}
         onPick={(id) => act('vote', { targetId: id === my ? null : id })}
         arrows={s.options.publicVotes ? arrowsFrom(votes, '#fde68a') : []} counts={counts} voted={s.votedIds || []}
         center={<Campfire icon="⚖️" label={runoff ? 'Second tour' : 'Le vote du village'} sub={`${(s.votedIds || []).length}/${aliveCount} ont voté${s.mayorId ? ' · 👑 compte double' : ''}`} />} />
-      {alive ? (
+      {s.raven && !runoff && <p className="text-center text-sm text-slate-200">🪶 Le corbeau accuse {name(s.raven)} : 2 voix d'office.</p>}
+      {alive && noVote ? (
+        <p className="text-center text-sm text-cyan-200">🤪 Tu es l'idiot du village : tu peux débattre, mais plus voter.</p>
+      ) : alive ? (
         <ActionBar>
           <p className="text-sm text-slate-300">
             {my === 'none' ? 'Tu as voté blanc.' : my ? <>Tu accuses <strong className="text-amber-200">{name(my)}</strong>.</> : runoff ? 'Touche l\'un des ex-æquo pour voter.' : 'Débattez à voix haute, puis touche le joueur que tu accuses.'}
@@ -214,12 +222,13 @@ export function Execution({ ctx }) {
         {e.id ? (
           <>
             <motion.div initial={{ scale: 1.3, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="relative">
-              <Avatar id={byId[e.id]?.avatar} size="lg" className={flip ? 'grayscale' : ''} />
+              <Avatar id={byId[e.id]?.avatar} size="lg" className={flip && !e.spared ? 'grayscale' : ''} />
               <span className="absolute -bottom-2 -right-2 text-3xl" aria-hidden="true">⚖️</span>
             </motion.div>
             <p className="lg-title text-2xl">{name(e.id)}</p>
             {e.role ? <RoleCard roleId={e.role} size="md" flipped={flip} /> : <p className="text-slate-400 italic text-sm">Son rôle reste secret…</p>}
-            {flip && e.role && (
+            {flip && e.spared && <p className="lg-title text-lg text-cyan-200">🤪 L'idiot du village ! Il est gracié, mais ne votera plus.</p>}
+            {flip && e.role && !e.spared && (
               <motion.p initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className={`lg-title text-lg ${wolf ? 'text-emerald-300' : 'text-red-300'}`}>
                 {wolf ? `Bien joué ! C'était ${withArticle(e.role, true)} 🐺` : `Hélas… c'était ${withArticle(e.role, true)}.`}
               </motion.p>

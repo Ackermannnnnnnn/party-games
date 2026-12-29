@@ -5,9 +5,9 @@
  */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { assetUrl, assetsReady } from '../assetBase.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 
-const BASE = `${import.meta.env?.BASE_URL || '/'}ph-assets/`;
 /** Tenues : teinte de l'armure (les identifiants restent ceux des profils déjà enregistrés). */
 export const SKINS = [
   { id: 'survivorMaleB', name: 'Désert', level: 1, tint: 0xffffff }, { id: 'survivorFemaleA', name: 'Forêt', level: 1, tint: 0x9db08a },
@@ -31,7 +31,7 @@ const weaponCache = new Map();
 export function loadWeapon(id) {
   if (weaponCache.has(id)) return weaponCache.get(id);
   const w = WEAPON_MODELS[id];
-  const p = gltfLoader.loadAsync(`${BASE}weapons3/${w.file}.glb`).then((g) => {
+  const p = assetsReady().then(() => gltfLoader.loadAsync(assetUrl(`weapons3/${w.file}.glb`))).then((g) => {
     g.scene.traverse((m) => {
       if (!m.isMesh) return;
       m.castShadow = true;
@@ -50,7 +50,7 @@ export async function weaponInstance(id) { return (await loadWeapon(id)).clone(t
 let basePromise = null;
 export function loadCharacterBase() {
   if (basePromise) return basePromise;
-  basePromise = gltfLoader.loadAsync(`${BASE}characters/soldier.glb`).then((g) => {
+  basePromise = assetsReady().then(() => gltfLoader.loadAsync(assetUrl('characters/soldier.glb'))).then((g) => {
     const clip = (n) => g.animations.find((a) => a.name === n);
     // pas d'animation de saut : la pose de repos suffit en l'air
     return { model: g.scene, clips: { idle: clip('Idle'), run: clip('Run'), walk: clip('Walk') } };

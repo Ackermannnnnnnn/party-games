@@ -9,7 +9,7 @@ import { role, withArticle } from './roles.js';
 import { arrowsFrom } from './useWerewolf.js';
 
 const act = (type, payload) => api.gameAction(type, payload);
-const STEP_ICON = { DUSK: '🌙', CUPIDON: '💘', LOVERS: '💞', GUARD: '🛡️', WOLVES: '🐺', WHITE_WOLF: '🐺', SEER: '🔮', WITCH: '🧪' };
+const STEP_ICON = { DUSK: '🌙', CUPIDON: '💘', LOVERS: '💞', GUARD: '🛡️', WOLVES: '🐺', WHITE_WOLF: '🐺', SEER: '🔮', WITCH: '🧪', FOX: '🦊', RAVEN: '🪶', PIPER: '🎶' };
 
 // ───────── Distribution ─────────
 export function Deal({ ctx }) {
@@ -72,14 +72,17 @@ export function Night({ ctx }) {
   const { s, priv, alive, ghost } = ctx;
   const step = s.step;
   const r = priv.role;
-  const mine = alive && (
+  const mine = alive && !(priv.powerless && step !== 'LOVERS') && (
     (step === 'CUPIDON' && r === 'cupidon') ||
     (step === 'LOVERS' && priv.lover) ||
     (step === 'GUARD' && r === 'garde') ||
     (step === 'WOLVES' && (r === 'loup_garou' || r === 'loup_blanc' || r === 'petite_fille')) ||
     (step === 'WHITE_WOLF' && r === 'loup_blanc') ||
     (step === 'SEER' && r === 'voyante') ||
-    (step === 'WITCH' && r === 'sorciere')
+    (step === 'WITCH' && r === 'sorciere') ||
+    (step === 'FOX' && r === 'renard' && (!priv.foxLost || priv.foxHistory?.at(-1)?.n === s.night)) ||
+    (step === 'RAVEN' && r === 'corbeau') ||
+    (step === 'PIPER' && r === 'joueur_flute')
   );
   if (!mine) {
     if (ghost) return <GhostNight ctx={ctx} />;
@@ -93,6 +96,9 @@ export function Night({ ctx }) {
     case 'WHITE_WOLF': return <WhiteWolf ctx={ctx} />;
     case 'SEER': return <Seer ctx={ctx} />;
     case 'WITCH': return <Witch ctx={ctx} />;
+    case 'FOX': return <Fox ctx={ctx} />;
+    case 'RAVEN': return <Raven ctx={ctx} />;
+    case 'PIPER': return <Piper ctx={ctx} />;
     default: return <Sleep s={s} />;
   }
 }
@@ -341,6 +347,75 @@ function Witch({ ctx }) {
         <button type="button" className="lg-btn" onClick={() => act('witch', { heal, killId: kill[0] || null })}>
           {heal || kill[0] ? `Valider${heal ? ' 💚' : ''}${kill[0] ? ' ☠️' : ''}` : 'Ne rien faire et se rendormir'}
         </button>
+      </ActionBar>
+    </div>
+  );
+}
+
+function Fox({ ctx }) {
+  const { s, priv, playerId, name, known, tags } = ctx;
+  const [sel, toggle] = useStepSelection(s);
+  const tonight = (priv.foxHistory || []).find((h) => h.n === s.night);
+  // Le joueur visé et ses deux voisins encore en vie (même calcul que le serveur)
+  const ring = s.players.filter((p) => p.alive).map((p) => p.id);
+  const group = (id) => { const i = ring.indexOf(id); return i < 0 ? [] : [...new Set([id, ring[(i - 1 + ring.length) % ring.length], ring[(i + 1) % ring.length]])]; };
+  if (tonight) {
+    if (!tonight.ids.length) return <Sleep s={s} text="Le renard se rendort…" />;
+    return (
+      <div className="space-y-3">
+        <YourTurn icon="🦊" title={tonight.wolf ? 'Ça sent le loup !' : 'Rien à signaler'} text={tonight.wolf ? 'Au moins un loup se cache dans ce groupe.' : 'Aucun loup dans ce groupe. Tu perds ton flair pour le reste de la partie.'} />
+        <Village players={s.players} meId={playerId} known={known} tags={tags} picked={tonight.ids} pickTone={tonight.wolf ? 'blood' : 'gold'} center={<Campfire icon={tonight.wolf ? '🐺' : '🌿'} label={tonight.ids.map(name).join(', ')} />} />
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-3">
+      <YourTurn icon="🦊" title="Le renard" text="Choisis un joueur : tu le flaires avec ses deux voisins. Sans loup parmi eux, tu perds ton flair." />
+      <Village players={s.players} meId={playerId} known={known} tags={tags} canPick={(p) => p.alive} picked={sel[0] ? group(sel[0]) : []} onPick={toggle}
+        center={<Campfire icon="🦊" label={sel[0] ? group(sel[0]).map(name).join(', ') : 'Quel groupe flairer ?'} />} />
+      <ActionBar>
+        <div className="flex flex-wrap justify-center gap-2">
+          <button type="button" className="lg-btn" disabled={!sel[0]} onClick={() => act('fox', { targetId: sel[0] })}>🦊 Flairer</button>
+          <button type="button" className="lg-btn lg-btn-ghost" onClick={() => act('fox', {})}>Pas cette nuit</button>
+        </div>
+      </ActionBar>
+    </div>
+  );
+}
+
+function Raven({ ctx }) {
+  const { s, priv, playerId, name, known, tags } = ctx;
+  const [sel, toggle] = useStepSelection(s);
+  if (priv.ravenDone) return <Sleep s={s} text={priv.ravenTarget ? `${name(priv.ravenTarget)} sera accusé au matin…` : 'Le corbeau se tait cette nuit…'} />;
+  return (
+    <div className="space-y-3">
+      <YourTurn icon="🪶" title="Le corbeau" text="Accuse un joueur : il aura deux voix contre lui dès le début du vote." />
+      <Village players={s.players} meId={playerId} known={known} tags={tags} canPick={(p) => p.alive && p.id !== playerId} picked={sel} onPick={toggle}
+        center={<Campfire icon="🪶" label={sel[0] ? name(sel[0]) : 'Qui accuser ?'} />} />
+      <ActionBar>
+        <div className="flex flex-wrap justify-center gap-2">
+          <button type="button" className="lg-btn" disabled={!sel[0]} onClick={() => act('raven', { targetId: sel[0] })}>Accuser {sel[0] ? name(sel[0]) : ''}</button>
+          <button type="button" className="lg-btn lg-btn-ghost" onClick={() => act('raven', {})}>Personne</button>
+        </div>
+      </ActionBar>
+    </div>
+  );
+}
+
+function Piper({ ctx }) {
+  const { s, priv, playerId, name, known, tags } = ctx;
+  const [sel, toggle] = useStepSelection(s, 2);
+  const charmed = new Set(priv.charmed || []);
+  const free = s.players.filter((p) => p.alive && p.id !== playerId && !charmed.has(p.id));
+  const need = Math.min(2, free.length);
+  if (priv.piperDone) return <Sleep s={s} text="La mélodie s'éteint…" />;
+  return (
+    <div className="space-y-3">
+      <YourTurn icon="🎶" title="Le joueur de flûte" text={`Envoûte ${need > 1 ? 'deux joueurs' : 'le dernier joueur'}. Tu gagnes quand tous les survivants dansent (🎵).`} />
+      <Village players={s.players} meId={playerId} known={known} tags={tags} canPick={(p) => free.some((f) => f.id === p.id)} picked={sel} onPick={toggle}
+        center={<Campfire icon="🎶" label={sel.length ? sel.map(name).join(' + ') : `Encore ${free.length} à envoûter`} />} />
+      <ActionBar>
+        <button type="button" className="lg-btn" disabled={sel.length !== need} onClick={() => act('piper', { targetIds: sel })}>🎵 Envoûter {sel.map(name).join(' et ')}</button>
       </ActionBar>
     </div>
   );

@@ -70,6 +70,7 @@ export function useSocket() {
     const onChatMsg    = (msg)  => appendChat(msg);
     const onGameState  = (g)    => setGameState(g);
     const onGameEnd    = ()     => setGameState(null);
+    const onProgress   = (p)    => useGameStore.getState().setMatchProgress(p);
     const onNotice     = (n)    => setNotice(n);
 
     const onError = (e) => {
@@ -97,6 +98,7 @@ export function useSocket() {
     socket.on('chat:message', onChatMsg);
     socket.on('game:state', onGameState);
     socket.on('game:end', onGameEnd);
+    socket.on('match:progress', onProgress);
     socket.on('error', onError);
     const onOutdated = () => reloadForUpdate();
     socket.on('client:outdated', onOutdated);
@@ -113,6 +115,7 @@ export function useSocket() {
       socket.off('chat:message', onChatMsg);
       socket.off('game:state', onGameState);
       socket.off('game:end', onGameEnd);
+      socket.off('match:progress', onProgress);
       socket.off('error', onError);
       socket.off('client:outdated', onOutdated);
       document.removeEventListener('visibilitychange', onWake);
@@ -137,5 +140,8 @@ export const api = {
   startGame:  (gameId = 'imposter', options = {}) => socket.emit('game:start', { gameId, options }),
   gameAction: (type, payload) => socket.emit('game:action', { type, payload }),
   stopGame:   () => socket.emit('game:stop'),
+  startParty: (games) => socket.emit('party:start', { games }),
+  nextParty:  () => socket.emit('party:next'),
+  stopParty:  () => socket.emit('party:stop'),
   kickPlayer: (playerId) => socket.emit('room:kick', { playerId }),
 };

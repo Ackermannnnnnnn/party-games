@@ -3,29 +3,70 @@
  * dont beaucoup ont plusieurs sens : c'est ce qui rend les indices intéressants.
  */
 export const WORDS = `
-Abeille Agent Aiguille Aile Albatros Alpes Ambulance Amour Ampoule Ange Anneau Antenne Araignée Arbre Arc Argent Armée Astronaute Atlas Avion Avocat
-Bague Baguette Baleine Balle Ballon Banane Banque Barbe Barre Bateau Batterie Bébé Bière Bijou Billet Biscuit Blé Bouche Bouchon Bougie Boulanger Bouteille Boxe Branche Bras Brosse Bulle Bureau
-Cabane Cadeau Café Cage Caisse Calendrier Caméra Camion Canard Canon Capitaine Carotte Carte Casque Cave Ceinture Cercle Cerise Cerveau Chaîne Chaise Champ Champion Chapeau Château Chat Chaussure Chef Chemin Cheminée Cheval Cheveu Chien Chocolat Ciel Cinéma Cirque Clé Cloche Clown Code Cœur Colle Colonne Comète Concert Coq Corde Cornet Costume Couronne Course Couteau Crabe Crayon Crêpe Crocodile Cuisine Cygne
-Danse Dé Dent Désert Diamant Dinosaure Disque Docteur Doigt Dragon Drapeau Duvet
-Eau Échelle Éclair École Écran Église Élastique Éléphant Enveloppe Épée Éponge Espion Étoile Été Étoffe
-Fantôme Farine Fée Fenêtre Fer Ferme Fête Feu Feuille Fil Flamme Flèche Fleur Flûte Foire Fontaine Forêt Fourchette Fraise Fromage Fusée
-Gant Garage Gâteau Géant Genou Glace Globe Gomme Gorge Graine Grenouille Grotte Guerre Guitare
-Hache Hamac Herbe Hibou Hiver Hôpital Horloge Hôtel Huile
-Île Imprimante Indien Insecte
-Jardin Jambe Jet Jeu Journal Jouet Jumelles Jungle Jupe
-Kangourou Kiwi
-Lac Laine Lait Lampe Lance Langue Lapin Laser Lettre Lion Lit Livre Loup Lune Lunettes
-Machine Magicien Main Maison Manteau Marché Marteau Masque Match Médaille Menu Mer Messe Métro Micro Miel Miroir Momie Monnaie Montagne Montre Moto Mouche Moule Moulin Moustache Mur Musée
-Neige Nez Nid Ninja Noël Nœud Note Nuage Nuit
-Océan Œil Œuf Oiseau Ombre Opéra Or Orange Orchestre Oreille Os Ours
-Page Pain Palais Palette Panda Papier Papillon Parachute Parapluie Parc Passe Patin Pêche Peigne Peinture Perle Phare Piano Pied Pierre Pile Pilote Pingouin Pirate Piste Pizza Plage Planète Plante Plat Plume Pneu Poche Poisson Pomme Pompier Pont Port Porte Poste Poule Prince Prison Puce Pyramide
-Queue
-Racine Radio Raisin Rat Règle Reine Requin Rideau Rivière Robe Robot Roche Roi Rose Roue Rouge Ruban Rue
-Sable Sac Salade Sapin Satellite Saturne Saut Savon Scène Selle Sel Serpent Siège Singe Ski Soleil Soldat Sorcière Soupe Source Souris Sous-marin Stade Statue Sucre Sushi
-Table Tableau Talon Tambour Tank Tapis Taxi Télé Temple Tennis Terre Tête Thé Théâtre Tigre Timbre Tir Toile Toit Tomate Tonnerre Tortue Tour Train Trésor Triangle Trompette Tronc Tube Tuyau
-Univers Usine
-Vache Vague Vampire Vase Vélo Vent Ventre Verre Vert Veste Vin Violon Virus Vis Voile Voiture Volcan Vol
-Wagon
-Yaourt Yoga
-Zèbre Zéro Zoo
+Abeille Abricot Accordéon Acteur Agent Aigle Aiguille Aile Aimant Alarme Albatros Algue Allumette Alpes Amande
+Ambulance Amour Ampli Ampoule Ananas Ancre Âne Ange Anneau Antarctique Antenne Appareil Aquarium Araignée
+Arbre Arc Archer Architecte Ardoise Arène Argent Armée Armoire Armure Arrosoir Artichaut Ascenseur Asperge
+Assiette Astronaute Atlas Aubergine Aurore Autoroute Autruche Avalanche Avion Avocat Bague Baguette Bain Balai
+Balance Balançoire Balcon Baleine Balle Ballon Bambou Banane Banc Bandeau Bandit Banque Barbe Barbecue Barrage
+Barre Basilic Basket Bassin Bateau Bâton Batterie Bébé Bec Béret Berger Beurre Bibliothèque Bière Bijou Bille
+Billet Biscuit Bison Blé Blouson Bobine Bol Bombe Bonbon Bonnet Botte Bouche Bouchon Boucle Bouclier Boue
+Bougie Boulanger Boulon Boussole Bouteille Bouton Boxe Branche Bras Bretelle Brique Briquet Brocoli Brosse
+Brouette Brouillard Bulle Bureau Bus Cabane Cabine Câble Cactus Cadeau Cadenas Cadre Cafard Café Cage Cahier
+Caisse Calculatrice Calendrier Caméléon Caméra Camion Camping Canal Canapé Canard Canari Canne Canon Canyon
+Capitaine Caramel Caravane Carnaval Carotte Carreau Carte Carton Cascade Caserne Casque Casserole Castor
+Catapulte Cave Caverne Ceinture Cendre Centaure Cercle Cerf Cerise Cerveau Chaîne Chaise Chalet Chameau Champ
+Champignon Champion Chandelle Chapeau Charbon Chariot Chat Château Chauffeur Chaussette Chaussure
+Chauve-souris Chef Chemin Cheminée Chemise Chenille Cheval Cheveu Chèvre Chien Chimie Chirurgien Chocolat
+Chorale Chou Chouette Cible Ciel Cigale Cigogne Cil Ciment Cinéma Cirque Ciseaux Citadelle Citron Citrouille
+Clavier Clé Cloche Clôture Clou Clown Cochon Code Coffre Coiffeur Colle Collier Colombe Colonne Comète Compas
+Concert Concombre Confiture Console Coq Coquillage Corail Corbeau Corde Corne Cornet Corsaire Costume Coton
+Coude Couette Couloir Courage Couronne Courrier Course Coussin Couteau Couverture Cow-boy Crabe Crâne Crapaud
+Cravate Crayon Crème Crêpe Crevette Crocodile Croissant Croix Cube Cuillère Cuir Cuisine Cuivre Cœur Cyclone
+Cygne Dague Danse Dauphin Dé Dent Dentiste Désert Dessert Détective Diable Diamant Dindon Dinosaure Diplôme
+Disque Docteur Doigt Domino Douche Dragon Drapeau Dune Duvet Eau Écharpe Échelle Écho Éclair Éclipse École
+Écorce Écran Écureuil Église Égout Élastique Élection Électricité Éléphant Émeraude Enclume Encre Énigme
+Entrée Enveloppe Épée Épice Épingle Éponge Équateur Équipe Escalier Escargot Escrime Espace Espion Étagère
+Étang Été Étoffe Étoile Éventail Explorateur Facteur Falaise Famille Fanfare Fantôme Farce Farine Faucon
+Fauteuil Fée Fenêtre Fer Ferme Fermier Festival Fête Feu Feuille Feuilleton Ficelle Figue Fil Filet Flamant
+Flamme Flaque Flèche Fleur Flocon Flûte Foire Fontaine Football Forêt Forgeron Fossile Foudre Fouet Foulard
+Four Fourchette Fourmi Fourrure Fraise Frigo Frite Fromage Fromager Frontière Fumée Fusée Galaxie Galerie
+Galet Gant Garage Gare Gâteau Gazon Géant Gendarme Genou Gilet Girafe Glace Glacier Gladiateur Globe Goéland
+Golf Gomme Gorge Gorille Goudron Goutte Gouvernail Graine Grange Gratte-ciel Grêle Grenade Grenier Grenouille
+Griffe Grotte Grue Guêpe Guerre Guichet Guirlande Guitare Hache Hamac Hamburger Hamster Harpe Hélice
+Hélicoptère Herbe Hérisson Héros Hibou Hippopotame Hirondelle Hiver Homard Hôpital Horizon Horloge Hôtel Huile
+Iceberg Igloo Iguane Œil Île Immeuble Impôt Imprimante Incendie Indien Infirmière Insecte Iris Ivoire Jade
+Jaguar Jambe Jambon Jardin Jean Jet Jeu Jongleur Jouet Journal Judo Juge Jumeau Jumelles Jungle Jupe Jury
+Kangourou Karaté Kayak Ketchup Kiwi Klaxon Koala Labyrinthe Lac Lacet Laine Lait Lampe Lance Langue Lanterne
+Lapin Larme Laser Lavande Légende Légume Lentille Léopard Lettre Lézard Licorne Lierre Limace Lime Linge Lion
+Lit Livre Loterie Loup Loupe Loutre Luge Lune Lunettes Lutin Machine Madame Magicien Maillot Main Maire Maïs
+Maison Mammouth Mandarine Manège Manteau Marathon Marbre Marché Marin Marionnette Marmite Marteau
+Marteau-piqueur Masque Mât Match Matelas Mécanicien Médaille Méduse Melon Menton Menu Mer Messe Métal Météo
+Métro Meuble Micro Miel Mine Ministre Miroir Moine Moineau Moisson Momie Monnaie Montagne Montre Morse Mosquée
+Moteur Moto Mouche Mouette Moufle Moule Moulin Moustache Moustique Mouton Muguet Mule Mur Muraille Muscle
+Musée Musique Mystère Nageoire Nain Nappe Navet Navette Neige Nénuphar Nez Nid Ninja Noël Noisette Noix Note
+Nouille Nuage Nœud Nuit Numéro Oasis Océan Oignon Oiseau Olive Ombre Omelette Ongle Opéra Or Oracle Orage
+Orange Orchestre Orchidée Ordinateur Oreille Oreiller Orgue Origami Orteil Os Ouragan Ours Ourson Outil Page
+Paille Pain Palais Palette Palmier Pamplemousse Panda Panier Panneau Pansement Panthère Paon Papaye Papier
+Papillon Paquebot Parachute Parapluie Parasol Parc Parfum Parquet Passe Pastèque Pâte Patin Patte Paupière
+Pêche Pédale Peigne Peinture Pélican Pelle Pelouse Pendule Perceuse Perle Perroquet Perruque Pétale Pétrole
+Phare Phoque Photo Piano Pied Pierre Pieuvre Pigeon Pile Pilote Pince Pinceau Pingouin Pion Pipe Piquet Pirate
+Piscine Pissenlit Pistache Piste Pivert Pizza Placard Plafond Plage Planète Plante Plat Plâtre Plombier Pluie
+Plume Pneu Poche Podium Poignée Poil Poing Poire Poireau Poisson Poivre Police Polo Pomme Pompier Poney Pont
+Pop-corn Porc-épic Porcelaine Port Portail Porte Poste Potager Poteau Potion Poubelle Poudre Poule Poumon
+Poupée Poussette Poussin Prairie Prince Prise Prison Professeur Projecteur Puce Pull Punaise Puzzle Pyramide
+Queue Quille Racine Radio Radis Rail Raisin Raquette Rasoir Rat Râteau Raton Rayon Recette Récif Réfrigérateur
+Régime Règle Reine Renard Renne Requin Ressort Réveil Rhinocéros Rideau Rivière Riz Robe Robinet Robot Roche
+Rocher Rodéo Roi Rose Roue Rouge Rouleau Ruban Ruche Rue Rugby Ruine Sable Sabot Sabre Sac Safari Salade
+Samouraï Sandale Sanglier Sapin Sardine Satellite Saturne Sauce Saucisse Saule Saumon Saut Sauterelle Savane
+Savon Saxophone Scarabée Scène Scie Scorpion Sculpture Seau Sel Selle Seringue Serpent Serre Serrure Serveur
+Shérif Short Siège Sifflet Singe Sirène Sirop Skate Ski Smoking Soldat Soleil Sorbet Sorcière Soucoupe Soudeur
+Soupe Source Sourcil Sourire Souris Sous-marin Spatule Sphinx Squelette Stade Statue Stylo Sucre Surf Sushi
+Synagogue Table Tableau Tablier Tabouret Talon Tambour Tambourin Tank Tapis Tarte Tasse Taupe Taureau Taxi
+Télé Téléphone Télescope Tempête Temple Tennis Tente Terre Tête Thé Théâtre Thermomètre Ticket Tigre Tigresse
+Timbre Tir Tiroir Tissu Toboggan Toile Toit Tomate Tondeuse Tonnerre Torche Tornade Tortue Totem Toucan Toupie
+Tour Tournesol Tracteur Train Traîneau Trampoline Trèfle Trésor Tresse Triangle Tribunal Tricot Trompette
+Tronc Tronçonneuse Trottinette Trottoir Trou Truffe Truite Tube Tulipe Tunnel Turban Tuyau Œuf Univers Usine
+Vache Vague Valise Vallée Valse Vampire Vase Vautour Vélo Vélodrome Vent Ventilateur Ventre Ver Verger Vernis
+Verre Vert Veste Vin Violon Vipère Virage Virus Vis Visage Vitrail Vitrine Voile Voiture Vol Volant Volcan
+Volet Vulcain Wagon Yacht Yaourt Yéti Yo-yo Yoga Zèbre Zeppelin Zéro Zigzag Zone Zoo
 `.split(/\s+/).filter(Boolean);

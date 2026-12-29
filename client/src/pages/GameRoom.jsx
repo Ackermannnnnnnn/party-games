@@ -7,11 +7,14 @@ import Chat from '../components/Chat.jsx';
 import { GAMES, GAME_LIST, getGame } from '../games/registry.js';
 import { Identity } from './Home.jsx';
 import Avatar from '../components/Avatar.jsx';
+import InvitePanel from '../components/InvitePanel.jsx';
+import MatchProgress from '../components/MatchProgress.jsx';
+import { PartyBar, PartyBoard, PartyBuilder } from '../components/Party.jsx';
 
 export default function GameRoom() {
   const navigate = useNavigate();
   const { room, playerId, gameState, resetRoom, connected } = useGameStore();
-  const [copied, setCopied] = useState(false);
+  const [inviting, setInviting] = useState(false);
   const [mobileTab, setMobileTab] = useState('game');
 
   if (!room) return <JoinFromLink />;
@@ -29,29 +32,14 @@ export default function GameRoom() {
   // Ces jeux ont déjà leur propre écran « spectateur »
   const spectator = !!gameState?.private?.spectator && !['imposter', 'telephone', 'bombparty', 'petitbac'].includes(room.gameId);
 
-  const copyCode = async () => {
-    const link = `${window.location.origin}/room/${room.code}`;
-    try {
-      if (navigator.share && /Android|iPhone|iPad/i.test(navigator.userAgent)) {
-        await navigator.share({ title: 'Party Games', text: `Rejoins ma room ${room.code} !`, url: link });
-        return;
-      }
-      await navigator.clipboard.writeText(link);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    } catch {
-      window.prompt('Copie le code :', room.code);
-    }
-  };
-
   return (
     <div className="mt-2 sm:mt-4 lg:grid lg:grid-cols-[1fr_300px] lg:gap-4">
       {/* Bandeau de la room : code à partager, joueurs, quitter */}
       <div className="card !py-3 !px-3 sm:!px-4 flex items-center gap-3 mb-3 lg:mb-4 lg:col-span-2">
-        <button onClick={copyCode} className="ticket group" style={{ minHeight: 0 }} title="Copier le lien d'invitation">
+        <button onClick={() => setInviting(true)} className="ticket group" style={{ minHeight: 0 }} title="Inviter : QR code et lien">
           <span className="ticket-code text-xl sm:text-2xl">{room.code}</span>
           <span className="rounded-lg bg-black/10 px-2 py-1 text-xs font-semibold group-hover:bg-black/15 transition">
-            {copied ? 'Lien copié' : 'Inviter'}
+            Inviter
           </span>
         </button>
         <div className="hidden sm:flex items-center -space-x-2 ml-1 min-w-0" aria-label={`${room.players.length} joueurs`}>
@@ -82,6 +70,10 @@ export default function GameRoom() {
           👀 Une partie est en cours : tu la regardes, et tu joueras dès la prochaine manche.
         </div>
       )}
+
+      {inGame && room.party && <PartyBar party={room.party} isHost={isHost} me={room.players.find((p) => p.id === playerId)?.pseudo} />}
+      {inviting && <InvitePanel code={room.code} onClose={() => setInviting(false)} />}
+      <MatchProgress />
 
       {/* Tabs mobile */}
       <div className="flex gap-1 p-1 mb-3 rounded-xl bg-white/[0.04] ring-1 ring-white/[0.06] lg:hidden" role="tablist">
@@ -157,15 +149,22 @@ function TabBtn({ active, onClick, children }) {
 }
 
 function Lobby({ room, isHost }) {
+  const [building, setBuilding] = useState(false);
+  const party = room.party;
   const selectedId = room.selectedGameId || 'imposter';
   const selected = getGame(selectedId);
   const OptionsComp = selected?.OptionsComp;
 
   const enoughPlayers = selected ? room.players.length >= selected.minPlayers : false;
 
+  // Soirée terminée, ou jeu en cours déjà joué : seul le tableau de la soirée compte
+  if (party && (party.finished || party.steps[party.index].status === 'done')) return <PartyBoard party={party} isHost={isHost} />;
+  if (building && isHost && !party) return <PartyBuilder playerCount={room.players.length} onClose={() => setBuilding(false)} />;
+
   return (
     <div className="space-y-4">
-      {isHost && (
+      {party && <PartyBoard party={party} isHost={isHost} />}
+      {isHost && !party && (
       <section className="card">
         <div className="flex items-end justify-between gap-3 mb-4">
           <div>
@@ -174,6 +173,7 @@ function Lobby({ room, isHost }) {
               Tout le monde voit ton choix en direct.
             </p>
           </div>
+          <button type="button" className="btn btn-ghost shrink-0 text-sm !px-3 !py-2 !min-h-0" onClick={() => setBuilding(true)}>🎉 Mode soirée</button>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
           {GAME_LIST.map((g) => {
@@ -210,7 +210,7 @@ function Lobby({ room, isHost }) {
 
       {selected && (
         <section className="card">
-          {!isHost && <p className="text-sm text-slate-400 mb-3">L'hôte a choisi :</p>}
+          {!isHost && !party && <p className="text-sm text-slate-400 mb-3">L'hôte a choisi :</p>}
           <div className="flex items-center gap-3 mb-4">
             <span className="text-4xl leading-none" aria-hidden="true">{selected.icon}</span>
             <div className="min-w-0">

@@ -1,7 +1,7 @@
 /**
  * Rôles du Loup-Garou (Thiercelieux).
  * team : 'village' | 'wolves' (le loup blanc est compté avec les loups pour la nuit,
- * mais il gagne seul s'il est le dernier survivant).
+ * mais il gagne seul s'il est le dernier survivant) | 'solo' (le joueur de flûte).
  */
 export const ROLES = {
   villageois: {
@@ -40,11 +40,37 @@ export const ROLES = {
     id: 'loup_blanc', label: 'Loup blanc', icon: '🐺', team: 'wolves', solo: true,
     description: "Tu chasses avec les loups, mais une nuit sur deux tu peux dévorer un loup. Tu gagnes seul si tu es le dernier survivant.",
   },
+  ancien: {
+    id: 'ancien', label: "Ancien", icon: '👴', team: 'village',
+    description: "Tu résistes à la première attaque des loups. Mais si le village t'élimine (vote, poison ou balle), tous les villageois perdent leurs pouvoirs.",
+  },
+  idiot: {
+    id: 'idiot', label: "Idiot du village", icon: '🤪', team: 'village',
+    description: "Si le village vote contre toi, il découvre ta carte et te gracie : tu restes en vie, mais tu ne votes plus.",
+  },
+  renard: {
+    id: 'renard', label: "Renard", icon: '🦊', team: 'village',
+    description: "Chaque nuit, flaire un joueur et ses deux voisins : tu sais s'il y a un loup parmi eux. S'il n'y en a aucun, tu perds ton flair.",
+  },
+  corbeau: {
+    id: 'corbeau', label: "Corbeau", icon: '🪶', team: 'village',
+    description: "Chaque nuit, tu peux accuser un joueur : il commence le vote du lendemain avec deux voix contre lui.",
+  },
+  montreur_ours: {
+    id: 'montreur_ours', label: "Montreur d'ours", icon: '🐻', team: 'village',
+    description: "Chaque matin, si un loup est assis juste à côté de toi, ton ours grogne et tout le village l'entend.",
+  },
+  joueur_flute: {
+    id: 'joueur_flute', label: "Joueur de flûte", icon: '🎶', team: 'solo', solo: true,
+    description: "Chaque nuit, envoûte deux joueurs. Tu gagnes seul dès que tous les survivants sont envoûtés.",
+  },
 };
 
 /** Rôles spéciaux que l'hôte peut ajouter (le maire est une élection, pas une carte). */
-export const SPECIAL_ROLES = ['voyante', 'sorciere', 'chasseur', 'garde', 'cupidon', 'petite_fille', 'loup_blanc'];
+export const SPECIAL_ROLES = ['voyante', 'sorciere', 'chasseur', 'garde', 'cupidon', 'petite_fille', 'ancien', 'idiot', 'renard', 'corbeau', 'montreur_ours', 'joueur_flute', 'loup_blanc'];
 
+/** Rôles du village : ils perdent leur pouvoir si le village tue l'Ancien. */
+export function isVillager(roleId) { return ROLES[roleId]?.team === 'village'; }
 export function isWolf(roleId) { return ROLES[roleId]?.team === 'wolves'; }
 
 /** Composition conseillée selon le nombre de joueurs. */
@@ -55,7 +81,12 @@ export function suggestComposition(n) {
   if (n >= 7) roles.push('garde');
   if (n >= 8) roles.push('cupidon');
   if (n >= 9) roles.push('petite_fille');
+  if (n >= 10) roles.push('ancien');
+  if (n >= 11) roles.push('renard');
   if (n >= 12) roles.push('loup_blanc');
+  if (n >= 13) roles.push('montreur_ours');
+  if (n >= 14) roles.push('corbeau');
+  if (n >= 16) roles.push('idiot');
   return { wolves, roles };
 }
 

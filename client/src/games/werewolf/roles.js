@@ -54,12 +54,48 @@ export const ROLES = {
     desc: "Tu chasses avec les loups, mais une nuit sur deux tu peux dévorer un loup. Tu gagnes seul si tu es le dernier survivant.",
     goal: 'Être le dernier survivant.',
   },
+  ancien: {
+    label: "Ancien", short: "Ancien", icon: '👴', team: 'village',
+    art: ['#a16207', '#292524'], glow: '#fcd34d',
+    desc: "Tu résistes à la première attaque des loups. Mais si le village t'élimine (vote, poison ou balle), tous les villageois perdent leurs pouvoirs.",
+    goal: 'Éliminer tous les loups-garous.',
+  },
+  idiot: {
+    label: "Idiot du village", short: "Idiot", icon: '🤪', team: 'village',
+    art: ['#0891b2', '#164e63'], glow: '#67e8f9',
+    desc: "Si le village vote contre toi, il découvre ta carte et te gracie : tu restes en vie, mais tu ne votes plus.",
+    goal: 'Éliminer tous les loups-garous.',
+  },
+  renard: {
+    label: "Renard", short: "Renard", icon: '🦊', team: 'village',
+    art: ['#c2410c', '#431407'], glow: '#fdba74',
+    desc: "Chaque nuit, flaire un joueur et ses deux voisins : tu sais s'il y a un loup parmi eux. S'il n'y en a aucun, tu perds ton flair.",
+    goal: 'Éliminer tous les loups-garous.',
+  },
+  corbeau: {
+    label: "Corbeau", short: "Corbeau", icon: '🪶', team: 'village',
+    art: ['#475569', '#020617'], glow: '#cbd5e1',
+    desc: "Chaque nuit, tu peux accuser un joueur : il commence le vote du lendemain avec deux voix contre lui.",
+    goal: 'Éliminer tous les loups-garous.',
+  },
+  montreur_ours: {
+    label: "Montreur d'ours", short: "Montreur d'ours", icon: '🐻', team: 'village',
+    art: ['#92400e', '#1c1917'], glow: '#fbbf24',
+    desc: "Chaque matin, si un loup est assis juste à côté de toi, ton ours grogne et tout le village l'entend.",
+    goal: 'Éliminer tous les loups-garous.',
+  },
+  joueur_flute: {
+    label: "Joueur de flûte", short: "Joueur de flûte", icon: '🎶', team: 'solo',
+    art: ['#0d9488', '#134e4a'], glow: '#5eead4',
+    desc: "Chaque nuit, envoûte deux joueurs. Tu gagnes seul dès que tous les survivants sont envoûtés.",
+    goal: 'Envoûter tous les survivants.',
+  },
 };
 
 export const role = (id) => ROLES[id] || { label: '???', short: '???', icon: '❔', art: ['#334155', '#0f172a'], glow: '#94a3b8', desc: '', goal: '' };
 
 /** Ordre d'affichage de la composition. */
-export const ROLE_ORDER = ['loup_garou', 'loup_blanc', 'voyante', 'sorciere', 'chasseur', 'garde', 'cupidon', 'petite_fille', 'villageois'];
+export const ROLE_ORDER = ['loup_garou', 'loup_blanc', 'voyante', 'sorciere', 'chasseur', 'garde', 'cupidon', 'petite_fille', 'ancien', 'idiot', 'renard', 'corbeau', 'montreur_ours', 'joueur_flute', 'villageois'];
 
 export const NIGHT_PHASES = ['NIGHT'];
 export const isNightish = (phase) => phase === 'NIGHT' || phase === 'DEAL';
@@ -68,6 +104,8 @@ export const isNightish = (phase) => phase === 'NIGHT' || phase === 'DEAL';
 export function withArticle(roleId, indefinite = false) {
   const r = role(roleId);
   const fem = ['voyante', 'sorciere', 'petite_fille'].includes(roleId);
+  const elide = !indefinite && ['ancien', 'idiot'].includes(roleId);
+  if (elide) return `l'${r.short}`;
   if (indefinite) return `${fem ? 'une' : 'un'} ${r.short}`;
   return `${fem ? 'la' : 'le'} ${r.short}`;
 }
@@ -77,5 +115,6 @@ export const WINNERS = {
   wolves: { title: 'Les loups-garous dévorent le village', icon: '🐺', color: '#ef4444', text: 'La meute a eu raison des villageois. Le hurlement résonne sur les ruines de Thiercelieux.' },
   white_wolf: { title: 'Le loup blanc règne seul', icon: '🐺', color: '#e2e8f0', text: 'Il a trahi la meute et le village : il est le dernier survivant.' },
   lovers: { title: "L'amour a tout vaincu", icon: '💞', color: '#f472b6', text: 'Un loup et un villageois, unis contre tous, survivent ensemble.' },
+  piper: { title: 'La flûte a envoûté le village', icon: '🎶', color: '#5eead4', text: 'Tous les survivants dansent au son de la flûte. Le joueur de flûte gagne seul.' },
   nobody: { title: 'Personne ne survit…', icon: '🪦', color: '#94a3b8', text: 'Le village est désert. Il ne reste que le vent.' },
 };

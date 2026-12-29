@@ -71,7 +71,21 @@ const encodePath = (p) => p.split('/').map(encodeURIComponent).join('/');
  * files : [{ path, content: Buffer|string } | { path, remove: true }]
  * Si la branche n'existe pas et que `createIfMissing` est vrai, elle est créée vide (sans le code du site).
  */
-export async function commitFiles(files, message, { branch = mainBranch(), createIfMissing = false } = {}) {
+const queues = new Map(); // branche → dernière écriture (historique, profils et contenu écrivent sur la même)
+export function commitFiles(files, message, opts = {}) {
+  const branch = opts.branch || mainBranch();
+  const run = async () => {
+    try { return await commitOnce(files, message, opts); } catch (e) {
+      if (!e.conflict) throw e;
+      return commitOnce(files, message, opts); // la branche a bougé entre-temps : on repart de son nouvel état
+    }
+  };
+  const p = (queues.get(branch) || Promise.resolve()).catch(() => {}).then(run);
+  queues.set(branch, p);
+  return p;
+}
+
+async function commitOnce(files, message, { branch = mainBranch(), createIfMissing = false } = {}) {
   const ref = await gh(`/git/ref/heads/${encodeURIComponent(branch)}`);
   let parentSha = null;
   let baseTree = null;
@@ -99,6 +113,6 @@ export async function commitFiles(files, message, { branch = mainBranch(), creat
   const upd = parentSha
     ? await gh(`/git/refs/heads/${encodeURIComponent(branch)}`, { method: 'PATCH', body: JSON.stringify({ sha: c.body.sha }) })
     : await gh('/git/refs', { method: 'POST', body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: c.body.sha }) });
-  if (!upd.ok) throw fail(upd.status === 422 ? 'Le dépôt a changé entre-temps, réessaie.' : `GitHub a répondu ${upd.status}.`);
+  if (!upd.ok) throw Object.assign(fail(upd.status === 422 ? 'Le dépôt a changé entre-temps, réessaie.' : `GitHub a répondu ${upd.status}.`), { conflict: upd.status === 422 });
   return c.body.sha.slice(0, 7);
 }

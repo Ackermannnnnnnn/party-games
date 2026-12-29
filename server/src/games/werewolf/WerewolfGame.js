@@ -1,5 +1,5 @@
 import { BaseGame } from '../../core/BaseGame.js';
-import { ROLES, SPECIAL_ROLES, isWolf, listRoles, suggestComposition } from './roles.js';
+import { ROLES, SPECIAL_ROLES, isVillager, isWolf, listRoles, suggestComposition } from './roles.js';
 import { logger } from '../../utils/logger.js';
 
 /**
@@ -7,7 +7,7 @@ import { logger } from '../../utils/logger.js';
  * l'appli fait le meneur de jeu — distribution, nuit rôle par rôle, annonces, votes.
  *
  * Phases publiques :
- *   DEAL → NIGHT (étapes : DUSK, CUPIDON, LOVERS, GUARD, WOLVES, WHITE_WOLF, SEER, WITCH)
+ *   DEAL → NIGHT (étapes : DUSK, CUPIDON, LOVERS, GUARD, WOLVES, WHITE_WOLF, SEER, FOX, WITCH, RAVEN, PIPER)
  *   → MORNING → [HUNTER] → [SUCCESSION] → [MAYOR_ELECTION → MAYOR_ELECTED] → DEBATE
  *   → [RUNOFF] → [TIEBREAK] → EXECUTION → [HUNTER] → [SUCCESSION] → NIGHT … → GAME_OVER
  *
@@ -24,7 +24,10 @@ const STEP_MS = {
   WOLVES: 60000,
   WHITE_WOLF: 30000,
   SEER: 30000,
+  FOX: 30000,
   WITCH: 40000,
+  RAVEN: 25000,
+  PIPER: 30000,
 };
 const MS = {
   DEAL: 60000,
@@ -54,6 +57,7 @@ const DEFAULT_OPTIONS = {
 
 const STEP_ROLE = {
   CUPIDON: 'cupidon', GUARD: 'garde', WHITE_WOLF: 'loup_blanc', SEER: 'voyante', WITCH: 'sorciere',
+  FOX: 'renard', RAVEN: 'corbeau', PIPER: 'joueur_flute',
 };
 
 export class WerewolfGame extends BaseGame {
@@ -132,6 +136,15 @@ export class WerewolfGame extends BaseGame {
     this.witchKill = null;
     this.witchDone = false;
     this.cupidDone = false;
+    this.powersLost = false;      // l'Ancien a été tué par le village
+    this.ancientHit = false;
+    this.idiotRevealed = null;
+    this.foxHistory = [];
+    this.foxLost = false;
+    this.ravenTarget = null;
+    this.ravenDone = false;
+    this.charmed = new Set();
+    this.piperDone = false;
     this.mayorId = null;
     this.mayorElectionDone = false;
     this.mayorVotes = new Map();
@@ -186,6 +199,20 @@ export class WerewolfGame extends BaseGame {
     return counts;
   }
   _hasRole(role) { return [...this.assignments.values()].includes(role); }
+  /** Détenteurs encore capables d'agir (l'Ancien tué par le village ôte les pouvoirs des villageois). */
+  _active(role) {
+    if (this.powersLost && isVillager(role)) return [];
+    if (role === 'renard' && this.foxLost) return [];
+    return this._holders(role);
+  }
+  _canVote(id) { return this.alive.has(id) && id !== this.idiotRevealed; }
+  /** Voisins vivants d'un joueur autour de la table. */
+  _neighbours(id) {
+    const ring = this.seats.filter((x) => x === id || this.alive.has(x));
+    const i = ring.indexOf(id);
+    if (i < 0 || ring.length < 2) return [];
+    return [...new Set([ring[(i - 1 + ring.length) % ring.length], ring[(i + 1) % ring.length]])].filter((x) => x !== id);
+  }
   _holders(role) { return [...this.alive].filter((id) => this.assignments.get(id) === role); }
   _aliveWolves() { return [...this.alive].filter((id) => isWolf(this.assignments.get(id))); }
   _pace(ms) { return Math.round(ms * PACE[this.options.pace]); }
@@ -231,6 +258,9 @@ export class WerewolfGame extends BaseGame {
     this.witchHeal = false;
     this.witchKill = null;
     this.witchDone = false;
+    this.ravenTarget = null;
+    this.ravenDone = false;
+    this.piperDone = false;
     this.execution = null;
     this.tally = null;
     this.morning = null;
@@ -241,7 +271,10 @@ export class WerewolfGame extends BaseGame {
     q.push('WOLVES');
     if (this._hasRole('loup_blanc') && this.night % 2 === 0) q.push('WHITE_WOLF');
     if (this._hasRole('voyante')) q.push('SEER');
+    if (this._hasRole('renard')) q.push('FOX');
     if (this._hasRole('sorciere')) q.push('WITCH');
+    if (this._hasRole('corbeau')) q.push('RAVEN');
+    if (this._hasRole('joueur_flute')) q.push('PIPER');
     this.queue = q;
     this.log.push({ k: 'night', n: this.night });
     this._nextStep();
@@ -255,7 +288,7 @@ export class WerewolfGame extends BaseGame {
     let ms = this._pace(STEP_MS[step]);
     if (step === 'DUSK' || step === 'LOVERS') ms = STEP_MS[step];
     const role = STEP_ROLE[step];
-    if (role && this._holders(role).length === 0) {
+    if (role && this._active(role).length === 0) {
       // Rôle mort : on fait semblant (durée crédible) pour ne rien trahir
       ms = this._pace(7000 + Math.floor(Math.random() * 8000));
     }
@@ -294,14 +327,23 @@ export class WerewolfGame extends BaseGame {
     if (t && this.alive.has(t)) {
       if (this.guardTarget === t) this.secret.push({ n: this.night, k: 'guarded', id: t });
       else if (this.witchHeal) { /* sauvé par la sorcière (déjà noté) */ }
-      else victims.push({ id: t, cause: 'wolves' });
+      else if (this.assignments.get(t) === 'ancien' && !this.ancientHit && !this.powersLost) {
+        this.ancientHit = true;
+        this.secret.push({ n: this.night, k: 'ancient', id: t });
+      } else victims.push({ id: t, cause: 'wolves' });
     }
     if (this.wwTarget) victims.push({ id: this.wwTarget, cause: 'white_wolf' });
     if (this.witchKill) victims.push({ id: this.witchKill, cause: 'witch' });
     const deaths = this._kill(victims);
-    this.morning = { night: this.night, deaths: deaths.map((d) => this._publicDeath(d)) };
-    this.log.push({ k: 'dawn', n: this.night, deaths: this.morning.deaths });
+    this.morning = { night: this.night, deaths: deaths.map((d) => this._publicDeath(d)), bear: this._bear() };
+    this.log.push({ k: 'dawn', n: this.night, deaths: this.morning.deaths, bear: this.morning.bear });
     this._setTimed('MORNING', MS.MORNING + MS.MORNING_PER_DEATH * deaths.length, () => this._aftermath(() => this._afterMorning()));
+  }
+
+  /** L'ours grogne-t-il ce matin ? null si le montreur d'ours n'est pas dans la partie. */
+  _bear() {
+    if (!this._hasRole('montreur_ours')) return null;
+    return this._active('montreur_ours').some((id) => this._neighbours(id).some((x) => isWolf(this.assignments.get(x))));
   }
 
   _publicDeath(d) {
@@ -337,7 +379,11 @@ export class WerewolfGame extends BaseGame {
         const other = this.lovers.find((x) => x !== id);
         if (other && this.alive.has(other)) queue.push({ id: other, cause: 'love' });
       }
-      if (role === 'chasseur' && cause !== 'left') this.pendingHunters.push(id);
+      if (role === 'ancien' && ['vote', 'witch', 'hunter'].includes(cause) && !this.powersLost) {
+        this.powersLost = true;
+        this.log.push({ k: 'curse', id });
+      }
+      if (role === 'chasseur' && cause !== 'left' && !this.powersLost) this.pendingHunters.push(id);
       if (id === this.mayorId) {
         this.mayorId = null;
         if (cause !== 'left') this.pendingSuccession = id;
@@ -360,9 +406,9 @@ export class WerewolfGame extends BaseGame {
     if (this.pendingSuccession) {
       this.successionFrom = this.pendingSuccession;
       this.pendingSuccession = null;
-      if (this.alive.size === 0) return next();
+      if (![...this.alive].some((id) => id !== this.successionFrom)) return next();
       return this._setTimed('SUCCESSION', MS.SUCCESSION, () => {
-        this._setMayor(this.pickRandom([...this.alive]), 'succession');
+        this._setMayor(this.pickRandom([...this.alive].filter((id) => id !== this.successionFrom)), 'succession');
         this.successionFrom = null;
         this._aftermath(next);
       });
@@ -379,6 +425,11 @@ export class WerewolfGame extends BaseGame {
   _checkWin() {
     const alive = [...this.alive];
     if (alive.length === 0) { this.result = { winner: 'nobody', winners: [] }; return true; }
+    const piper = this._holders('joueur_flute')[0];
+    if (piper && alive.every((id) => id === piper || this.charmed.has(id))) {
+      this.result = { winner: 'piper', winners: [piper] };
+      return true;
+    }
     const [a, b] = this.lovers;
     const mixed = this.lovers.length === 2 && isWolf(this.assignments.get(a)) !== isWolf(this.assignments.get(b));
     if (mixed && alive.length === 2 && alive.includes(a) && alive.includes(b)) {
@@ -391,7 +442,7 @@ export class WerewolfGame extends BaseGame {
     }
     const wolves = alive.filter((id) => isWolf(this.assignments.get(id)));
     if (wolves.length === 0) {
-      this.result = { winner: 'village', winners: this.seats.filter((id) => !isWolf(this.assignments.get(id))) };
+      this.result = { winner: 'village', winners: this.seats.filter((id) => isVillager(this.assignments.get(id))) };
       return true;
     }
     const others = alive.length - wolves.length;
@@ -409,7 +460,7 @@ export class WerewolfGame extends BaseGame {
    * sauf si le village a encore un moyen de renverser la situation.
    */
   _villageCanComeBack(wolves, others) {
-    const has = (role) => this._holders(role).length > 0;
+    const has = (role) => this._active(role).length > 0;
     if (has('chasseur')) return true;
     if (has('sorciere') && this.potions.kill) return true;
     if (this.mayorId && this.alive.has(this.mayorId) && !isWolf(this.assignments.get(this.mayorId)) && wolves === others) return true;
@@ -452,8 +503,12 @@ export class WerewolfGame extends BaseGame {
   _weightedTally() {
     const tally = new Map();
     for (const [voter, target] of this.votes) {
-      if (!target || target === 'none' || !this.alive.has(voter)) continue;
+      if (!target || target === 'none' || !this._canVote(voter)) continue;
       tally.set(target, (tally.get(target) || 0) + (voter === this.mayorId ? 2 : 1));
+    }
+    // Le corbeau : deux voix d'office, au premier tour seulement
+    if (this.voteRound === 'main' && this.ravenTarget && this.alive.has(this.ravenTarget)) {
+      tally.set(this.ravenTarget, (tally.get(this.ravenTarget) || 0) + 2);
     }
     return tally;
   }
@@ -482,20 +537,25 @@ export class WerewolfGame extends BaseGame {
   _execute(id, tie) {
     this.clearAllTimers();
     let deaths = [];
-    if (id) deaths = this._kill([{ id, cause: 'vote' }]);
+    const spared = !!id && this.assignments.get(id) === 'idiot' && this.idiotRevealed !== id && !this.powersLost;
+    if (spared) {
+      this.idiotRevealed = id;
+      if (id === this.mayorId) { this.mayorId = null; this.pendingSuccession = id; }
+    } else if (id) deaths = this._kill([{ id, cause: 'vote' }]);
     this.execution = {
       id,
-      role: id && this.options.revealRoles ? this.assignments.get(id) : null,
+      spared,
+      role: id && (spared || this.options.revealRoles) ? this.assignments.get(id) : null,
       tie,
       tally: this.tally,
       also: deaths.filter((d) => d.id !== id).map((d) => this._publicDeath(d)),
     };
-    this.log.push({ k: 'vote', n: this.night, id, role: this.execution.role, tie, also: this.execution.also });
+    this.log.push({ k: 'vote', n: this.night, id, role: this.execution.role, tie, spared, also: this.execution.also });
     this._setTimed('EXECUTION', MS.EXECUTION, () => this._aftermath(() => this._beginNight()));
   }
 
   _checkAllVoted() {
-    const voters = [...this.alive].filter((id) => this.room.players.get(id)?.connected !== false);
+    const voters = [...this.alive].filter((id) => this._canVote(id) && this.room.players.get(id)?.connected !== false);
     const all = voters.length > 0 && voters.every((id) => this.votes.has(id));
     if (all && !this.allVotedAt) {
       this.allVotedAt = Date.now();
@@ -546,6 +606,9 @@ export class WerewolfGame extends BaseGame {
       case 'spy':         return this._onSpy(playerId, payload);
       case 'whiteWolf':   return this._onWhiteWolf(playerId, payload);
       case 'seer':        return this._onSeer(playerId, payload);
+      case 'fox':         return this._onFox(playerId, payload);
+      case 'raven':       return this._onRaven(playerId, payload);
+      case 'piper':       return this._onPiper(playerId, payload);
       case 'witch':       return this._onWitch(playerId, payload);
       case 'hunter':      return this._onHunter(playerId, payload);
       case 'succession':  return this._onSuccession(playerId, payload);
@@ -565,7 +628,7 @@ export class WerewolfGame extends BaseGame {
 
   _actor(playerId, step, role) {
     if (this.phase !== 'NIGHT' || this.step !== step) return false;
-    return this.alive.has(playerId) && this.assignments.get(playerId) === role;
+    return this._active(role).includes(playerId);
   }
   _target(payload) {
     const id = payload?.targetId == null ? null : String(payload.targetId);
@@ -692,6 +755,51 @@ export class WerewolfGame extends BaseGame {
     this.room.emitGameState();
   }
 
+  _onFox(playerId, payload) {
+    if (!this._actor(playerId, 'FOX', 'renard') || this.foxHistory.some((h) => h.n === this.night)) return;
+    if (payload?.targetId == null) {
+      this.foxHistory.push({ n: this.night, ids: [], wolf: null });
+      this._endSoon(1500, () => this._endStep());
+      return this.room.emitGameState();
+    }
+    const id = this._target(payload);
+    if (!id) return this._error(playerId, 'BAD_TARGET', 'Joueur invalide.');
+    const ids = [id, ...this._neighbours(id)];
+    const wolf = ids.some((x) => isWolf(this.assignments.get(x)));
+    this.foxHistory.push({ n: this.night, ids, wolf });
+    this.secret.push({ n: this.night, k: 'fox', ids, wolf });
+    if (!wolf) this.foxLost = true;
+    this._endSoon(6000, () => this._endStep());
+    this.room.emitGameState();
+  }
+
+  _onRaven(playerId, payload) {
+    if (!this._actor(playerId, 'RAVEN', 'corbeau') || this.ravenDone) return;
+    if (payload?.targetId != null) {
+      const id = this._target(payload);
+      if (!id || id === playerId) return this._error(playerId, 'BAD_TARGET', 'Choisis un autre joueur.');
+      this.ravenTarget = id;
+      this.secret.push({ n: this.night, k: 'raven', id });
+    }
+    this.ravenDone = true;
+    this._endSoon(2500, () => this._endStep());
+    this.room.emitGameState();
+  }
+
+  _onPiper(playerId, payload) {
+    if (!this._actor(playerId, 'PIPER', 'joueur_flute') || this.piperDone) return;
+    const free = [...this.alive].filter((id) => id !== playerId && !this.charmed.has(id));
+    const ids = Array.isArray(payload?.targetIds) ? [...new Set(payload.targetIds.map(String))] : [];
+    if (ids.length !== Math.min(2, free.length) || !ids.every((id) => free.includes(id))) {
+      return this._error(playerId, 'BAD_TARGETS', 'Choisis deux joueurs pas encore envoûtés.');
+    }
+    ids.forEach((id) => this.charmed.add(id));
+    this.secret.push({ n: this.night, k: 'charm', ids });
+    this.piperDone = true;
+    this._endSoon(2500, () => this._endStep());
+    this.room.emitGameState();
+  }
+
   _onHunter(playerId, payload) {
     if (this.phase !== 'HUNTER' || this.hunterId !== playerId) return;
     const id = this._target(payload);
@@ -714,7 +822,7 @@ export class WerewolfGame extends BaseGame {
   _onSuccession(playerId, payload) {
     if (this.phase !== 'SUCCESSION' || this.successionFrom !== playerId) return;
     const id = this._target(payload);
-    if (!id) return this._error(playerId, 'BAD_TARGET', 'Joueur invalide.');
+    if (!id || id === playerId) return this._error(playerId, 'BAD_TARGET', 'Joueur invalide.');
     this._setMayor(id, 'succession');
     this.successionFrom = null;
     this._aftermath(this._nextAfterDeaths());
@@ -731,7 +839,7 @@ export class WerewolfGame extends BaseGame {
   }
 
   _onVote(playerId, payload) {
-    if ((this.phase !== 'DEBATE' && this.phase !== 'RUNOFF') || !this.alive.has(playerId)) return;
+    if ((this.phase !== 'DEBATE' && this.phase !== 'RUNOFF') || !this._canVote(playerId)) return;
     const raw = payload?.targetId;
     if (raw === null || raw === undefined) {
       this.votes.delete(playerId);
@@ -779,9 +887,10 @@ export class WerewolfGame extends BaseGame {
         alive,
         connected: this.room.players.get(id)?.connected ?? false,
         left: this.left.has(id),
-        role: over || (!alive && this.options.revealRoles) ? this.assignments.get(id) : null,
+        role: over || id === this.idiotRevealed || (!alive && this.options.revealRoles) ? this.assignments.get(id) : null,
         deathNight: death ? death.n : null,
         mayor: id === this.mayorId,
+        noVote: id === this.idiotRevealed,
       };
     });
     const s = {
@@ -794,6 +903,8 @@ export class WerewolfGame extends BaseGame {
       composition: this._composition(),
       options: this.options,
       mayorId: this.mayorId,
+      powersLost: this.powersLost,
+      raven: ['NIGHT', 'DEAL'].includes(this.phase) ? null : this.ravenTarget,
       log: this.log,
     };
     switch (this.phase) {
@@ -833,6 +944,7 @@ export class WerewolfGame extends BaseGame {
       case 'GAME_OVER':
         s.result = this.result;
         s.lovers = this.lovers;
+        s.charmed = [...this.charmed];
         s.secret = this.secret;
         s.deaths = this.deathLog.map((d) => ({ id: d.id, cause: d.cause, n: d.n, day: d.day }));
         break;
@@ -856,6 +968,13 @@ export class WerewolfGame extends BaseGame {
         d.spied = this.spying;
       }
     }
+    if (this.powersLost && isVillager(role)) d.powerless = true;
+    // Les envoûtés se reconnaissent entre eux ; le joueur de flûte les connaît tous
+    if (role === 'joueur_flute' || (this.charmed.has(playerId) && step !== 'PIPER')) d.charmed = [...this.charmed];
+    if (role === 'joueur_flute') d.piperDone = this.piperDone;
+    if (role === 'renard') { d.foxHistory = this.foxHistory; d.foxLost = this.foxLost; }
+    if (role === 'corbeau') { d.ravenDone = this.ravenDone; d.ravenTarget = this.ravenTarget; }
+    if (role === 'ancien') d.ancientHit = this.ancientHit;
     if (this.lovers.includes(playerId)) d.lover = this.lovers.find((x) => x !== playerId);
     if (role === 'cupidon') { d.cupidDone = this.cupidDone; d.lovers = this.lovers; }
     if (role === 'voyante') d.seerHistory = this.seerHistory;
@@ -883,6 +1002,7 @@ export class WerewolfGame extends BaseGame {
       d.ghost = {
         roles: Object.fromEntries(this.assignments),
         lovers: this.lovers,
+        charmed: [...this.charmed],
         secret: this.secret,
         wolfVotes: step === 'WOLVES' ? Object.fromEntries(this.wolfVotes) : null,
       };

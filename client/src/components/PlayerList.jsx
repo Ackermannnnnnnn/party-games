@@ -37,6 +37,7 @@ export default function PlayerList() {
               <span className={`flex-1 min-w-0 truncate text-sm ${isOut ? 'line-through' : ''} ${isMe ? 'font-semibold text-white' : 'text-slate-200'}`}>
                 {p.pseudo}{isMe && <span className="text-slate-400 font-normal"> (toi)</span>}
               </span>
+              {p.level > 1 && <span className="shrink-0 text-[10px] font-semibold text-slate-400" title={`Niveau ${p.level}`}>niv. {p.level}</span>}
               {isHost && (
                 <span className="shrink-0 rounded-md bg-token/15 text-token text-[10px] font-bold px-1.5 py-0.5" title="Hôte de la room">Hôte</span>
               )}

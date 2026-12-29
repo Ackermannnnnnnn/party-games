@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { Suspense, lazy, useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useGameStore } from '../store/gameStore.js';
 import { api } from '../hooks/useSocket.js';
@@ -6,6 +6,9 @@ import Avatar from '../components/Avatar.jsx';
 import AvatarPicker from '../components/AvatarPicker.jsx';
 import { getAvatar, isPhoto } from '../data/avatars.js';
 import { GAME_LIST } from '../games/registry.js';
+import { useInstall } from '../lib/install.js';
+
+const ProfilePanel = lazy(() => import('../components/ProfilePanel.jsx'));
 
 /** Bloc pseudo + avatar, réutilisé sur l'accueil et sur la page d'un lien d'invitation. */
 export function Identity({ compact = false }) {
@@ -48,10 +51,23 @@ export function Identity({ compact = false }) {
   );
 }
 
+function InstallHint() {
+  const { mode, install } = useInstall();
+  const [help, setHelp] = useState(false);
+  if (!mode) return null;
+  return (
+    <div className="mt-5">
+      <button type="button" className="btn btn-ghost" aria-expanded={mode === 'ios' ? help : undefined} onClick={() => (mode === 'prompt' ? install() : setHelp((h) => !h))}>Installer l'appli</button>
+      {help && <p className="mt-2 text-sm text-slate-300 max-w-sm">Dans Safari, touche le bouton Partager, puis « Sur l'écran d'accueil ».</p>}
+    </div>
+  );
+}
+
 export default function Home() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const { pseudo, avatarChosen, room } = useGameStore();
+  const [profile, setProfile] = useState(false);
   const [code, setCode] = useState(() => (params.get('code') || '').toUpperCase().slice(0, 6));
 
   useEffect(() => {
@@ -70,10 +86,13 @@ export default function Home() {
           <p className="mt-4 max-w-md text-slate-300 text-base sm:text-lg leading-relaxed">
             {GAME_LIST.length} jeux à plusieurs, sur le même canapé ou à distance. Crée une room, partage le code, c'est parti.
           </p>
+          <InstallHint />
         </section>
 
         <section className="card space-y-5 min-w-0">
           <Identity />
+          <button type="button" className="text-sm font-semibold text-brand-light hover:text-white" style={{ minHeight: 0 }} onClick={() => setProfile(true)}>Mon profil : niveau, succès, stats</button>
+          {profile && <Suspense fallback={null}><ProfilePanel onClose={() => setProfile(false)} /></Suspense>}
           <div className="h-px bg-white/[0.06]" />
           <button
             disabled={!canPlay}

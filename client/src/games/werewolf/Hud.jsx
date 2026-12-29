@@ -61,6 +61,11 @@ export function MyCard({ ctx }) {
                   {priv.seerHistory?.length > 0 && (
                     <p>🔮 Visions : {priv.seerHistory.map((h) => `${name(h.id)} = ${role(h.role).icon} ${role(h.role).short}`).join(' · ')}</p>
                   )}
+                  {priv.foxHistory?.some((h) => h.ids.length) && (
+                    <p>🦊 Flair : {priv.foxHistory.filter((h) => h.ids.length).map((h) => `${h.ids.map(name).join(', ')} → ${h.wolf ? 'un loup' : 'aucun loup'}`).join(' · ')}</p>
+                  )}
+                  {priv.charmed?.length > 0 && <p>🎵 Envoûtés : {priv.charmed.map(name).join(', ')}</p>}
+                  {priv.powerless && priv.role !== 'villageois' && <p>🥀 L'Ancien est mort par la faute du village : ton pouvoir est perdu.</p>}
                   {!priv.alive && <p className="text-slate-400">💀 Tu es mort. Tu peux suivre la partie, mais plus parler !</p>}
                 </div>
                 <button type="button" className="lg-btn lg-btn-ghost" onClick={() => setOpen(false)}>Cacher ma carte</button>

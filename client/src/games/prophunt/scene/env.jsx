@@ -17,8 +17,8 @@ import {
 } from 'postprocessing';
 import { N8AOPostPass } from 'n8ao';
 import { wind } from '../assets3d.js';
+import { assetUrl, assetsReady } from '../assetBase.js';
 
-const BASE = `${import.meta.env?.BASE_URL || '/'}ph-assets/hdri/`;
 
 /** Ambiance par map : HDRI d'éclairage / de fond, exposition, intensités. */
 const LOOKS = {
@@ -34,7 +34,7 @@ const hdrCache = new Map();
 function loadHdr(name) {
   if (!hdrCache.has(name)) {
     hdrCache.set(name, new Promise((resolve) => {
-      new RGBELoader().load(`${BASE}${name}.hdr`, (t) => { t.mapping = THREE.EquirectangularReflectionMapping; resolve(t); }, undefined, () => resolve(null));
+      assetsReady().then(() => new RGBELoader().load(assetUrl(`hdri/${name}.hdr`), (t) => { t.mapping = THREE.EquirectangularReflectionMapping; resolve(t); }, undefined, () => resolve(null)));
     }));
   }
   return hdrCache.get(name);

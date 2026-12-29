@@ -6,9 +6,9 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { assetUrl, assetsReady } from './assetBase.js';
 import { ASSETS, PH_ASSETS, TREE_ASSETS } from './shared.js';
 
-const BASE = `${import.meta.env?.BASE_URL || '/'}ph-assets/`;
 const loader = new GLTFLoader();
 loader.setMeshoptDecoder(MeshoptDecoder);
 const isReal = (id) => id.startsWith('ph/') || id.startsWith('tree/');
@@ -65,7 +65,7 @@ export function loadAsset(id) {
   const kit = id.split('/')[0];
   const p = new Promise((resolve) => {
     if (!a) { resolve([]); return; }
-    loader.load(`${BASE}${id}.glb`, (gltf) => {
+    assetsReady().then(() => loader.load(assetUrl(`${id}.glb`), (gltf) => {
       const out = [];
       gltf.scene.updateMatrixWorld(true);
       const norm = new THREE.Matrix4().makeScale(a.s, a.s, a.s).multiply(new THREE.Matrix4().makeTranslation(a.o[0], a.o[1], a.o[2]));
@@ -90,7 +90,7 @@ export function loadAsset(id) {
       });
       done.set(id, out);
       resolve(out);
-    }, undefined, () => { done.set(id, []); resolve([]); });
+    }, undefined, () => { done.set(id, []); resolve([]); }));
   });
   raw.set(id, p);
   return p;
@@ -103,7 +103,7 @@ export function loadAsset(id) {
 function loadPh(id) {
   const p = new Promise((resolve) => {
     if (!known(id)) { done.set(id, []); resolve([]); return; }
-    loader.load(`${BASE}${id}.glb`, (gltf) => {
+    assetsReady().then(() => loader.load(assetUrl(`${id}.glb`), (gltf) => {
       const out = [];
       gltf.scene.updateMatrixWorld(true);
       gltf.scene.traverse((o) => {
@@ -138,7 +138,7 @@ function loadPh(id) {
       });
       done.set(id, out);
       resolve(out);
-    }, undefined, () => { done.set(id, []); resolve([]); });
+    }, undefined, () => { done.set(id, []); resolve([]); }));
   });
   raw.set(id, p);
   return p;

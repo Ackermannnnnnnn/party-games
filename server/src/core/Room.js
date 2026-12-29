@@ -1,4 +1,6 @@
 import { logger } from '../utils/logger.js';
+import { Party } from './Party.js';
+import { awardMatch } from '../profiles/profiles.js';
 
 export const MAX_PLAYERS = 20;
 export const MAX_CHAT_HISTORY = 50;
@@ -26,6 +28,7 @@ export class Room {
     // Anti-répétition : IDs des questions vues lors des 5 dernières parties Quiz
     // Format: [[ids partie 1], [ids partie 2], ...] (max 5 entrées, plus récente en tête)
     this.recentQuizQuestionIds = [];
+    this.party = null;          // mode soirée (voir Party.js)
   }
 
   /** Enregistre les IDs des questions utilisées pour la dernière partie de quiz. */
@@ -174,6 +177,7 @@ export class Room {
       selectedGameId: this.selectedGameId,
       gameOptions: this.gameOptions, // synchronisé entre tous les joueurs
       players: [...this.players.values()].map(p => p.toPublic()),
+      party: this.party ? this.party.toPublic() : null,
     };
   }
 
@@ -234,6 +238,66 @@ export class Room {
     this.emitRoomState();
     this.emitGameState();
     logger.info({ room: this.code, game: this.gameId }, 'Game started');
+  }
+
+  /** Une partie vient de se terminer (appelé par l'historique) : points de la soirée, XP des profils. */
+  onMatchEnd(game, record) {
+    const { kind, list, person } = record.standings;
+    if (this.party?.record(game.id, kind, list, person)) this.emitRoomState();
+    if (game.id === 'prophunt') return; // Prop Hunt compte ses propres statistiques (tirs, survies…)
+    const entries = [];
+    for (const s of list) {
+      const p = this.players.get(s.id);
+      if (p?.profileKey) entries.push({ ...s, key: p.profileKey, name: p.pseudo });
+    }
+    if (!entries.length) return;
+    awardMatch({ gameId: game.id, kind, players: list.length, durationSec: record.durationSec, entries, partyWin: false }).then((res) => {
+      for (const e of entries) {
+        const r = res[e.key]; const p = this.players.get(e.id);
+        if (!r || !p) continue;
+        p.level = r.level;
+        this.emitToPlayer(e.id, 'match:progress', { ...r, gameId: game.id });
+      }
+      this.emitRoomState();
+    }).catch((e) => logger.error({ err: e?.message }, 'award failed'));
+  }
+
+  // ───────── Mode soirée ─────────
+  startParty(gameIds) {
+    this.party = new Party(gameIds);
+    this.selectedGameId = this.party.current.gameId;
+    this.emitRoomState();
+  }
+
+  /** Jeu suivant (ou podium final). Si une partie est encore affichée, on la quitte. */
+  nextPartyStep() {
+    if (!this.party) return;
+    this.party.next();
+    if (this.party.current) this.selectedGameId = this.party.current.gameId;
+    if (this.gameInstance) {
+      try { this.gameInstance.cleanup?.(); } catch { /* le jeu s'arrête quand même */ }
+      this.endGame({ party: true });
+    } else this.emitRoomState();
+    if (this.party.finished) this._awardParty();
+  }
+
+  stopParty() { this.party = null; this.emitRoomState(); }
+
+  /** Succès « reine / roi de la soirée » pour les premiers (soirée d'au moins 2 jeux joués, à 2 ou plus). */
+  _awardParty() {
+    const { steps } = this.party;
+    const ranking = this.party.ranking();
+    if (steps.filter((s) => s.status === 'done').length < 2 || ranking.length < 2) return;
+    for (const r of ranking.filter((x) => x.rank === 1)) {
+      const p = [...this.players.values()].find((x) => x.pseudo.trim().toLowerCase() === r.pseudo.trim().toLowerCase());
+      if (!p?.profileKey) continue;
+      awardMatch({ partyWin: true, entries: [{ key: p.profileKey, name: p.pseudo }] }).then((res) => {
+        const x = res[p.profileKey]; if (!x) return;
+        p.level = x.level;
+        this.emitToPlayer(p.id, 'match:progress', { ...x, party: true });
+        this.emitRoomState();
+      }).catch(() => {});
+    }
   }
 
   endGame(summary) {

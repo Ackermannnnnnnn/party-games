@@ -1,117 +1,139 @@
 /**
- * Stores en mémoire pour les questions Quiz et paires Imposter.
- * - Au boot : si JSON files existent, on charge. Sinon on prend les données par défaut
- *   passées à init() puis on save.
- * - Toute modif via l'admin UI met à jour la mémoire ET sauvegarde le JSON.
+ * Questions du Quiz et paires de l'Imposteur, modifiables depuis la page admin.
  *
- * IMPORTANT : ce module n'importe PAS questions.js / themes.js (pour éviter
- * un cycle ESM). C'est questions.js / themes.js qui appellent quizStore.init() /
- * imposterStore.init() au démarrage avec leurs données.
+ * La banque de base est dans le code (questions.js / themes.js). On n'enregistre que les
+ * MODIFICATIONS faites dans l'admin : { upserts: { id: élément }, deleted: [id] }.
+ * Une mise à jour de la banque de base ne les écrase donc jamais.
+ *
+ * Stockage : dépôt GitHub, branche « data », content/<fichier> (le disque de Render est
+ * effacé à chaque redémarrage). Sans GITHUB_TOKEN (développement) : server/data/<fichier>.
+ *
+ * IMPORTANT : ce module n'importe PAS questions.js / themes.js (cycle ESM). C'est eux qui
+ * appellent quizStore.init() / imposterStore.init() au démarrage avec leurs données.
  */
 import { readJSON, writeJSON } from './storage.js';
+import { githubEnabled, readText, commitFiles, fail } from '../utils/github.js';
+import { logger } from '../utils/logger.js';
 
+const BRANCH = () => process.env.CONTENT_BRANCH || process.env.HISTORY_BRANCH || 'data';
+const RETRY_MS = 60_000;
 
-/**
- * Charge un fichier de données en le combinant avec la banque par défaut :
- * - fichier absent → banque par défaut ;
- * - banque par défaut mise à jour (nouvelle `version`) → on reprend la nouvelle banque
- *   et on garde seulement les ajouts faits à la main (ids `custom_…`).
- */
-function loadWithDefaults(file, defaults, version) {
-  const raw = readJSON(file, null);
-  const saved = Array.isArray(raw) ? { version: null, items: raw } : raw;
-  if (saved && Array.isArray(saved.items) && (!version || saved.version === version)) return saved.items;
-  const customs = (saved?.items || []).filter((x) => String(x.id || '').startsWith('custom_'));
-  const items = [...defaults.map((d) => ({ ...d })), ...customs];
-  writeJSON(file, { version, items });
-  return items;
+export class ContentStore {
+  constructor(file, groupKey, allKey) {
+    this.file = file; this.groupKey = groupKey; this.allKey = allKey;
+    this.defaults = null;          // Map id → élément de base
+    this.edits = { upserts: {}, deleted: [] };
+    this.items = [];
+    this.ready = false;            // modifications enregistrées relues ?
+    this.loading = null; this.saving = null; this.dirty = false; this.timer = null;
+  }
+
+  init(defaults) {
+    if (this.defaults) return;
+    this.defaults = new Map(defaults.map((d) => [d.id, { ...d }]));
+    this._rebuild();
+  }
+
+  _rebuild() {
+    const { upserts, deleted } = this.edits;
+    const gone = new Set(deleted);
+    const base = [...(this.defaults || new Map()).values()].filter((d) => !gone.has(d.id)).map((d) => upserts[d.id] || d);
+    const added = Object.values(upserts).filter((u) => !this.defaults?.has(u.id) && !gone.has(u.id));
+    this.items = [...base, ...added];
+  }
+
+  /** Relit les modifications enregistrées (au démarrage, puis au besoin avant une écriture). */
+  async load() {
+    if (this.ready) return;
+    this.loading ||= (async () => {
+      const raw = githubEnabled() ? JSON.parse((await readText(`content/${this.file}`, BRANCH())) || 'null') : readJSON(this.file, null);
+      if (raw && typeof raw.upserts === 'object' && Array.isArray(raw.deleted)) this.edits = { upserts: raw.upserts || {}, deleted: raw.deleted };
+      this.ready = true;
+      this._rebuild();
+    })().finally(() => { this.loading = null; });
+    await this.loading;
+  }
+
+  getAll() { return [...this.items]; }
+  getBy(group) { return group === this.allKey ? this.getAll() : this.items.filter((x) => x[this.groupKey] === group); }
+
+  async _write(fn) {
+    // sans relecture réussie, on risquerait d'écraser les ajouts précédents
+    try { await this.load(); } catch (e) { throw fail(`Impossible de relire les données enregistrées (${e.message}). Réessaie dans un instant.`, 503); }
+    const out = fn();
+    if (out == null || out === false) return out;
+    this._rebuild();
+    this.dirty = true;
+    await this.flush();
+    return out;
+  }
+
+  add(item) {
+    return this._write(() => {
+      const id = `custom_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      this.edits.upserts[id] = { ...item, id };
+      return this.edits.upserts[id];
+    });
+  }
+
+  update(id, item) {
+    return this._write(() => {
+      const cur = this.items.find((x) => x.id === id);
+      if (!cur) return null;
+      this.edits.upserts[id] = { ...cur, ...item, id };
+      return this.edits.upserts[id];
+    });
+  }
+
+  delete(id) {
+    return this._write(() => {
+      if (!this.items.some((x) => x.id === id)) return false;
+      delete this.edits.upserts[id];
+      if (this.defaults?.has(id)) this.edits.deleted.push(id);
+      return true;
+    });
+  }
+
+  /** Enregistre ; plusieurs modifications rapprochées partent dans le même commit. */
+  async flush() {
+    if (this.saving) { await this.saving.catch(() => {}); return this.flush(); }
+    if (!this.dirty) return;
+    clearTimeout(this.timer);
+    this.dirty = false;
+    this.saving = (async () => {
+      if (!githubEnabled()) return writeJSON(this.file, this.edits);
+      return commitFiles([{ path: `content/${this.file}`, content: `${JSON.stringify(this.edits, null, 1)}\n` }], `Contenu : ${this.file} (depuis l'admin)`, { branch: BRANCH(), createIfMissing: true });
+    })();
+    try {
+      await this.saving;
+    } catch (e) {
+      this.dirty = true;
+      logger.error({ err: e?.message, file: this.file }, 'content: save failed, will retry');
+      this.timer = setTimeout(() => this.flush().catch(() => {}), RETRY_MS);
+      this.timer.unref?.();
+      throw fail(`Modification active, mais pas encore enregistrée sur GitHub : ${e.message} Nouvel essai automatique dans une minute.`);
+    } finally {
+      this.saving = null;
+    }
+  }
 }
 
-const QUIZ_FILE = 'quiz-questions.json';
-const IMPOSTER_FILE = 'imposter-pairs.json';
+export const quizStore = new ContentStore('quiz-questions.json', 'category', 'all');
+export const imposterStore = new ContentStore('imposter-pairs.json', 'themeId', 'random');
+quizStore.getByCategory = (c) => quizStore.getBy(c);
+imposterStore.getByTheme = (t) => imposterStore.getBy(t);
 
-// ───── Quiz Store ─────
-let _quizQuestions = null;
-let _quizVersion = null;
-const saveQuiz = () => writeJSON(QUIZ_FILE, { version: _quizVersion, items: _quizQuestions }); // Array of { id, category, question, answers[4], correct, difficulty, image? }
+/** Au démarrage du serveur : relit les modifications (nouvel essai en tâche de fond si GitHub ne répond pas). */
+export async function loadContent() {
+  for (const s of [quizStore, imposterStore]) {
+    const attempt = async () => {
+      try { await s.load(); } catch (e) {
+        logger.warn({ err: e?.message, file: s.file }, 'content: load failed, will retry');
+        setTimeout(attempt, RETRY_MS).unref?.();
+      }
+    };
+    await attempt();
+  }
+}
 
-export const quizStore = {
-  init: (defaultQuestions, version = null) => {
-    if (_quizQuestions !== null) return;
-    _quizVersion = version;
-    _quizQuestions = loadWithDefaults(QUIZ_FILE, defaultQuestions, version);
-  },
-  getAll: () => [..._quizQuestions || []],
-  getByCategory: (catId) => {
-    if (!_quizQuestions) return [];
-    if (catId === 'all') return [..._quizQuestions];
-    return _quizQuestions.filter(q => q.category === catId);
-  },
-  add: (q) => {
-    if (!_quizQuestions) _quizQuestions = [];
-    const id = q.id || `custom_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-    const newQ = { ...q, id };
-    _quizQuestions.push(newQ);
-    saveQuiz();
-    return newQ;
-  },
-  update: (id, q) => {
-    if (!_quizQuestions) return null;
-    const idx = _quizQuestions.findIndex(x => x.id === id);
-    if (idx < 0) return null;
-    _quizQuestions[idx] = { ..._quizQuestions[idx], ...q, id };
-    saveQuiz();
-    return _quizQuestions[idx];
-  },
-  delete: (id) => {
-    if (!_quizQuestions) return false;
-    const before = _quizQuestions.length;
-    _quizQuestions = _quizQuestions.filter(x => x.id !== id);
-    if (_quizQuestions.length === before) return false;
-    saveQuiz();
-    return true;
-  },
-};
-
-// ───── Imposter Store ─────
-let _imposterPairs = null;
-let _imposterVersion = null;
-const saveImposter = () => writeJSON(IMPOSTER_FILE, { version: _imposterVersion, items: _imposterPairs }); // Array of { id, themeId, civil, imposter }
-
-export const imposterStore = {
-  init: (defaultPairs, version = null) => {
-    if (_imposterPairs !== null) return;
-    _imposterVersion = version;
-    _imposterPairs = loadWithDefaults(IMPOSTER_FILE, defaultPairs, version);
-  },
-  getAll: () => [..._imposterPairs || []],
-  getByTheme: (themeId) => {
-    if (!_imposterPairs) return [];
-    if (themeId === 'random') return [..._imposterPairs];
-    return _imposterPairs.filter(p => p.themeId === themeId);
-  },
-  add: (pair) => {
-    if (!_imposterPairs) _imposterPairs = [];
-    const id = pair.id || `custom_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-    const newP = { ...pair, id };
-    _imposterPairs.push(newP);
-    saveImposter();
-    return newP;
-  },
-  update: (id, pair) => {
-    if (!_imposterPairs) return null;
-    const idx = _imposterPairs.findIndex(x => x.id === id);
-    if (idx < 0) return null;
-    _imposterPairs[idx] = { ..._imposterPairs[idx], ...pair, id };
-    saveImposter();
-    return _imposterPairs[idx];
-  },
-  delete: (id) => {
-    if (!_imposterPairs) return false;
-    const before = _imposterPairs.length;
-    _imposterPairs = _imposterPairs.filter(x => x.id !== id);
-    if (_imposterPairs.length === before) return false;
-    saveImposter();
-    return true;
-  },
-};
+globalThis.__beforeExit = [...(globalThis.__beforeExit || []), () => Promise.all([quizStore.flush(), imposterStore.flush()])];

@@ -15,7 +15,7 @@ const DEFAULT_OPTS = {
   deadSeeAll: true,
   publicVotes: true,
 };
-const SPECIALS = ['voyante', 'sorciere', 'chasseur', 'garde', 'cupidon', 'petite_fille', 'loup_blanc'];
+const SPECIALS = ['voyante', 'sorciere', 'chasseur', 'garde', 'cupidon', 'petite_fille', 'ancien', 'idiot', 'renard', 'corbeau', 'montreur_ours', 'joueur_flute', 'loup_blanc'];
 const fmtDuration = (s) => (s < 60 ? `${s} s` : `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60}` : ''}`);
 
 export default function WerewolfOptions({ playerCount, onStart }) {

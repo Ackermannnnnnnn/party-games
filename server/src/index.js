@@ -7,6 +7,7 @@ import { logger } from './utils/logger.js';
 import { registerSocketHandlers } from './sockets/index.js';
 import { roomManager } from './core/RoomManager.js';
 import { createAdminRouter } from './admin/router.js';
+import { loadContent } from './admin/stores.js';
 import { getPhoto } from './utils/photos.js';
 import { liveState, liveImage } from './admin/liveAvatars.js';
 import { liveSounds, soundFile } from './admin/sounds.js';
@@ -105,6 +106,9 @@ process.on('unhandledRejection', (err) => logger.error({ err: err?.stack || Stri
 
 // Cleanup périodique des rooms vides
 setInterval(() => roomManager.cleanupEmpty(), 30_000);
+
+// Questions et mots ajoutés dans l'admin (attente limitée : le jeu démarre même si GitHub ne répond pas)
+await Promise.race([loadContent(), new Promise((r) => setTimeout(r, 8000))]);
 
 httpServer.listen(PORT, () => {
   logger.info(`🚀 Server listening on :${PORT}`);

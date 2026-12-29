@@ -2,7 +2,7 @@ import { useGameOptions } from '../../hooks/useGameOptions.js';
 import { lazy, Suspense, useState } from 'react';
 import { MAP_LIST } from './common/mapList.js';
 
-const ProfilePanel = lazy(() => import('./ProfilePanel.jsx'));
+const ProfilePanel = lazy(() => import('../../components/ProfilePanel.jsx'));
 
 const DEFAULT_OPTS = { map: 'rotate', mode: 'classic', rounds: 0, huntSec: 240, hideSec: 45, hunters: 'auto', tauntSec: 45, decoys: 2 };
 

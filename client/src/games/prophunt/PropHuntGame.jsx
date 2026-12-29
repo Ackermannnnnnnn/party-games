@@ -7,7 +7,7 @@ import { syncClock, roughSync } from '../blindtest/audio.js';
 
 // La 3D (Three.js) n'est téléchargée qu'au lancement d'une partie
 const PropHunt3D = lazy(() => import('./PropHunt3D.jsx'));
-const ProfilePanel = lazy(() => import('./ProfilePanel.jsx'));
+const ProfilePanel = lazy(() => import('../../components/ProfilePanel.jsx'));
 const webglOk = (() => { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; } })();
 
 export default function PropHuntGame() {

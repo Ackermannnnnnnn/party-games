@@ -15,6 +15,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { logger } from '../utils/logger.js';
 import { githubEnabled, readText, commitFiles } from '../utils/github.js';
+import { standingKind, computeStandings } from '../core/standings.js';
 import { CHARACTERS } from '../games/whoisit/characters.js';
 
 const DATA_BRANCH = () => process.env.HISTORY_BRANCH || 'data';
@@ -37,7 +38,7 @@ export const FINAL_PHASES = {
 
 // ───────────────────────── Construction du récap ─────────────────────────
 
-const WEREWOLF_WINNER = { village: 'Le village', wolves: 'Les loups-garous', lovers: 'Les amoureux', white_wolf: 'Le loup blanc', nobody: 'Personne' };
+const WEREWOLF_WINNER = { piper: 'Le joueur de flûte', village: 'Le village', wolves: 'Les loups-garous', lovers: 'Les amoureux', white_wolf: 'Le loup blanc', nobody: 'Personne' };
 const IMPOSTER_WINNER = { civils: 'Les civils', imposter: "L'imposteur", mr_white: 'Mr White' };
 const TEAM = { red: 'Équipe rouge', blue: 'Équipe bleue' };
 
@@ -253,6 +254,10 @@ export function buildRecord(room, game, startedAt) {
     recap: humanize(ex.recap || {}, names),
     options: humanize(game.options || {}, names),
   };
+  // Classement avec les identifiants (points de soirée, XP) : jamais écrit dans l'historique
+  const kind = standingKind(game);
+  const standings = computeStandings(kind, (ex.ranking || []).filter((r) => names.has(r.id)), ex.winnerIds || (ex.winnerId ? [ex.winnerId] : null));
+  Object.defineProperty(record, 'standings', { value: { kind, list: standings, person: (id) => ({ pseudo: names.get(id), avatar: avatars.get(id) || null }) }, enumerable: false });
   // Garde-fou : un récap reste petit
   let json = JSON.stringify(record);
   if (json.length > MAX_RECORD_BYTES) { record.recap = { note: 'Récap trop volumineux, résumé seulement.' }; json = JSON.stringify(record); }
@@ -365,7 +370,9 @@ export function onGamePhase(game, phase) {
   const startedAt = game._matchStartedAt || null;
   game._matchStartedAt = null;
   try {
-    historyStore.add(buildRecord(game.room, game, startedAt));
+    const record = buildRecord(game.room, game, startedAt);
+    historyStore.add(record);
+    game.room.onMatchEnd?.(game, record);
   } catch (e) {
     logger.error({ err: e?.stack || String(e), game: game.id }, 'history: record failed');
   }

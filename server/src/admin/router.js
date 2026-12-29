@@ -20,6 +20,11 @@ function authMiddleware(req, res, next) {
   next();
 }
 
+/** Renvoie proprement les erreurs (GitHub injoignable…) au lieu de laisser la requête sans réponse. */
+const safely = (fn) => async (req, res) => {
+  try { await fn(req, res); } catch (e) { res.status(e.status || 500).json({ error: e.message || 'Erreur' }); }
+};
+
 export function createAdminRouter() {
   const router = express.Router();
   // Les photos d'avatars envoyées depuis l'admin peuvent peser plusieurs Mo
@@ -87,23 +92,23 @@ export function createAdminRouter() {
     if (category) return res.json(quizStore.getByCategory(category));
     res.json(quizStore.getAll());
   });
-  router.post('/quiz/questions', (req, res) => {
+  router.post('/quiz/questions', safely(async (req, res) => {
     const q = sanitizeQuestion(req.body);
     if (!q) return res.status(400).json({ error: 'Invalid question payload' });
-    res.json(quizStore.add(q));
-  });
-  router.put('/quiz/questions/:id', (req, res) => {
+    res.json(await quizStore.add(q));
+  }));
+  router.put('/quiz/questions/:id', safely(async (req, res) => {
     const q = sanitizeQuestion(req.body);
     if (!q) return res.status(400).json({ error: 'Invalid question payload' });
-    const updated = quizStore.update(req.params.id, q);
+    const updated = await quizStore.update(req.params.id, q);
     if (!updated) return res.status(404).json({ error: 'Not found' });
     res.json(updated);
-  });
-  router.delete('/quiz/questions/:id', (req, res) => {
-    const ok = quizStore.delete(req.params.id);
+  }));
+  router.delete('/quiz/questions/:id', safely(async (req, res) => {
+    const ok = await quizStore.delete(req.params.id);
     if (!ok) return res.status(404).json({ error: 'Not found' });
     res.json({ ok: true });
-  });
+  }));
 
   // ─────── IMPOSTER — paires ───────
   router.get('/imposter/pairs', (req, res) => {
@@ -111,23 +116,23 @@ export function createAdminRouter() {
     if (theme) return res.json(imposterStore.getByTheme(theme));
     res.json(imposterStore.getAll());
   });
-  router.post('/imposter/pairs', (req, res) => {
+  router.post('/imposter/pairs', safely(async (req, res) => {
     const p = sanitizePair(req.body);
     if (!p) return res.status(400).json({ error: 'Invalid pair payload' });
-    res.json(imposterStore.add(p));
-  });
-  router.put('/imposter/pairs/:id', (req, res) => {
+    res.json(await imposterStore.add(p));
+  }));
+  router.put('/imposter/pairs/:id', safely(async (req, res) => {
     const p = sanitizePair(req.body);
     if (!p) return res.status(400).json({ error: 'Invalid pair payload' });
-    const updated = imposterStore.update(req.params.id, p);
+    const updated = await imposterStore.update(req.params.id, p);
     if (!updated) return res.status(404).json({ error: 'Not found' });
     res.json(updated);
-  });
-  router.delete('/imposter/pairs/:id', (req, res) => {
-    const ok = imposterStore.delete(req.params.id);
+  }));
+  router.delete('/imposter/pairs/:id', safely(async (req, res) => {
+    const ok = await imposterStore.delete(req.params.id);
     if (!ok) return res.status(404).json({ error: 'Not found' });
     res.json({ ok: true });
-  });
+  }));
 
   return router;
 }
