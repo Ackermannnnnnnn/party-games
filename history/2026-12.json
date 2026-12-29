@@ -1,5 +1,80 @@
 [
  {
+  "id": "2026-12-29-515974fe",
+  "game": "quidenous",
+  "label": "Qui de nous ?",
+  "room": "4DD7CF",
+  "startedAt": 1798583205215,
+  "endedAt": 1798583601595,
+  "durationSec": 396,
+  "host": "Mo",
+  "players": [
+   {
+    "pseudo": "Mo",
+    "avatar": "photo:a424d13a45463dc6"
+   },
+   {
+    "pseudo": "Albannnn",
+    "avatar": "img:perso/batman"
+   },
+   {
+    "pseudo": "Dolfi",
+    "avatar": "photo:d7a48acca3e6c538"
+   },
+   {
+    "pseudo": "Tobey",
+    "avatar": "img:perso/spider-man"
+   },
+   {
+    "pseudo": "HBB",
+    "avatar": "img:perso/venom"
+   }
+  ],
+  "winner": "Dolfi",
+  "ranking": [
+   {
+    "rank": 1,
+    "pseudo": "Dolfi",
+    "avatar": "photo:d7a48acca3e6c538",
+    "score": 13,
+    "detail": "désigné 0 fois"
+   },
+   {
+    "rank": 2,
+    "pseudo": "HBB",
+    "avatar": "img:perso/venom",
+    "score": 12,
+    "detail": "désigné 1 fois"
+   },
+   {
+    "rank": 3,
+    "pseudo": "Albannnn",
+    "avatar": "img:perso/batman",
+    "score": 11,
+    "detail": "désigné 1 fois"
+   },
+   {
+    "rank": 4,
+    "pseudo": "Tobey",
+    "avatar": "img:perso/spider-man",
+    "score": 8,
+    "detail": "désigné 5 fois"
+   },
+   {
+    "rank": 5,
+    "pseudo": "Mo",
+    "avatar": "photo:a424d13a45463dc6",
+    "score": 7,
+    "detail": "désigné 3 fois"
+   }
+  ],
+  "recap": {},
+  "options": {
+   "mode": "mix",
+   "count": 15
+  }
+ },
+ {
   "id": "2026-12-29-e14a7a3c",
   "game": "quidenous",
   "label": "Qui de nous ?",
