@@ -47,6 +47,11 @@ export const LIBRARY = {
     'Trouve le personnage caché en posant des questions qui se répondent par oui ou non.',
     'Abaisse les visages qui ne correspondent pas.',
     'Attention avant de proposer un nom : l\'erreur coûte un tour, ou la partie.'] },
+  quisuisje: { tags: ['reunis', 'distance', 'equipe'], time: '15 à 20 min', rules: [
+    'Dans chaque duo, un joueur a une carte sur le front : tout le monde la voit, sauf lui.',
+    'Il pose ses questions, son coéquipier ne répond que par oui ou non. Un « oui » fait rejouer, un « non » donne la main à l\'autre équipe.',
+    'Le premier qui trouve sa carte fait gagner la manche à son duo, puis on échange les rôles.',
+    'À 5 : soit un maître du jeu choisit les cartes et change à chaque manche, soit on joue à 2 contre 3.'] },
   prophunt: { tags: ['distance', 'duo', 'equipe'], time: '10 à 15 min', rules: [
     'Les cachés se transforment en objets du décor, les chasseurs ont le temps de fermer les yeux.',
     'Les chasseurs tirent sur ce qui leur paraît louche. Tirer sur un vrai objet leur fait mal.',

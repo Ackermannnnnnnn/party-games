@@ -9,7 +9,7 @@
  *   - 'coop'   personne ne gagne contre les autres (Gartic Phone, Cémantix en équipe)
  */
 const KIND = {
-  quiz: 'score', blindtest: 'score', petitbac: 'score', prophunt: 'score', whoisit: 'score', front: 'score', verite: 'score', dessin: 'score', bluff: 'score', quidenous: 'score',
+  quiz: 'score', blindtest: 'score', petitbac: 'score', prophunt: 'score', whoisit: 'score', front: 'score', verite: 'score', dessin: 'score', bluff: 'score', quidenous: 'score', quisuisje: 'score',
   bombparty: 'order', des: 'order', liarsbar: 'order', cemantix: 'order',
   werewolf: 'camp', codenames: 'camp', imposter: 'camp', mimes: 'camp',
   telephone: 'coop',
@@ -20,6 +20,7 @@ export function standingKind(game) {
   if (game.id === 'quiz' && game.options?.battleRoyaleMode) return 'order';
   if (game.id === 'whoisit' && ['duel', 'postit'].includes(game.options?.mode)) return game.options.mode === 'duel' ? 'camp' : 'order';
   if (game.id === 'whoisit' && game.options?.mode === 'akinator') return 'coop';
+  if (game.id === 'quisuisje' && game.format === 'fixe') return 'camp';
   return KIND[game.id] || 'score';
 }
 

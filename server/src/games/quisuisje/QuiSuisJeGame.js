@@ -1,0 +1,353 @@
+import { TableGame, customCards } from '../kit/TableGame.js';
+import { cardsOf, cleanDecks, listDecks } from './cards.js';
+
+/**
+ * Qui suis-je ? en équipes : dans chaque duo, l'un a une carte sur le front et pose les questions,
+ * l'autre ne répond que par oui ou non. Le premier qui trouve sa carte fait gagner la manche.
+ *
+ * Formats :
+ *   fixe      les mêmes équipes de deux toute la partie (nombre impair : une équipe de trois, on y devine à tour de rôle)
+ *   tournant  les duos changent à chaque manche, chacun marque pour soi ; nombre impair : un joueur différent
+ *             est maître du jeu à chaque manche, il choisit les cartes des duos
+ *
+ * TEAMS (fixe) → PREP (maître du jeu) → PLAY → RESULT → … → GAME_OVER
+ * La carte d'un devineur n'est jamais dans l'état public ; il ne la reçoit que réunis, pour l'afficher sur son front.
+ */
+const TURN_SECS = [0, 30, 45, 60, 90];
+const PREP_MS = 75_000;
+const RESULT_MS = 120_000;
+const FIRST_TURN_MS = 10_000; // le temps de poser le téléphone sur le front
+const DEFAULTS = { format: 'auto', laps: 1, pace: 'tour', again: true, turnSec: 45, decks: [] };
+
+export function formatFor(format, n) { return format === 'fixe' || format === 'tournant' ? format : n % 2 ? 'tournant' : 'fixe'; }
+export function roundsFor(format, n, laps) { return formatFor(format, n) === 'fixe' ? 2 + 2 * laps : (n % 2 ? n : n - 1) * laps; }
+
+/** Duos de la manche r : chacun joue une fois avec chaque autre joueur, puis on recommence. */
+export function pairsFor(order, r) {
+  const odd = order.length % 2 === 1;
+  const ring = odd ? order : order.slice(0, -1);
+  const m = ring.length;
+  const alone = ring[r % m];
+  const pairs = [];
+  for (let k = 1; k <= (m - 1) / 2; k++) pairs.push([ring[(r + k) % m], ring[(r + m - k) % m]]);
+  if (!odd) pairs.unshift([alone, order.at(-1)]);
+  return { masterId: odd ? alone : null, pairs };
+}
+
+export class QuiSuisJeGame extends TableGame {
+  static id = 'quisuisje';
+  static label = 'Qui suis-je ?';
+  static minPlayers = 4;
+  static maxPlayers = 14;
+
+  static getOptionsManifest() { return { defaults: DEFAULTS, turnSecs: TURN_SECS, decks: listDecks() }; }
+
+  constructor(room, options = {}) {
+    super(room, options);
+    const o = { ...DEFAULTS, ...(options || {}) };
+    this.options = {
+      format: ['fixe', 'tournant'].includes(o.format) ? o.format : 'auto',
+      laps: Math.max(1, Math.min(3, parseInt(o.laps, 10) || 1)),
+      pace: o.pace === 'ensemble' ? 'ensemble' : 'tour',
+      again: o.again !== false,
+      turnSec: TURN_SECS.includes(Number(o.turnSec)) ? Number(o.turnSec) : 45,
+      decks: cleanDecks(o.decks),
+      oral: o.oral === true, // mode Réunis : on parle, et la carte s'affiche sur le téléphone du devineur
+    };
+    this.mine = customCards(o.custom);
+    this.onlyMine = o.customOnly === true && this.mine.length >= 8;
+    this._clear();
+  }
+
+  _clear() {
+    this.fixed = []; this.points = [];   // format fixe : membres et points de chaque équipe
+    this.order = []; this.guessed = new Map();
+    this.round = 0; this.total = 0; this.tied = null;
+    this.masterId = null; this.teams = []; this.turn = 0;
+    this.endsAt = null; this.result = null; this.pile = []; this.history = [];
+  }
+
+  // ───────── Départ et équipes ─────────
+  start() {
+    this.resetTable();
+    this._clear();
+    this.order = this.shuffle(this.here());
+    const n = this.order.length;
+    if (n < 4) { this.setPhase('GAME_OVER'); return; }
+    this.format = formatFor(this.options.format, n);
+    this.total = roundsFor(this.format, n, this.options.laps);
+    if (this.format === 'tournant') return this._startRound();
+    this._deal();
+    this.setPhase('TEAMS');
+  }
+
+  _deal() {
+    const ids = this.shuffle(this.here());
+    const count = Math.floor(ids.length / 2);
+    this.fixed = Array.from({ length: count }, (_, t) => ids.slice(t * 2, t * 2 + 2));
+    if (ids.length % 2) this.fixed[count - 1].push(ids.at(-1));
+    this.points = Array(count).fill(0);
+  }
+
+  /** Après un départ : personne ne reste seul dans son équipe. */
+  _rebalance() {
+    for (const [t, m] of this.fixed.entries()) {
+      if (m.length !== 1) continue;
+      const big = this.fixed.findIndex((x) => x.length >= 3);
+      if (big >= 0) m.push(this.fixed[big].pop());
+      else { const to = this.fixed.findIndex((x, i) => i !== t && x.length === 2); if (to >= 0) this.fixed[to].push(m.pop()); }
+    }
+  }
+
+  // ───────── Cartes ─────────
+  _draw() {
+    if (!this.pile.length) {
+      const own = this.shuffle(this.mine.map((w) => ({ w, icon: '✍️' })));
+      const seen = new Set(this.room._suisSeen || []);
+      const all = this.onlyMine ? [] : this.shuffle(cardsOf(this.options.decks));
+      // on pioche par la fin : cartes de l'hôte mêlées aux premières, cartes déjà vues en dernier
+      const fresh = all.filter((c) => !seen.has(c.w));
+      this.pile = [...all.filter((c) => seen.has(c.w)), ...fresh.slice(own.length * 2), ...this.shuffle([...own, ...fresh.slice(0, own.length * 2)])];
+    }
+    const card = this.pile.pop();
+    this.room._suisSeen = [card.w, ...(this.room._suisSeen || [])].slice(0, 250);
+    return card;
+  }
+
+  // ───────── Manche ─────────
+  _startRound() {
+    this.clearAllTimers();
+    this.endsAt = null; this.result = null; this.masterId = null;
+    let groups;
+    if (this.format === 'fixe') {
+      this._rebalance();
+      groups = this.fixed.map((ids, t) => ({ ids, t })).filter((g) => g.ids.length >= 2 && (!this.tied || this.tied.includes(g.t)));
+      if (groups.length < 2 && this.tied) { this.tied = null; return this._over(); }
+    } else {
+      const order = this.order.filter((id) => this.here().includes(id));
+      if (order.length < 4) return this._over();
+      const { masterId, pairs } = pairsFor(order, this.round);
+      this.masterId = masterId;
+      groups = pairs.map((ids, t) => ({ ids, t }));
+    }
+    if (groups.length < 2) return this._over();
+    this.round += 1;
+    this.teams = groups.map(({ ids, t }) => {
+      const present = ids.filter((id) => this.here().includes(id));
+      const list = present.length ? present : ids;
+      // devine celui qui l'a le moins fait
+      const guesserId = list.reduce((a, b) => ((this.guessed.get(b) || 0) < (this.guessed.get(a) || 0) ? b : a));
+      this.guessed.set(guesserId, (this.guessed.get(guesserId) || 0) + 1);
+      return { t, ids: [...ids], guesserId, card: this._draw(), q: 0, swapped: false, pending: null, log: [] };
+    });
+    if (!this.masterId) return this._play();
+    this.until(PREP_MS, () => this._play());
+    this.setPhase('PREP');
+  }
+
+  _play() {
+    if (this.phase === 'PLAY') return;
+    this.clearAllTimers(); this.endsAt = null;
+    this.turn = (this.round - 1) % this.teams.length;
+    if (this.options.pace === 'tour') this._clock(this.options.oral ? FIRST_TURN_MS : 0);
+    this.setPhase('PLAY');
+  }
+
+  _clock(extra = 0) {
+    if (this.options.pace !== 'tour' || !this.options.turnSec) return;
+    this.until(this.options.turnSec * 1000 + extra, () => {
+      const team = this.teams[this.turn];
+      team.pending = null; team.log.push({ v: 'time' });
+      this.room.broadcast('game:event', { type: 'answer', payload: { t: this.turn, v: 'time' } });
+      this._pass();
+    });
+  }
+
+  /** La main passe à l'équipe suivante. */
+  _pass() {
+    this.turn = (this.turn + 1) % this.teams.length;
+    this._clock();
+    this.room.emitGameState();
+  }
+
+  _active(i) { return this.phase === 'PLAY' && !!this.teams[i] && (this.options.pace === 'ensemble' || i === this.turn); }
+
+  /** Répondent : les coéquipiers du devineur ; s'ils sont tous déconnectés, les autres joueurs. */
+  _answers(team, pid) {
+    if (pid === team.guesserId || !this.names.has(pid)) return false;
+    const mates = team.ids.filter((id) => id !== team.guesserId && this.here().includes(id));
+    return mates.length ? mates.includes(pid) : true;
+  }
+
+  _answer(pid, payload) {
+    const i = Number(payload?.t); const v = payload?.v; const team = this.teams[i];
+    // n évite qu'un double appui compte deux réponses
+    if (!this._active(i) || !['yes', 'no', 'found'].includes(v) || payload?.n !== team.q || !this._answers(team, pid)) return undefined;
+    team.q += 1;
+    team.log.push({ v, text: team.pending?.text || null });
+    team.pending = null;
+    this.room.broadcast('game:event', { type: 'answer', payload: { t: i, v } });
+    if (v === 'found') return this._end(i);
+    if (this.options.pace === 'tour' && (v === 'no' || !this.options.again)) return this._pass();
+    this._clock();
+    return this.room.emitGameState();
+  }
+
+  /** Carte trop dure : on la change une fois par manche, et on perd la main. */
+  _swap(pid, payload) {
+    const i = Number(payload?.t); const team = this.teams[i];
+    if (!this._active(i) || team.swapped || !this._answers(team, pid)) return undefined;
+    team.swapped = true; team.card = this._draw(); team.pending = null;
+    team.log.push({ v: 'swap' });
+    return this.options.pace === 'tour' ? this._pass() : this.room.emitGameState();
+  }
+
+  _end(i, reason = null) {
+    this.clearAllTimers();
+    const team = i === null ? null : this.teams[i];
+    if (team) {
+      if (this.format === 'fixe') this.points[team.t] += 1;
+      for (const id of team.ids) this.add(id, 1);
+    }
+    this.history.push({ round: this.round, master: this.masterId, winner: team ? team.ids : null, cards: this.teams.map((x) => ({ by: x.guesserId, w: x.card.w, q: x.q })) });
+    this.result = { winner: i, reason };
+    this.until(RESULT_MS, () => this._next());
+    this.setPhase('RESULT');
+  }
+
+  winners() {
+    if (this.format !== 'fixe') return [];
+    const max = Math.max(0, ...this.points);
+    return max ? this.points.map((v, t) => (v === max ? t : -1)).filter((t) => t >= 0) : [];
+  }
+
+  _next() {
+    if (this.round < this.total) return this._startRound();
+    // égalité en tête : jusqu'à deux manches décisives entre les équipes concernées
+    const top = this.winners();
+    if (top.length > 1 && this.round < this.total + 2) { this.tied = top; return this._startRound(); }
+    this._over();
+  }
+
+  _over() { this.clearAllTimers(); this.endsAt = null; this.setPhase('GAME_OVER'); }
+
+  // ───────── Arrivées et départs ─────────
+  onPlayerJoinedMidGame(id) {
+    if (this.phase === 'GAME_OVER') return this.room.emitGameState();
+    this.know(id);
+    this.order.push(id);
+    if (this.phase === 'TEAMS') this._deal();
+    else if (this.format === 'fixe') {
+      const sizes = this.fixed.map((m) => (m.length ? m.length : 99));
+      const t = sizes.indexOf(Math.min(...sizes));
+      this.fixed[t].push(id);
+      this.teams.find((x) => x.t === t)?.ids.push(id);
+    }
+    return this.room.emitGameState();
+  }
+
+  onPlayerLeft(id) {
+    this.order = this.order.filter((x) => x !== id);
+    this.fixed = this.fixed.map((m) => m.filter((x) => x !== id));
+    if (this.phase === 'GAME_OVER') return this.room.emitGameState();
+    if (this.phase === 'TEAMS') { if (this.here().length < 4) return this._over(); this._deal(); return this.room.emitGameState(); }
+    const team = this.teams.find((x) => x.ids.includes(id));
+    if (this.phase === 'PREP') {
+      if (id === this.masterId) return this._play();
+      if (team) { // on refait les duos sans lui
+        for (const x of this.teams) this.guessed.set(x.guesserId, this.guessed.get(x.guesserId) - 1);
+        this.round -= 1;
+        return this._startRound();
+      }
+    }
+    if (this.phase === 'PLAY' && team) {
+      team.ids = team.ids.filter((x) => x !== id);
+      if (id === team.guesserId || team.ids.length < 2) return this._end(null, 'left');
+    }
+    return this.room.emitGameState();
+  }
+
+  // ───────── Actions ─────────
+  handleAction(pid, type, payload) {
+    if (this.common(pid, type)) return undefined;
+    const isHost = this.isHost(pid);
+    const isMaster = this.phase === 'PREP' && pid === this.masterId;
+    switch (type) {
+      case 'swapWith': { // échanger sa place avec un joueur d'une autre équipe
+        if (this.phase !== 'TEAMS') return undefined;
+        const a = this.fixed.findIndex((m) => m.includes(pid)); const b = this.fixed.findIndex((m) => m.includes(payload?.id));
+        if (a < 0 || b < 0 || a === b) return undefined;
+        this.fixed[a][this.fixed[a].indexOf(pid)] = payload.id;
+        this.fixed[b][this.fixed[b].indexOf(payload.id)] = pid;
+        return this.room.emitGameState();
+      }
+      case 'shuffle': if (isHost && this.phase === 'TEAMS') { this._deal(); this.room.emitGameState(); } return undefined;
+      case 'begin': if (isHost && this.phase === 'TEAMS') this._startRound(); return undefined;
+      case 'setCard': {
+        const team = isMaster && this.teams[Number(payload?.t)];
+        const w = customCards(payload?.w, { max: 1, len: 40 })[0];
+        if (!team || !w) return undefined;
+        team.card = { w, icon: '✍️' };
+        return this.room.emitGameState();
+      }
+      case 'drawCard': {
+        const team = isMaster && this.teams[Number(payload?.t)];
+        if (!team) return undefined;
+        team.card = this._draw();
+        return this.room.emitGameState();
+      }
+      case 'ready': if (isMaster || (isHost && this.phase === 'PREP')) this._play(); return undefined;
+      case 'ask': {
+        const i = this.teams.findIndex((x) => x.guesserId === pid);
+        const text = String(payload?.text || '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140);
+        if (!text || !this._active(i) || this.teams[i].pending) return undefined;
+        this.teams[i].pending = { text };
+        this._clock();
+        return this.room.emitGameState();
+      }
+      case 'answer': return this._answer(pid, payload);
+      case 'swap': return this._swap(pid, payload);
+      case 'skip': // l'hôte passe la main d'une équipe qui ne répond plus
+        if (!isHost || this.phase !== 'PLAY' || this.options.pace !== 'tour') return undefined;
+        this.teams[this.turn].pending = null;
+        return this._pass();
+      case 'stop': if (isHost && this.phase === 'PLAY') this._end(null, 'stop'); return undefined;
+      case 'next': if (isHost && this.phase === 'RESULT') this._next(); return undefined;
+      case 'finish': if (isHost && this.phase === 'RESULT') this._over(); return undefined;
+      default: return undefined;
+    }
+  }
+
+  // ───────── États ─────────
+  getPublicState() {
+    const open = this.phase === 'RESULT';
+    return {
+      phase: this.phase, options: this.options, serverNow: Date.now(), endsAt: this.endsAt,
+      format: this.format, round: this.round, total: this.total, decisive: this.round > this.total,
+      players: this.people(),
+      fixed: this.format === 'fixe' ? this.fixed.map((ids, t) => ({ ids, points: this.points[t] })) : null,
+      masterId: this.masterId,
+      turn: this.options.pace === 'tour' ? this.turn : null,
+      teams: ['PREP', 'PLAY', 'RESULT'].includes(this.phase) ? this.teams.map((x) => ({
+        t: x.t, ids: x.ids, guesserId: x.guesserId, q: x.q, swapped: x.swapped, pending: x.pending, log: x.log.slice(-40), card: open ? x.card : null,
+      })) : [],
+      result: open ? this.result : null,
+      winners: this.phase === 'GAME_OVER' ? this.winners() : null,
+      ranking: this.ranking(),
+    };
+  }
+
+  getPrivateStateFor(pid) {
+    if (!['PREP', 'PLAY'].includes(this.phase)) return {};
+    const master = pid === this.masterId;
+    if (this.phase === 'PREP') return { master, cards: master ? this.teams.map((x) => x.card) : null };
+    const mine = this.teams.findIndex((x) => x.guesserId === pid);
+    return {
+      master,
+      guess: mine >= 0 ? mine : null,
+      answer: this.teams.map((x, i) => (this._answers(x, pid) ? i : -1)).filter((i) => i >= 0),
+      cards: this.teams.map((x, i) => (i === mine ? null : x.card)),
+      forehead: mine >= 0 && this.options.oral ? this.teams[mine].card : null,
+    };
+  }
+}

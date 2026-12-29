@@ -13,7 +13,7 @@ export const UNIVERSES = [
 export const MODES = [
   { id: 'duel', icon: '🎯', label: 'Duel', min: 2, desc: 'Le classique : un plateau de visages, chaque camp a un perso secret. 1 contre 1, ou 2 équipes.' },
   { id: 'akinator', icon: '🧞', label: "L'app devine", min: 1, desc: 'Choisis un perso en secret : l\'app pose les questions et essaie de le trouver. Chacun son tour.' },
-  { id: 'postit', icon: '🏷️', label: 'Qui suis-je ?', min: 2, desc: 'Chacun a un perso sur le front : tout le monde le voit sauf lui. À toi de trouver qui tu es.' },
+  { id: 'postit', icon: '🏷️', label: 'Qui suis-je ? chacun pour soi', min: 2, desc: 'Chacun a un perso sur le front : tout le monde le voit sauf lui. Pour jouer en équipes, choisis le jeu « Qui suis-je ? ».' },
   { id: 'meneur', icon: '🎩', label: 'Un meneur, tous devinent', min: 1, desc: "L'app (ou un joueur) cache un perso du plateau. Le premier qui le trouve gagne la manche." },
 ];
 

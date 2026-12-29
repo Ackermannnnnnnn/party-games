@@ -27,7 +27,7 @@ export const GAME_LABELS = {
   imposter: "Jeu de l'imposteur", quiz: 'Quiz culture G', petitbac: 'Petit Bac', werewolf: 'Loup-Garou',
   telephone: 'Gartic Phone', bombparty: 'BombParty', cemantix: 'Cémantix', codenames: 'Codenames', blindtest: 'Blind Test', liarsbar: "Liar's Bar", whoisit: 'Qui est-ce ?', prophunt: 'Prop Hunt',
   mimes: 'Mimes et mots', front: 'Sur le front', verite: 'Action ou vérité',
-  dessin: 'Dessine, devine', bluff: 'Le Bluff', quidenous: 'Qui de nous ?', des: 'Dés menteurs',
+  dessin: 'Dessine, devine', bluff: 'Le Bluff', quidenous: 'Qui de nous ?', des: 'Dés menteurs', quisuisje: 'Qui suis-je ?',
 };
 
 const CHAR_NAMES = new Map(CHARACTERS.map((c) => [c.id, c.name]));
@@ -36,7 +36,7 @@ const CHAR_NAMES = new Map(CHARACTERS.map((c) => [c.id, c.name]));
 export const FINAL_PHASES = {
   quiz: 'PODIUM', blindtest: 'PODIUM', petitbac: 'PODIUM', bombparty: 'GAME_OVER', codenames: 'GAME_OVER',
   werewolf: 'GAME_OVER', imposter: 'RESULTS', telephone: 'ALBUM', cemantix: 'REVEAL', liarsbar: 'GAME_OVER', whoisit: 'GAME_OVER', prophunt: 'GAME_OVER', mimes: 'GAME_OVER', front: 'GAME_OVER', verite: 'GAME_OVER',
-  dessin: 'GAME_OVER', bluff: 'GAME_OVER', quidenous: 'GAME_OVER', des: 'GAME_OVER',
+  dessin: 'GAME_OVER', bluff: 'GAME_OVER', quidenous: 'GAME_OVER', des: 'GAME_OVER', quisuisje: 'GAME_OVER',
 };
 
 // ───────────────────────── Construction du récap ─────────────────────────
@@ -163,6 +163,24 @@ const EXTRACTORS = {
   bluff(g, pub) { return { ranking: pub.ranking.map((r) => ({ id: r.id, score: r.score, detail: `${g.fooled.get(r.id) || 0} joueur(s) piégé(s)` })), recap: {} }; },
   quidenous(g, pub) { return { ranking: pub.ranking.map((r) => ({ id: r.id, score: r.score, detail: `désigné ${g.named.get(r.id) || 0} fois` })), recap: {} }; },
   des(g, pub) { return { winnerId: pub.ranking[0]?.id || null, ranking: pub.ranking.map((r) => ({ id: r.id, score: null })), recap: { rounds: pub.round } }; },
+  quisuisje(g, pub) {
+    const wins = new Set((pub.winners || []).flatMap((t) => g.fixed[t] || []));
+    const fixe = pub.format === 'fixe';
+    return {
+      ...(fixe ? { winnerIds: [...wins] } : {}),
+      ranking: pub.ranking.map((r) => ({ id: r.id, score: r.score, ...(fixe ? { win: wins.has(r.id) } : {}) })),
+      recap: {
+        mode: fixe ? 'Équipes fixes' : 'Duos qui tournent',
+        events: g.history.flatMap((h) => {
+          const name = (id) => g.person(id).pseudo;
+          return [
+            { round: h.round, text: `Manche ${h.round}${h.master ? ` · maître du jeu : ${name(h.master)}` : ''}` },
+            ...h.cards.map((c) => ({ text: `${name(c.by)} était « ${c.w} » (${c.q} question${c.q > 1 ? 's' : ''})`, accent: !!h.winner?.includes(c.by) })),
+          ];
+        }),
+      },
+    };
+  },
   prophunt(g, pub) {
     const top = (pub.ranking || [])[0];
     return {
@@ -180,7 +198,7 @@ const EXTRACTORS = {
     };
   },
   whoisit(g, pub) {
-    const MODE = { duel: 'Duel', akinator: "L'app devine", postit: 'Qui suis-je ?', meneur: 'Un meneur, tous devinent' };
+    const MODE = { duel: 'Duel', akinator: "L'app devine", postit: 'Qui suis-je ? chacun pour soi', meneur: 'Un meneur, tous devinent' };
     const ANS = { yes: 'oui', no: 'non', idk: 'je ne sais pas', probably: 'probablement', probably_not: 'probablement pas' };
     const ch = (id) => CHAR_NAMES.get(id) || id;
     const winners = pub.mode === 'duel' && pub.result?.winnerSide ? (g.sides?.[pub.result.winnerSide]?.members || []) : (pub.ranking || []).filter((r, i) => i === 0 && (r.score > 0 || r.found)).map((r) => r.id);

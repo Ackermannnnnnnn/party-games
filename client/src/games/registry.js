@@ -36,6 +36,8 @@ import QuiDeNousGame    from './quidenous/QuiDeNousGame.jsx';
 import QuiDeNousOptions from './quidenous/QuiDeNousOptions.jsx';
 import DesGame          from './des/DesGame.jsx';
 import DesOptions       from './des/DesOptions.jsx';
+import QuiSuisJeGame    from './quisuisje/QuiSuisJeGame.jsx';
+import QuiSuisJeOptions from './quisuisje/QuiSuisJeOptions.jsx';
 import { LIBRARY }      from './library.js';
 
 /**
@@ -153,6 +155,16 @@ export const GAMES = {
     minPlayers: 1,
     Component: WhoIsItGame,
     OptionsComp: WhoIsItOptions,
+  },
+  quisuisje: {
+    id: 'quisuisje',
+    label: 'Qui suis-je ?',
+    icon: '🏷️',
+    description: 'En équipes : une carte sur le front, tu poses les questions et ton coéquipier ne répond que par oui ou non.',
+    together: 'La carte s\'affiche sur le téléphone posé sur ton front, les questions se posent à voix haute.',
+    minPlayers: 4,
+    Component: QuiSuisJeGame,
+    OptionsComp: QuiSuisJeOptions,
   },
   prophunt: {
     id: 'prophunt',

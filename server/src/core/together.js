@@ -13,6 +13,7 @@ const FORCED = {
   bombparty: { oral: true },
   codenames: { oral: true },
   dessin: { oral: true },
+  quisuisje: { oral: true },
   whoisit: { oral: true, questions: 'both' },
 };
 

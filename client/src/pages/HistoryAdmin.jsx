@@ -266,6 +266,7 @@ function Recap({ r }) {
       );
     case 'liarsbar':
     case 'whoisit':
+    case 'quisuisje':
     case 'prophunt':
       return (
         <Section title={x.mode ? `Le déroulé · ${x.mode}` : 'Le déroulé'}>

@@ -17,6 +17,7 @@ import { DessinGame } from './dessin/DessinGame.js';
 import { BluffGame } from './bluff/BluffGame.js';
 import { QuiDeNousGame } from './quidenous/QuiDeNousGame.js';
 import { DesGame } from './des/DesGame.js';
+import { QuiSuisJeGame } from './quisuisje/QuiSuisJeGame.js';
 
 export const GAMES = {
   [ImposterGame.id]: ImposterGame,
@@ -38,6 +39,7 @@ export const GAMES = {
   [BluffGame.id]: BluffGame,
   [QuiDeNousGame.id]: QuiDeNousGame,
   [DesGame.id]: DesGame,
+  [QuiSuisJeGame.id]: QuiSuisJeGame,
 };
 
 export function getGameClass(gameId) {

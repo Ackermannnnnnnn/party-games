@@ -7,6 +7,7 @@ import Avatar from '../../components/Avatar.jsx';
 import { serverNow } from '../blindtest/audio.js';
 import { Chrono, EndButtons, HostLink, Ranking, useSeconds, useTable, joinNames } from '../kit/kit.jsx';
 import { askTilt, useTilt } from './tilt.js';
+import ForeheadScreen, { BigWord } from './ForeheadScreen.jsx';
 
 const act = (type, payload) => api.gameAction(type, payload);
 
@@ -65,29 +66,17 @@ function Forehead({ p, priv }) {
     timer.current = setTimeout(() => setFlash(null), 700);
   };
   const works = useTilt(true, (dir) => mark(dir === 'down'));
-  const [wide, setWide] = useState(() => window.innerWidth > window.innerHeight);
-  useEffect(() => {
-    const on = () => setWide(window.innerWidth > window.innerHeight);
-    window.addEventListener('resize', on);
-    let lock = null;
-    navigator.wakeLock?.request('screen').then((l) => { lock = l; }).catch(() => {});
-    return () => { window.removeEventListener('resize', on); lock?.release?.().catch?.(() => {}); };
-  }, []);
   const bg = flash === 'ok' ? 'bg-emerald-500' : flash === 'pass' ? 'bg-amber-500' : 'bg-[#4b35d6]';
   const word = priv.card?.w || '';
-  const longest = Math.max(...word.split(' ').map((x) => x.length), 5);
-  // Téléphone tenu en largeur même si la rotation de l'écran est bloquée
-  const box = wide ? { inset: 0 } : { width: '100vh', height: '100vw', top: '50%', left: '50%', transform: 'translate(-50%, -50%) rotate(90deg)' };
-  const unit = wide ? 'vw' : 'vh';
   return (
-    <div className={`fixed inset-0 z-[70] overflow-hidden transition-colors ${bg} text-white select-none`}>
-      <div className="absolute flex flex-col items-center justify-center text-center p-4" style={box}>
+    <ForeheadScreen className={bg}>
+      {(unit) => (<>
         {!started ? (
           <><p className="text-2xl font-semibold">Pose le téléphone sur ton front</p><p className="font-display text-9xl">{lead || 1}</p></>
         ) : flash ? <p className="font-display text-8xl">{flash === 'ok' ? 'Trouvé !' : 'Passé'}</p> : (
           <>
             <p className="absolute top-3 right-5 font-display text-4xl tabular-nums">{left}</p>
-            <p className="font-display leading-[1.02]" style={{ fontSize: `min(13${unit}, ${(150 / longest).toFixed(1)}${unit})` }}>{word}</p>
+            <BigWord word={word} unit={unit} />
           </>
         )}
         {started && !works && !flash && (
@@ -96,8 +85,8 @@ function Forehead({ p, priv }) {
             <button type="button" className="btn bg-white text-slate-900" onClick={() => mark(true)}>Trouvé</button>
           </div>
         )}
-      </div>
-    </div>
+      </>)}
+    </ForeheadScreen>
   );
 }
 
