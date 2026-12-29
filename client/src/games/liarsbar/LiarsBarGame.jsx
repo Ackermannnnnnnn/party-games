@@ -325,7 +325,7 @@ export default function LiarsBarGame() {
           </div>
         )}
         {priv.seated && !priv.alive && <p className="text-center text-slate-400 text-sm">💀 Tu es éliminé — profite du spectacle.</p>}
-        {!priv.seated && <p className="text-center text-slate-400 text-sm">👀 Tu regardes la partie (table pleine ou arrivé en cours).</p>}
+        {!priv.seated && !priv.screen && <p className="text-center text-slate-400 text-sm">👀 Tu regardes la partie (table pleine ou arrivé en cours).</p>}
 
         {!is3d && <div className="flex justify-center gap-2">
           {myTurn && !p.mustAccuse && (

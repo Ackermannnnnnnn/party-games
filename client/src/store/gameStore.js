@@ -11,7 +11,9 @@ export const useGameStore = create((set) => ({
   // On doit choisir son avatar (ou sa photo) avant de jouer
   avatarChosen: localStorage.getItem('avatarChosen') === '1'
     || (!!localStorage.getItem('avatar') && localStorage.getItem('avatar') !== 'face_grin'),
-  playerId: null,
+  // Écran de télé (page /tv) : affiche la partie sans être un joueur
+  tv: window.location.pathname.startsWith('/tv'),
+  playerId: window.location.pathname.startsWith('/tv') ? '__tv__' : null,
 
   // Connexion
   connected: false,

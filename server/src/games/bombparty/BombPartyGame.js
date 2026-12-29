@@ -33,6 +33,8 @@ const FUSES = {
   long:   { label: 'Longue (15 à 32 s)', min: 15, max: 32 },
 };
 
+const SAID_MIN_MS = 700;
+
 const DEFAULT_OPTIONS = { lives: 2, difficulty: 'normal', fuse: 'normal' };
 
 const REASONS = {
@@ -64,6 +66,7 @@ export class BombPartyGame extends BaseGame {
       lives: Math.max(1, Math.min(5, parseInt(o.lives, 10) || DEFAULT_OPTIONS.lives)),
       difficulty: DIFFICULTIES[o.difficulty] ? o.difficulty : DEFAULT_OPTIONS.difficulty,
       fuse: FUSES[o.fuse] ? o.fuse : DEFAULT_OPTIONS.fuse,
+      oral: o.oral === true,           // mode Réunis : on dit le mot, les autres peuvent le refuser
     };
     this.maxLives = Math.max(3, this.options.lives);
     this.round = 0;
@@ -79,6 +82,7 @@ export class BombPartyGame extends BaseGame {
     this.recentSyllables = [];
     this.failsOnSyllable = 0;
     this.used = new Set();
+    this.lastSaid = null;         // mode Réunis : dernier mot dit { playerId, syllable, against }
     this.input = '';
     this.fuseEndsAt = 0;
     this.bombStartedAt = 0;
@@ -194,6 +198,7 @@ export class BombPartyGame extends BaseGame {
       victim.alive = false;
       this.eliminated.push(victimId);
     }
+    this.lastSaid = null;
     const syllable = this.syllable;
     const gameOver = this._aliveIds().length <= 1;
     this.failsOnSyllable += 1;
@@ -257,6 +262,8 @@ export class BombPartyGame extends BaseGame {
     }
     switch (type) {
       case 'typing':     return this._onTyping(playerId, payload);
+      case 'said':       return this._onSaid(playerId);
+      case 'refuse':     return this._onRefuse(playerId);
       case 'submitWord': return this._onSubmitWord(playerId, payload);
       default:           return this._error(playerId, 'UNKNOWN_ACTION', `Action inconnue: ${type}`);
     }
@@ -272,7 +279,7 @@ export class BombPartyGame extends BaseGame {
   }
 
   _onSubmitWord(playerId, payload) {
-    if (this.phase !== PHASES.PLAYING) return;
+    if (this.phase !== PHASES.PLAYING || this.options.oral) return;
     if (playerId !== this.holderId) return this._error(playerId, 'NOT_YOUR_TURN', "Ce n'est pas ton tour.");
     const word = String(payload?.word ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, MAX_INPUT).toLowerCase();
     const key = wordKey(word);
@@ -305,6 +312,41 @@ export class BombPartyGame extends BaseGame {
 
     this._newSyllable();
     this._giveBombTo(this._nextAlive(playerId));
+    this.room.emitGameState();
+  }
+
+  /** Mode Réunis : le mot a été dit à voix haute, la bombe passe. */
+  _onSaid(playerId) {
+    if (!this.options.oral || this.phase !== PHASES.PLAYING || playerId !== this.holderId) return;
+    const now = Date.now();
+    if (now - this.turnStartedAt < SAID_MIN_MS) return; // double appui
+    this.stats.get(playerId).words += 1;
+    this.lastSaid = { playerId, syllable: this.syllable, count: this.syllableCount, against: new Set(), at: now };
+    this._event('ok', { playerId, word: '', syllable: this.syllable });
+    this._newSyllable();
+    this._giveBombTo(this._nextAlive(playerId));
+    this.room.emitGameState();
+  }
+
+  _refusalsNeeded() {
+    const voters = this.order.filter((id) => id !== this.lastSaid?.playerId && this.room.players.get(id)?.connected).length;
+    return Math.max(1, Math.ceil(voters / 2));
+  }
+
+  /** La moitié des autres refuse le mot : la bombe revient à celui qui l'a dit, avec la même syllabe. */
+  _onRefuse(playerId) {
+    const s = this.lastSaid;
+    if (!this.options.oral || this.phase !== PHASES.PLAYING || !s || playerId === s.playerId) return;
+    if (!this.stats.get(s.playerId)?.alive) return;
+    s.against.add(playerId);
+    if (s.against.size >= this._refusalsNeeded()) {
+      this.lastSaid = null;
+      this.stats.get(s.playerId).words -= 1;
+      this._event('fail', { playerId: s.playerId, word: '', reason: 'REFUSED', message: 'Mot refusé par les autres.' });
+      this.syllable = s.syllable;
+      this.syllableCount = s.count;
+      this._giveBombTo(s.playerId);
+    }
     this.room.emitGameState();
   }
 
@@ -356,6 +398,7 @@ export class BombPartyGame extends BaseGame {
         syllable: this.syllable,
         syllableCount: this.syllableCount,
         input: this.input,
+        lastSaid: this.lastSaid ? { playerId: this.lastSaid.playerId, syllable: this.lastSaid.syllable, against: [...this.lastSaid.against], needed: this._refusalsNeeded() } : null,
         bombStartedAt: this.bombStartedAt,   // pour l'animation ; la fin de la mèche reste secrète
         turnStartedAt: this.turnStartedAt,
       };

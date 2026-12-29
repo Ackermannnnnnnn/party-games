@@ -1,4 +1,5 @@
 import { Howl, Howler } from 'howler';
+import { isQuiet } from '../lib/quiet.js';
 
 /**
  * Sons d'événements. Initialisés une seule fois au premier import.
@@ -50,6 +51,7 @@ try {
 export function useSounds() {
   return {
     play: (name) => {
+      if (isQuiet()) return;
       try {
         // Resume audio context si le navigateur l'a suspendu
         if (Howler.ctx && Howler.ctx.state === 'suspended') {
@@ -102,6 +104,7 @@ function audio() {
 }
 
 function tone(freq, start, duration, { type = 'sine', gain = 0.22 } = {}) {
+  if (isQuiet()) return;
   const a = audio();
   if (!a) return;
   const t = a.ctx.currentTime + start;
@@ -135,6 +138,7 @@ export function playBonus() {
 
 /** Explosion : souffle de bruit filtré + coup sourd. */
 export function playExplosion() {
+  if (isQuiet()) return;
   try {
     const a = audio();
     if (!a) return;

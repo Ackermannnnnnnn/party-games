@@ -8,6 +8,7 @@ import { GAMES, GAME_LIST, getGame } from '../games/registry.js';
 import { Identity } from './Home.jsx';
 import Avatar from '../components/Avatar.jsx';
 import InvitePanel from '../components/InvitePanel.jsx';
+import TogetherCard from '../components/TogetherCard.jsx';
 import MatchProgress from '../components/MatchProgress.jsx';
 import { PartyBar, PartyBoard, PartyBuilder } from '../components/Party.jsx';
 
@@ -163,6 +164,7 @@ function Lobby({ room, isHost }) {
 
   return (
     <div className="space-y-4">
+      <TogetherCard room={room} isHost={isHost} />
       {party && <PartyBoard party={party} isHost={isHost} />}
       {isHost && !party && (
       <section className="card">
@@ -194,7 +196,7 @@ function Lobby({ room, isHost }) {
                 <span className="block text-3xl leading-none mb-2" aria-hidden="true">{g.icon}</span>
                 <span className="block font-semibold text-slate-50 leading-tight">{g.label}</span>
                 <span className={`block text-[11px] mt-0.5 ${tooFew ? 'text-rose-300/80' : 'text-slate-400'}`}>
-                  {g.minPlayers > 1 ? `dès ${g.minPlayers} joueurs` : 'dès 1 joueur'}
+                  {g.minPlayers > 1 ? `dès ${g.minPlayers} joueurs` : 'dès 1 joueur'}{g.inPerson ? ' · réunis' : ''}
                 </span>
                 {active && (
                   <span className="absolute top-2 right-2 w-5 h-5 rounded-full bg-brand text-white flex items-center justify-center" aria-hidden="true">
@@ -216,6 +218,7 @@ function Lobby({ room, isHost }) {
             <div className="min-w-0">
               <h3 className="font-display text-2xl text-slate-50 leading-tight">{selected.label}</h3>
               <p className="text-sm text-slate-400">{selected.description}</p>
+              {room.together && selected.together && <p className="mt-1.5 text-sm text-token">{selected.together}</p>}
             </div>
           </div>
           {OptionsComp && (

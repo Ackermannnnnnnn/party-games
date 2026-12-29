@@ -132,6 +132,7 @@ function Board({ state, keyColors, canGuess, playerId }) {
   const [pending, setPending] = useState(null);
   useEffect(() => { setPending(null); }, [state.turn?.team, state.turn?.stage]);
   const over = state.phase === 'GAME_OVER';
+  const tv = useGameStore((s) => s.tv);
   const byId = Object.fromEntries(state.players.map((p) => [p.id, p]));
   const pointers = {};
   for (const pt of state.points || []) if (pt.id !== playerId && byId[pt.id]) (pointers[pt.index] ||= []).push(byId[pt.id]);
@@ -167,7 +168,7 @@ function Board({ state, keyColors, canGuess, playerId }) {
             animate={c.revealed ? { rotateY: [90, 0] } : { rotateY: 0 }}
             transition={{ duration: 0.35 }}
           >
-            <span className={`${size} ${c.revealed ? 'opacity-90' : ''}`} style={{ fontSize: `min(${len > 7 ? 14 : 16}px, calc((100cqw - 6px) / ${(Math.max(len, 4) * 0.74).toFixed(2)}))` }}>{c.word}</span>
+            <span className={`${size} ${c.revealed ? 'opacity-90' : ''}`} style={{ fontSize: `min(${tv ? 30 : len > 7 ? 14 : 16}px, calc((100cqw - ${tv ? 16 : 6}px) / ${(Math.max(len, 4) * 0.74).toFixed(2)}))` }}>{c.word}</span>
             {c.revealed && c.color === 'assassin' && <span className="absolute top-0.5 right-1 text-xs">💀</span>}
             {!c.revealed && key === 'assassin' && <span className="absolute top-0.5 right-1 text-[10px]">💀</span>}
             {c.revealed && c.by && (
@@ -201,6 +202,18 @@ function CluePanel({ state, me, isMySpyTurn, isMyGuessTurn }) {
   const t = TEAM[turn.team];
 
   if (turn.stage === 'CLUE') {
+    if (isMySpyTurn && state.options.oral) {
+      return (
+        <div className="space-y-3 text-center">
+          <p className={`font-semibold ${t.text}`}>🕵️ Dis ton indice à voix haute (un seul mot), puis touche le nombre de cartes</p>
+          <div className="flex flex-wrap justify-center gap-2">
+            {[1, 2, 3, 4, 5, 6, 0, 'inf'].map((n) => (
+              <button key={n} type="button" onClick={() => api.gameAction('giveClue', { count: n })} className={`w-12 h-12 rounded-xl font-bold text-xl text-white ${t.bg}`}>{n === 'inf' ? '∞' : n}</button>
+            ))}
+          </div>
+        </div>
+      );
+    }
     if (isMySpyTurn) {
       return (
         <form
@@ -230,7 +243,7 @@ function CluePanel({ state, me, isMySpyTurn, isMyGuessTurn }) {
     <div className="space-y-2 text-center">
       <p className="text-slate-300 text-sm">Indice des <strong className={t.text}>{t.name}</strong></p>
       <p className="font-display text-4xl tracking-wider">
-        {c.word.toUpperCase()} <span className={t.text}>· {c.count === -1 ? '∞' : c.count}</span>
+        {c.word ? c.word.toUpperCase() : '🗣️ Indice donné'} <span className={t.text}>· {c.count === -1 ? '∞' : c.count}</span>
       </p>
       <p className="text-xs text-slate-400">
         {turn.guessesLeft === null ? 'Essais illimités (jusqu\'à une erreur)' : `${turn.guessesLeft} essai${turn.guessesLeft > 1 ? 's' : ''} restant${turn.guessesLeft > 1 ? 's' : ''}`}
@@ -256,7 +269,7 @@ function History({ history, players }) {
       <ol className="mt-2 space-y-1.5 text-sm">
         {[...history].reverse().map((h, i) => (
           <li key={i}>
-            <span className={TEAM[h.team].text}>{TEAM[h.team].dot} {name(h.spyId)}</span> : <strong>{h.word}</strong> · {h.count === -1 ? '∞' : h.count}
+            <span className={TEAM[h.team].text}>{TEAM[h.team].dot} {name(h.spyId)}</span> : <strong>{h.word || 'à voix haute'}</strong> · {h.count === -1 ? '∞' : h.count}
             {h.guesses.length > 0 && (
               <span className="text-slate-400"> → {h.guesses.map((g) => `${g.word}${g.color === h.team ? ' ✓' : g.color === 'assassin' ? ' 💀' : ' ✗'} (${g.pseudo || name(g.by)})`).join(', ')}</span>
             )}
@@ -304,7 +317,7 @@ export default function CodenamesGame() {
   return (
     <div className="cn-shell">
       <div className="cn-inner space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="tv-hide flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-3xl sm:text-5xl leading-none flex items-center gap-2">
             <span aria-hidden="true">🕵️</span><span className="cn-title">Codenames</span>
           </h2>
@@ -351,14 +364,14 @@ export default function CodenamesGame() {
               <p className="text-center text-xs text-slate-400 -mt-1">Tu vois les couleurs secrètes : 🔴 / 🔵 encadrées, 💀 l'assassin, le reste est neutre.</p>
             )}
 
-            <TeamsRecap state={state} playerId={playerId} />
+            {!priv.screen && <TeamsRecap state={state} playerId={playerId} />}
 
             <Board state={state} keyColors={state.phase === 'PLAYING' ? priv.key : null} canGuess={isMyGuessTurn} playerId={playerId} />
 
             {state.phase === 'PLAYING' && <CluePanel state={state} me={me} isMySpyTurn={isMySpyTurn} isMyGuessTurn={isMyGuessTurn} />}
 
             {/* Rejoindre en cours, reprendre le rôle de maître-espion */}
-            {state.phase === 'PLAYING' && !me?.team && (
+            {state.phase === 'PLAYING' && !me?.team && !priv.screen && (
               <div className="flex justify-center gap-2">
                 <button className="btn btn-ghost text-sm" onClick={() => api.gameAction('joinTeam', { team: 'red' })}>🔴 Rejoindre les Rouges</button>
                 <button className="btn btn-ghost text-sm" onClick={() => api.gameAction('joinTeam', { team: 'blue' })}>🔵 Rejoindre les Bleus</button>
@@ -370,7 +383,7 @@ export default function CodenamesGame() {
               </div>
             )}
 
-            <History history={state.history} players={state.players} />
+            {!priv.screen && <History history={state.history} players={state.players} />}
 
             {state.phase === 'GAME_OVER' && (isHost ? (
               <div className="flex flex-col sm:flex-row justify-center gap-3">

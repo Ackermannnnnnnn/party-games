@@ -2,6 +2,32 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../../hooks/useSocket.js';
 import { Highlight } from './Arena.jsx';
 
+/** Mode Réunis : on dit le mot à voix haute, puis on passe la bombe. Les autres peuvent refuser le mot. */
+function OralTurn({ state, playerId, isMyTurn, holder }) {
+  const last = state.lastSaid;
+  const speaker = last && state.players.find((p) => p.id === last.playerId);
+  const seated = state.players.some((p) => p.id === playerId);
+  const refused = last?.against.includes(playerId);
+  return (
+    <div className="space-y-3 text-center max-w-md mx-auto w-full">
+      {isMyTurn ? (
+        <button type="button" className="bp-btn w-full !flex !flex-col !py-6 !text-3xl" onClick={() => api.gameAction('said', {})}>
+          <span className="block text-sm font-semibold opacity-80">Dis un mot avec « {state.syllable.toUpperCase()} », puis touche ici</span>
+          Mot dit !
+        </button>
+      ) : (
+        <p className="text-lg text-slate-200">💣 <strong className="text-orange-300">{holder?.pseudo || '…'}</strong>, dis un mot avec <strong className="uppercase text-white">{state.syllable}</strong></p>
+      )}
+      {last && seated && last.playerId !== playerId && (
+        <button type="button" className="bp-btn-ghost text-sm" disabled={refused} onClick={() => api.gameAction('refuse', {})}>
+          {refused ? 'Refusé' : `Refuser le mot de ${speaker?.pseudo} (${last.syllable.toUpperCase()})`} · {last.against.length}/{last.needed}
+        </button>
+      )}
+      {last && !seated && last.against.length > 0 && <p className="text-rose-200">{last.against.length} refus sur {last.needed} pour le mot de {speaker?.pseudo}</p>}
+    </div>
+  );
+}
+
 /**
  * Zone de saisie. Quand c'est ton tour : tu tapes, les autres voient tes lettres en direct,
  * Entrée pour valider. Sinon : on montre qui joue et ce qu'il tape.
@@ -39,6 +65,8 @@ export default function WordInput({ state, playerId, lastEvent }) {
     clearTimeout(sendTimer.current);
     api.gameAction('submitWord', { word: text.trim() });
   };
+
+  if (state.options?.oral) return <OralTurn state={state} playerId={playerId} isMyTurn={isMyTurn} holder={holder} />;
 
   const myFail = lastEvent?.type === 'fail' && lastEvent.playerId === playerId && isMyTurn;
 

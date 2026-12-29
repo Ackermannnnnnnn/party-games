@@ -39,7 +39,7 @@ export class CodenamesGame extends BaseGame {
   constructor(room, options = {}) {
     super(room, options);
     const t = Number(options?.turnSec);
-    this.options = { turnSec: TIMERS.includes(t) ? t : 0 };
+    this.options = { turnSec: TIMERS.includes(t) ? t : 0, oral: options?.oral === true };
     this.members = new Map();   // playerId -> { team: 'red'|'blue'|null, role: 'spy'|'agent' }
     this.round = 0;
     this.recentWords = [];
@@ -214,13 +214,18 @@ export class CodenamesGame extends BaseGame {
   _onGiveClue(playerId, payload) {
     if (this.phase !== PHASES.PLAYING || this.turn.stage !== 'CLUE') return;
     if (this._spyOf(this.turn.team) !== playerId) return this._error(playerId, 'NOT_SPY', "Ce n'est pas à toi de donner l'indice.");
+    // Mode Réunis : l'indice est dit à voix haute, on n'annonce que le nombre
+    if (this.options.oral) return this._clue(playerId, null, payload?.count);
     const word = String(payload?.word ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, MAX_CLUE);
     if (!word) return this._error(playerId, 'EMPTY_CLUE', 'Donne un mot.');
     if (/\s/.test(word)) return this._error(playerId, 'ONE_WORD', "L'indice doit être un seul mot.");
     const n = norm(word);
     const clash = this.board.find((c) => !c.revealed && (norm(c.word) === n || (n.length >= 3 && norm(c.word).includes(n)) || (norm(c.word).length >= 3 && n.includes(norm(c.word)))));
     if (clash) return this._error(playerId, 'BOARD_WORD', `Interdit : l'indice ressemble à une carte (« ${clash.word} »).`);
-    const raw = payload?.count;
+    this._clue(playerId, word, payload?.count);
+  }
+
+  _clue(playerId, word, raw) {
     const unlimited = raw === 'inf' || raw === -1;
     const count = unlimited ? -1 : Math.max(0, Math.min(9, parseInt(raw, 10) || 0));
     this.turn.clue = { word, count };

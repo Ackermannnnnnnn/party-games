@@ -102,6 +102,9 @@ function AskPanel({ p, onGuess, guessLabel = 'Proposer un nom', allowFree = true
         <p className="font-semibold text-teal-200">À toi : pose une question ou propose un nom</p>
         {onGuess && <button type="button" onClick={onGuess} className="btn btn-token !py-1.5 !px-3 !min-h-0 text-sm">{guessLabel}</button>}
       </div>
+      {p.options.oral && !readyOnly && (
+        <button type="button" className="btn btn-primary w-full text-lg" onClick={() => send('ask', { oral: true })}>🗣️ J'ai posé ma question à voix haute</button>
+      )}
       {canReady && canFree && (
         <div className="flex gap-1 rounded-xl bg-white/[0.04] p-1 w-fit">
           {[['ready', 'Toutes prêtes'], ['free', 'Question libre']].map(([v, l]) => (
@@ -147,7 +150,7 @@ function AnswerPanel({ p, person, secretId, hint }) {
         {secretId && <Face id={secretId} size="sm" />}
         <div className="min-w-0">
           <p className="text-xs text-amber-200/80">{person(q.by).pseudo} demande{hint ? ` ${hint}` : ''} :</p>
-          <p className="text-lg font-semibold text-amber-50 leading-snug">« {q.text} »</p>
+          <p className="text-lg font-semibold text-amber-50 leading-snug">{q.oral ? 'Réponds à sa question' : `« ${q.text} »`}</p>
         </div>
       </div>
       <div className="flex gap-2">
@@ -379,7 +382,7 @@ function Postit({ p, priv, playerId, person }) {
             <div key={pl.id} className={`relative rounded-2xl p-2.5 text-center ${p.turnId === pl.id ? 'ring-2 ring-teal-300 bg-teal-400/10' : 'bg-white/[0.04] ring-1 ring-white/[0.06]'} ${pl.present ? '' : 'opacity-40'}`}>
               <div className="mx-auto w-fit -rotate-3 rounded-md bg-amber-200 px-2 pt-2 pb-1 shadow-lg">
                 {c && (!mine || f) ? <AvatarFace id={c} className="w-14 h-14 sm:w-16 sm:h-16 text-2xl" /> : <span className="flex w-14 h-14 sm:w-16 sm:h-16 items-center justify-center text-4xl text-amber-900/60 font-display">?</span>}
-                <p className="text-[11px] font-semibold text-amber-950 mt-1 max-w-[4.5rem] truncate">{c && (!mine || f) ? charName(c) : 'Toi ?'}</p>
+                <p className="text-[11px] font-semibold text-amber-950 mt-1 max-w-[4.5rem] truncate">{c && (!mine || f) ? charName(c) : mine ? 'Toi ?' : 'Secret'}</p>
               </div>
               <p className="mt-2 flex items-center justify-center gap-1 text-sm text-slate-100 truncate"><Avatar id={pl.avatar} size="xs" />{pl.pseudo}{mine ? ' (toi)' : ''}</p>
               <p className="text-[11px] text-slate-400">{f ? `✅ trouvé ${f.rank === 1 ? 'en premier' : `(${f.rank}ᵉ)`}` : `${p.qcount?.[pl.id] || 0} question(s)`}</p>
@@ -389,7 +392,7 @@ function Postit({ p, priv, playerId, person }) {
       </div>
 
       {p.phase === 'WAIT_ANSWER' && priv.canAnswer && <AnswerPanel p={p} person={person} secretId={priv.secrets?.[p.pending.by]} hint="à propos de son personnage" />}
-      {p.phase === 'WAIT_ANSWER' && !priv.canAnswer && <Waiting>Les autres répondent à ta question…</Waiting>}
+      {p.phase === 'WAIT_ANSWER' && !priv.canAnswer && <Waiting>{p.pending?.by === playerId ? 'Les autres répondent à ta question…' : `On répond à ${person(p.pending?.by).pseudo}…`}</Waiting>}
       {myTurn && <AskPanel p={p} onGuess={() => setPicking(true)} guessLabel="Je sais qui je suis !" />}
       {p.phase === 'PLAY' && !myTurn && <Waiting>{meFound ? 'Tu as trouvé ! ' : ''}Au tour de {person(p.turnId).pseudo}…</Waiting>}
       {lastQ && <LastAnswer e={lastQ} person={person} />}

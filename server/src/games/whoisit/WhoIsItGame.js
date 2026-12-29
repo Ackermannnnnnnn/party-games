@@ -59,6 +59,7 @@ export class WhoIsItGame extends BaseGame {
     const r = parseInt(o.rounds, 10);
     o.rounds = [3, 5, 8, 10].includes(r) ? r : 5;
     o.autoFlip = o.autoFlip !== false;
+    o.oral = o.oral === true; // mode Réunis : la question est posée à voix haute
     return o;
   }
 
@@ -299,10 +300,11 @@ export class WhoIsItGame extends BaseGame {
       this._nextTurn();
       return;
     }
-    const text = String(payload?.text || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+    const aloud = this.options.oral && payload?.oral === true;
+    const text = aloud ? 'Question posée à voix haute' : String(payload?.text || '').replace(/\s+/g, ' ').trim().slice(0, 140);
     if (!text || this.options.questions === 'ready') return;
     if (m === 'meneur' && !this.meneurId) return; // l'app ne comprend que les questions toutes prêtes
-    this.pending = { by: pid, text, at: Date.now() };
+    this.pending = { by: pid, text, at: Date.now(), oral: aloud };
     if (m === 'postit') this.qcount.set(pid, (this.qcount.get(pid) || 0) + 1);
     this.setPhase(PH.WAIT_ANSWER);
   }
@@ -576,6 +578,12 @@ export class WhoIsItGame extends BaseGame {
       secretRevealed: over && m === 'meneur' ? this.secret : null,
       ranking: this.phase === PH.GAME_OVER ? this._ranking() : null,
     };
+  }
+
+  /** Écran de télé : jamais les personnages cachés (sauf ceux déjà trouvés). */
+  getScreenState() {
+    if (this.options.mode !== 'postit') return { seated: false, flips: [] };
+    return { seated: false, secrets: Object.fromEntries([...this.secrets].filter(([id]) => this.found.has(id) || this.phase === PH.GAME_OVER)) };
   }
 
   getPrivateStateFor(pid) {

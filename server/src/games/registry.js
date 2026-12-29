@@ -10,6 +10,9 @@ import { BlindTestGame } from './blindtest/BlindTestGame.js';
 import { LiarsBarGame } from './liarsbar/LiarsBarGame.js';
 import { WhoIsItGame } from './whoisit/WhoIsItGame.js';
 import { PropHuntGame } from './prophunt/PropHuntGame.js';
+import { MimesGame } from './mimes/MimesGame.js';
+import { FrontGame } from './front/FrontGame.js';
+import { VeriteGame } from './verite/VeriteGame.js';
 
 export const GAMES = {
   [ImposterGame.id]: ImposterGame,
@@ -24,6 +27,9 @@ export const GAMES = {
   [LiarsBarGame.id]: LiarsBarGame,
   [WhoIsItGame.id]: WhoIsItGame,
   [PropHuntGame.id]: PropHuntGame,
+  [MimesGame.id]: MimesGame,
+  [FrontGame.id]: FrontGame,
+  [VeriteGame.id]: VeriteGame,
 };
 
 export function getGameClass(gameId) {

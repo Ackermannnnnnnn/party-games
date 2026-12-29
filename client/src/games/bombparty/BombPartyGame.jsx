@@ -8,7 +8,7 @@ import Arena, { Hearts } from './Arena.jsx';
 import WordInput from './WordInput.jsx';
 
 /** Compte à rebours 3, 2, 1 avant le début. */
-function Countdown({ endsAt }) {
+function Countdown({ endsAt, oral }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 100);
@@ -17,7 +17,7 @@ function Countdown({ endsAt }) {
   const sec = Math.max(1, Math.ceil((endsAt - now) / 1000));
   return (
     <div className="text-center py-16 space-y-4">
-      <p className="text-slate-300">Préparez vos claviers…</p>
+      <p className="text-slate-300">{oral ? 'Préparez vos mots…' : 'Préparez vos claviers…'}</p>
       <AnimatePresence mode="popLayout">
         <motion.p
           key={sec}
@@ -91,7 +91,7 @@ function GameOver({ state, playerId, isHost }) {
           </li>
         ))}
       </ol>
-      <p className="text-xs text-slate-500">{state.usedCount} mots trouvés pendant la partie</p>
+      {!state.options?.oral && <p className="text-xs text-slate-500">{state.usedCount} mots trouvés pendant la partie</p>}
 
       {isHost ? (
         <div className="flex flex-col sm:flex-row justify-center gap-3">
@@ -157,24 +157,24 @@ export default function BombPartyGame() {
         transition={{ duration: 0.5 }}
       >
         {/* En-tête */}
-        <div className="flex items-center justify-between gap-3">
+        <div className="tv-hide flex items-center justify-between gap-3">
           <h2 className="text-4xl sm:text-5xl leading-none flex items-center gap-2">
             <span aria-hidden="true">💣</span><span className="bp-title">BombParty</span>
           </h2>
-          {state.phase === 'PLAYING' && (
+          {state.phase === 'PLAYING' && !state.options?.oral && (
             <span className="text-xs text-slate-400 text-right">
               {state.usedCount} mot{state.usedCount > 1 ? 's' : ''} trouvé{state.usedCount > 1 ? 's' : ''}
             </span>
           )}
         </div>
 
-        {isSpectator && state.phase !== 'GAME_OVER' && (
+        {isSpectator && !gameState.private.screen && state.phase !== 'GAME_OVER' && (
           <p className="text-center text-sm text-slate-300 bg-white/5 rounded-xl px-3 py-2">
             👀 Partie en cours : tu regardes, tu joueras à la prochaine.
           </p>
         )}
 
-        {state.phase === 'COUNTDOWN' && <Countdown endsAt={state.countdownEndsAt} />}
+        {state.phase === 'COUNTDOWN' && <Countdown endsAt={state.countdownEndsAt} oral={state.options?.oral} />}
 
         {state.phase === 'PLAYING' && (
           <>
@@ -216,7 +216,7 @@ export default function BombPartyGame() {
             {!isSpectator && <WordInput state={state} playerId={playerId} lastEvent={ev} />}
             {isSpectator && <WordInput state={state} playerId={null} lastEvent={ev} />}
 
-            {me && me.alive && (
+            {me && me.alive && !state.options?.oral && (
               <div className="flex flex-col items-center gap-1">
                 <Hearts lives={me.lives} max={state.maxLives} size="text-xl" />
                 <BonusLetters me={me} letters={state.bonusLetters} maxLives={state.maxLives} />

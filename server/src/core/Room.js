@@ -1,5 +1,6 @@
 import { logger } from '../utils/logger.js';
 import { Party } from './Party.js';
+import { TV_ID, togetherOptions } from './together.js';
 import { awardMatch } from '../profiles/profiles.js';
 
 export const MAX_PLAYERS = 20;
@@ -29,6 +30,24 @@ export class Room {
     // Format: [[ids partie 1], [ids partie 2], ...] (max 5 entrées, plus récente en tête)
     this.recentQuizQuestionIds = [];
     this.party = null;          // mode soirée (voir Party.js)
+    this.together = false;      // tout le monde est dans la même pièce (voir together.js)
+    this.screens = new Set();   // sockets des écrans (télé, PC) qui affichent la partie
+  }
+
+  setTogether(on) { this.together = !!on; this.emitRoomState(); }
+
+  /** Un écran affiche la room : ce n'est pas un joueur, il ne reçoit aucun secret. */
+  addScreen(socketId) {
+    this.screens.add(socketId);
+    this.together = true;
+    this.emitRoomState();
+    this.emitGameState();
+  }
+
+  removeScreen(socketId) {
+    if (!this.screens.delete(socketId)) return;
+    this.emitRoomState();
+    this.emitGameState();
   }
 
   /** Enregistre les IDs des questions utilisées pour la dernière partie de quiz. */
@@ -129,9 +148,11 @@ export class Room {
           s.leave(this.code);
           s.data.roomCode = null;
           s.data.playerId = null;
+          s.data.screenOf = null;
         }
       }
     }
+    this.screens.clear();
     this.players.clear();
     this.gameInstance = null;
     this.gameId = null;
@@ -178,6 +199,8 @@ export class Room {
       gameOptions: this.gameOptions, // synchronisé entre tous les joueurs
       players: [...this.players.values()].map(p => p.toPublic()),
       party: this.party ? this.party.toPublic() : null,
+      together: this.together,
+      screens: this.screens.size,
     };
   }
 
@@ -204,7 +227,27 @@ export class Room {
         logger.error({ room: this.code, game: this.gameId, err: e?.stack || String(e) }, 'getPrivateStateFor failed');
       }
     }
+    for (const sid of this.screens) this._emitToScreen(sid, publicState);
   }
+
+  /** Un écran voit ce que voit un spectateur, sans jamais rien de secret. */
+  _emitToScreen(socketId, publicState) {
+    try {
+      const priv = this.gameInstance.getScreenState?.() || {};
+      this.io.to(socketId).emit('game:state', { public: publicState, private: { ...priv, spectator: true, screen: true } });
+    } catch (e) {
+      logger.error({ room: this.code, game: this.gameId, err: e?.stack || String(e) }, 'screen state failed');
+    }
+  }
+
+  emitScreenSync(socketId) {
+    this.io.to(socketId).emit('room:state', this.toPublicState());
+    if (this.gameInstance) this._emitToScreen(socketId, this.gameInstance.getPublicState());
+    else this.io.to(socketId).emit('game:end', { sync: true });
+  }
+
+  /** Qui diffuse le son en mode Réunis : l'écran s'il y en a un, sinon l'hôte. */
+  get speakerId() { return this.screens.size ? TV_ID : this.hostId; }
 
   /** Renvoie l'état de jeu à un seul joueur (reconnexion). */
   emitGameStateTo(playerId) {
@@ -222,7 +265,7 @@ export class Room {
   // ───────── Game lifecycle ─────────
   startGame(GameClass, options) {
     try {
-      this.gameInstance = new GameClass(this, options);
+      this.gameInstance = new GameClass(this, togetherOptions(GameClass.id, options, this.together));
       this.gameId = this.gameInstance.id;
       this.gameInstance.start();
     } catch (e) {

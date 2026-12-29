@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useGameStore } from '../../store/gameStore.js';
+import TvWait from '../../components/TvWait.jsx';
 import { useSounds } from '../../hooks/useSounds.js';
 import { AnimatePresence, motion } from 'framer-motion';
 import Avatar from '../../components/Avatar.jsx';
@@ -87,8 +88,11 @@ function ScoresButton() {
   );
 }
 
+const TV_LABEL = { REVEAL: 'Les mots secrets' };
+
 export default function ImposterGame() {
   const gameState = useGameStore((s) => s.gameState);
+  const room = useGameStore((s) => s.room);
   const { play } = useSounds();
   const phase = gameState?.public?.phase;
   const isSpectator = !!gameState?.private?.spectator;
@@ -118,7 +122,7 @@ export default function ImposterGame() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
             <p className="text-[11px] uppercase tracking-[0.25em] text-rose-200/80">🕵️ Imposteur · partie {pub.round}</p>
-            <h2 className="imp-title text-3xl sm:text-4xl leading-none">{PHASE_LABEL[phase] || ''}</h2>
+            <h2 className="imp-title text-3xl sm:text-4xl leading-none">{(gameState.private?.screen && TV_LABEL[phase]) || PHASE_LABEL[phase] || ''}</h2>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {pub.theme && phase !== 'RESULTS' && <span className="imp-chip">{pub.theme.label}</span>}
@@ -127,7 +131,10 @@ export default function ImposterGame() {
           </div>
         </div>
 
-        {isSpectator ? (
+        {gameState.private?.screen && phase === 'REVEAL' ? (
+          <TvWait icon="🕵️" title="Regardez votre mot secret sur votre téléphone" doneIds={pub.readyIds || []}
+            players={(pub.speakingOrder || []).map((id) => room?.players.find((p) => p.id === id)).filter(Boolean)} />
+        ) : isSpectator && !gameState.private?.screen ? (
           <div className="text-center py-10 space-y-3">
             <div className="text-6xl">👀</div>
             <h3 className="imp-title text-3xl">Tu es spectateur</h3>

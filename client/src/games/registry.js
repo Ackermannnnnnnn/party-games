@@ -22,13 +22,25 @@ import WhoIsItGame     from './whoisit/WhoIsItGame.jsx';
 import WhoIsItOptions  from './whoisit/WhoIsItOptions.jsx';
 import PropHuntGame     from './prophunt/PropHuntGame.jsx';
 import PropHuntOptions  from './prophunt/PropHuntOptions.jsx';
+import MimesGame        from './mimes/MimesGame.jsx';
+import MimesOptions     from './mimes/MimesOptions.jsx';
+import FrontGame        from './front/FrontGame.jsx';
+import FrontOptions     from './front/FrontOptions.jsx';
+import VeriteGame       from './verite/VeriteGame.jsx';
+import VeriteOptions    from './verite/VeriteOptions.jsx';
 
+/**
+ * together : ce qui change quand tout le monde est dans la même pièce (mode Réunis)
+ * inPerson : jeu qui n'a de sens que réunis (ou en appel vidéo)
+ * noTv     : la partie ne s'affiche pas sur l'écran de télé
+ */
 export const GAMES = {
   imposter: {
     id: 'imposter',
     label: "Jeu de l'imposteur",
     icon: '🎭',
     description: '1 180 paires de mots, 27 thèmes, Mr White, indices à l\'écrit ou à voix haute, classement.',
+    together: "Chacun dit son indice à voix haute. Le téléphone garde ton mot secret.",
     minPlayers: 3,
     Component: ImposterGame,
     OptionsComp: ImposterOptions,
@@ -38,6 +50,7 @@ export const GAMES = {
     label: 'Quiz culture G',
     icon: '🎯',
     description: '800 questions, 20 catégories, jokers, séries et Battle Royale. Jouable dès 1 joueur.',
+    together: "La question s'affiche pour tout le monde, chacun répond sur son téléphone.",
     minPlayers: 1,
     Component: QuizGame,
     OptionsComp: QuizOptions,
@@ -47,6 +60,7 @@ export const GAMES = {
     label: 'Petit Bac',
     icon: '📝',
     description: 'Une lettre, des catégories, à toi d\'être créatif et rapide !',
+    together: "La lettre s'affiche pour tous, on écrit sur son téléphone et on débat des réponses à voix haute.",
     minPlayers: 3,
     Component: PetitBacGame,
     OptionsComp: PetitBacOptions,
@@ -56,6 +70,7 @@ export const GAMES = {
     label: 'Loup-Garou',
     icon: '🐺',
     description: 'Le grand classique, avec un meneur de jeu : nuits rôle par rôle, narrateur vocal, votes en direct.',
+    together: "Une seule voix raconte la nuit. La nuit, aucun téléphone ne sonne ni ne vibre : personne n'est trahi.",
     minPlayers: 5,
     Component: WerewolfGame,
     OptionsComp: WerewolfOptions,
@@ -65,6 +80,7 @@ export const GAMES = {
     label: 'Gartic Phone',
     icon: '🎨',
     description: 'Écris, dessine, devine… et découvre comment ta phrase a déraillé.',
+    together: "Dessinez chacun dans votre coin, puis regardez les albums ensemble.",
     minPlayers: 3,
     Component: TelephoneGame,
     OptionsComp: TelephoneOptions,
@@ -74,6 +90,7 @@ export const GAMES = {
     label: 'BombParty',
     icon: '💣',
     description: 'Trouve vite un mot avec la syllabe avant que la bombe explose !',
+    together: "On dit son mot à voix haute, puis on passe la bombe. Les autres peuvent refuser un mot.",
     minPlayers: 2,
     Component: BombPartyGame,
     OptionsComp: BombPartyOptions,
@@ -83,6 +100,7 @@ export const GAMES = {
     label: 'Cémantix',
     icon: '🌡️',
     description: 'Trouve le mot secret : plus ton mot est proche par le sens, plus il fait chaud.',
+    together: "Cherchez en équipe : les meilleurs mots s'affichent pour tous.",
     minPlayers: 1,
     Component: CemantixGame,
     OptionsComp: CemantixOptions,
@@ -92,6 +110,7 @@ export const GAMES = {
     label: 'Codenames',
     icon: '🕵️',
     description: 'Deux équipes, un indice d\'un mot : retrouve tes agents, évite l\'assassin.',
+    together: "Le maître-espion dit son indice à voix haute et n'annonce que le nombre.",
     minPlayers: 4,
     Component: CodenamesGame,
     OptionsComp: CodenamesOptions,
@@ -101,6 +120,7 @@ export const GAMES = {
     label: 'Blind Test',
     icon: '🎧',
     description: 'Films, séries, anime et musique : reconnais l\'extrait le plus vite possible. Saisie libre, QCM, buzzer ou maître du jeu.',
+    together: "Le son sort d'un seul appareil. On buzze, on répond à voix haute, les autres jugent.",
     minPlayers: 1,
     Component: BlindTestGame,
     OptionsComp: BlindTestOptions,
@@ -110,6 +130,7 @@ export const GAMES = {
     label: "Liar's Bar",
     icon: '🃏',
     description: 'Bluffe avec tes cartes, crie « Menteur ! »… et prie pour que le barillet soit vide. 2 à 6 joueurs.',
+    together: "Tes cartes restent sur ton téléphone, le bluff se fait en vrai.",
     minPlayers: 2,
     Component: LiarsBarGame,
     OptionsComp: LiarsBarOptions,
@@ -119,6 +140,7 @@ export const GAMES = {
     label: 'Qui est-ce ?',
     icon: '🧐',
     description: '133 personnages, 4 modes : duel, l\'app devine (façon Akinator), qui suis-je ? et un meneur contre tous.',
+    together: "Les questions se posent à voix haute, l'autre touche oui ou non.",
     minPlayers: 1,
     Component: WhoIsItGame,
     OptionsComp: WhoIsItOptions,
@@ -131,6 +153,37 @@ export const GAMES = {
     minPlayers: 2,
     Component: PropHuntGame,
     OptionsComp: PropHuntOptions,
+    noTv: true,
+  },
+  mimes: {
+    id: 'mimes',
+    label: 'Mimes et mots',
+    icon: '🙆',
+    description: 'En équipes et contre la montre : décrire, puis un seul mot, puis mimer, avec les mêmes cartes.',
+    minPlayers: 4,
+    inPerson: true,
+    Component: MimesGame,
+    OptionsComp: MimesOptions,
+  },
+  front: {
+    id: 'front',
+    label: 'Sur le front',
+    icon: '🤳',
+    description: 'Le téléphone sur le front, les autres te font deviner le mot affiché.',
+    minPlayers: 2,
+    inPerson: true,
+    Component: FrontGame,
+    OptionsComp: FrontOptions,
+  },
+  verite: {
+    id: 'verite',
+    label: 'Action ou vérité',
+    icon: '🍾',
+    description: 'Le hasard désigne un joueur : action ou vérité ? Trois ambiances, de la famille à la gêne.',
+    minPlayers: 2,
+    inPerson: true,
+    Component: VeriteGame,
+    OptionsComp: VeriteOptions,
   },
 };
 

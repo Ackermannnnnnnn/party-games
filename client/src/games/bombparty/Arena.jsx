@@ -80,7 +80,7 @@ export default function Arena({ state, playerId, flash }) {
             </span>
             <Hearts lives={p.lives} max={state.maxLives} size={compact ? 'text-[10px]' : 'text-xs'} />
             <AnimatePresence>
-              {isHolder && state.phase === 'PLAYING' && (
+              {isHolder && state.phase === 'PLAYING' && !state.options?.oral && (
                 <motion.div
                   key="typing"
                   initial={{ opacity: 0, y: -4 }}

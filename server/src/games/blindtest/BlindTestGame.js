@@ -134,6 +134,7 @@ export class BlindTestGame extends BaseGame {
     o.formats = ['audio']; // l'image arrivera ensuite
     if (!POPULARITY.includes(o.popularity)) o.popularity = 'mix';
     o.playMode = o.playMode === 'local' ? 'local' : 'online';
+    o.oral = o.oral === true;
     o.gameMaster = !!o.gameMaster;
     if (!['free', 'qcm', 'buzzer'].includes(o.answerMode)) o.answerMode = 'free';
     if (o.playMode === 'local' || o.gameMaster) o.answerMode = 'buzzer';
@@ -445,8 +446,10 @@ export class BlindTestGame extends BaseGame {
       case 'guess': return this._onGuess(playerId, payload);
       case 'choose': return this._onChoose(playerId, payload);
       case 'buzz': return this._onBuzz(playerId);
+      case 'said': return this._onSaid(playerId);
       case 'buzzAnswer': return this._onBuzzAnswer(playerId, payload);
       case 'judge':
+        if (this._oralBuzz()) return this._onVerdict(playerId, !!payload?.ok);
         if (playerId !== this.gmId) return this._error(playerId, 'NOT_GM', 'Seul le maître du jeu peut valider.');
         return this._onJudge(!!payload?.ok);
       case 'replay':
@@ -527,8 +530,9 @@ export class BlindTestGame extends BaseGame {
     if (this.buzz || this.lockedOut.has(playerId)) return;
     this._addPlayer(playerId);
     this._pause();
-    this.buzz = { playerId, endsAt: this.options.gameMaster ? null : Date.now() + BUZZ_ANSWER_MS };
-    if (!this.options.gameMaster) {
+    const free = this.options.gameMaster || this.options.oral;
+    this.buzz = { playerId, endsAt: free ? null : Date.now() + BUZZ_ANSWER_MS, oral: this._oral(), card: null };
+    if (!free) {
       this._buzzTimer = this.setTimer(BUZZ_ANSWER_MS, () => this._buzzFailed(playerId));
     }
     this.room.broadcast('game:event', { type: 'buzz', payload: { playerId } });
@@ -536,7 +540,7 @@ export class BlindTestGame extends BaseGame {
   }
 
   _onBuzzAnswer(playerId, payload) {
-    if (this.phase !== PH.ROUND || !this.buzz || this.buzz.playerId !== playerId || this.options.gameMaster) return;
+    if (this.phase !== PH.ROUND || !this.buzz || this.buzz.playerId !== playerId || this.options.gameMaster || this.options.oral) return;
     const value = this._cleanText(payload?.value);
     if (!value) return;
     const e = this.rounds[this.idx].entry;
@@ -555,6 +559,32 @@ export class BlindTestGame extends BaseGame {
     this.found.set(playerId, f);
     const bonus = isMusic(e) && f.title && f.artist ? 50 : 0;
     return this._buzzWon(playerId, 150 + bonus);
+  }
+
+  // Mode Réunis sans maître du jeu : on répond à voix haute, la réponse s'affiche, les autres jugent
+  _oral() { return this.options.oral && !this.options.gameMaster; }
+  _oralBuzz() { return this.phase === PH.ROUND && !!this.buzz && this._oral(); }
+
+  /** « J'ai répondu » : le buzzeur (ou l'hôte) affiche la bonne réponse. */
+  _onSaid(playerId) {
+    if (!this._oralBuzz() || this.buzz.card) return;
+    if (playerId !== this.buzz.playerId && playerId !== this.room.hostId) return;
+    const r = this.rounds[this.idx]; const e = r.entry;
+    this.buzz.card = { universe: e.universe, answer: isMusic(e) ? e.song : e.answer, sub: isMusic(e) ? e.artist : `${e.artist} — ${e.song}`, cover: r.cover };
+    this.room.emitGameState();
+  }
+
+  /** Le premier autre joueur qui juge l'emporte (seul à jouer : on se juge soi-même). */
+  _onVerdict(playerId, ok) {
+    const id = this.buzz.playerId;
+    const others = this._expected().filter((x) => x !== id);
+    if (!this.buzz.card || (playerId === id && others.length)) return;
+    if (ok) return this._onJudge(true);
+    // la réponse a été montrée : la manche est finie, et buzzer au hasard coûte des points
+    this._award(id, -Math.min(50, this.scores.get(id) || 0));
+    this.buzz = null;
+    this.room.broadcast('game:event', { type: 'buzzResult', payload: { playerId: id, ok: false } });
+    this._reveal();
   }
 
   _onJudge(ok) {
@@ -615,7 +645,7 @@ export class BlindTestGame extends BaseGame {
       phaseEndsAt: this.phaseEndsAt,
       roundMs: o.roundSec * 1000,
       gmId: this.gmId,
-      diffuserId: o.playMode === 'local' ? this.room.hostId : null,
+      diffuserId: o.playMode === 'local' ? this.room.speakerId : null,
       leaderboard: this._leaderboard(),
     };
     if (this.phase === PH.COUNTDOWN) base.nextUrl = this.rounds[0]?.preview || null;

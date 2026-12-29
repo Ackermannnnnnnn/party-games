@@ -219,6 +219,44 @@ export function registerSocketHandlers(io, socket) {
     room.emitRoomState();
   });
 
+  // ───────── MODE RÉUNIS ─────────
+  on('room:setTogether', (data) => {
+    const parsed = validate(socket, schemas.together, data);
+    if (!parsed) return;
+    const { room, player } = _getContext(socket);
+    if (!room || !player) return socket.emit('error', { code: 'NOT_IN_ROOM' });
+    if (player.id !== room.hostId) return socket.emit('error', { code: 'NOT_HOST' });
+    if (room.gameInstance) return socket.emit('error', { code: 'GAME_IN_PROGRESS', message: 'Change ce réglage entre deux parties.' });
+    room.setTogether(parsed.on);
+  });
+
+  // Écran (télé, PC) : affiche la room sans être un joueur
+  const attachScreen = (room) => {
+    _leaveScreen(socket);
+    _leaveCurrentRoom(socket);
+    socket.join(room.code);
+    socket.data.screenOf = room.code;
+    socket.emit('screen:joined', { code: room.code });
+    room.addScreen(socket.id);
+  };
+  on('screen:join', (data) => {
+    const parsed = validate(socket, schemas.screenJoin, data);
+    if (!parsed) return;
+    const room = roomManager.get(parsed.code.toUpperCase());
+    if (!room) return socket.emit('error', { code: 'SCREEN_ROOM_NOT_FOUND', message: "Cette room n'existe pas (ou plus)." });
+    attachScreen(room);
+  });
+  // La télé crée la room : le premier qui scanne le QR code devient l'hôte
+  on('screen:create', () => {
+    try {
+      const room = roomManager.createRoom();
+      room.emptySince = Date.now();
+      attachScreen(room);
+    } catch (e) {
+      socket.emit('error', { code: e.message, message: 'Trop de rooms ouvertes, réessaie plus tard.' });
+    }
+  });
+
   // ───────── MODE SOIRÉE ─────────
   const hostOnly = (fn) => () => {
     const { room, player } = _getContext(socket);
@@ -313,6 +351,8 @@ export function registerSocketHandlers(io, socket) {
 
   // Le client demande l'état à jour (retour au premier plan, écran figé…)
   on('room:sync', () => {
+    const shown = socket.data.screenOf && roomManager.get(socket.data.screenOf);
+    if (shown) return shown.emitScreenSync(socket.id);
     const { room, player } = _getContext(socket);
     if (!room || !player) return socket.emit('error', { code: 'NOT_IN_ROOM' });
     socket.emit('room:state', room.toPublicState());
@@ -323,6 +363,7 @@ export function registerSocketHandlers(io, socket) {
   // ───────── DISCONNECT ─────────
   on('disconnect', (reason) => {
     logger.info({ socketId: socket.id, reason }, 'Socket disconnected');
+    _leaveScreen(socket);
     const { room, player } = _getContext(socket);
     if (!player || player.socketId !== socket.id) return; // déjà repris par un autre onglet
     player.connected = false;
@@ -395,6 +436,15 @@ function _joinRoom(socket, room, parsed, avatar) {
   } catch (e) {
     socket.emit('error', { code: e.message, message: e.message === 'ROOM_FULL' ? 'La room est pleine.' : undefined });
   }
+}
+
+/** Ce socket n'affiche plus la room. */
+function _leaveScreen(socket) {
+  const code = socket.data.screenOf;
+  if (!code) return;
+  socket.data.screenOf = null;
+  socket.leave(code);
+  roomManager.get(code)?.removeScreen(socket.id);
 }
 
 /** Si ce socket était déjà dans une autre room, il la quitte proprement. */

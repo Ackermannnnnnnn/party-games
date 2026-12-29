@@ -93,6 +93,7 @@ export default function Home() {
           <Identity />
           <button type="button" className="text-sm font-semibold text-brand-light hover:text-white" style={{ minHeight: 0 }} onClick={() => setProfile(true)}>Mon profil : niveau, succès, stats</button>
           {profile && <Suspense fallback={null}><ProfilePanel onClose={() => setProfile(false)} /></Suspense>}
+          <a href="/tv" className="block text-sm font-semibold text-brand-light hover:text-white">Utiliser cet écran comme télé</a>
           <div className="h-px bg-white/[0.06]" />
           <button
             disabled={!canPlay}

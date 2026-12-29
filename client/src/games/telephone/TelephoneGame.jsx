@@ -1,3 +1,4 @@
+import TvWait from '../../components/TvWait.jsx';
 import { useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useGameStore } from '../../store/gameStore.js';
@@ -41,6 +42,18 @@ export default function TelephoneGame() {
   if (!gameState) return null;
 
   // Arrivé en cours de partie : on ne joue pas les étapes, mais on regarde l'album avec les autres
+  if (gameState.private?.screen && phase !== 'ALBUM') {
+    const pub = gameState.public;
+    return (
+      <div className="gp-shell">
+        <div className="gp-inner">
+          <TvWait icon="🎨" title="Écrivez et dessinez sur vos téléphones" players={(pub.players || []).filter(Boolean)} doneIds={pub.doneIds || []}>
+            <p className="text-xl text-slate-300">Étape {step + 1} sur {pub.totalSteps}</p>
+          </TvWait>
+        </div>
+      </div>
+    );
+  }
   if (isSpectator && phase !== 'ALBUM') {
     return (
       <div className="gp-shell">

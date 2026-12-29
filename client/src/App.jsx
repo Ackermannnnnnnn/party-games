@@ -5,6 +5,7 @@ import { useSocket, api } from './hooks/useSocket.js';
 import { useGameStore } from './store/gameStore.js';
 import Home from './pages/Home.jsx';
 import GameRoom from './pages/GameRoom.jsx';
+import Tv from './pages/Tv.jsx';
 import Admin from './pages/Admin.jsx';
 import VolumeToggle from './components/VolumeToggle.jsx';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -32,6 +33,12 @@ export default function App() {
   const notice       = useGameStore((s) => s.notice);
   const setNotice    = useGameStore((s) => s.setNotice);
   const gameState    = useGameStore((s) => s.gameState);
+  const tv           = useGameStore((s) => s.tv);
+  useEffect(() => {
+    if (!tv || !serverError) return undefined;
+    const t = setTimeout(() => setError(null), 4000);
+    return () => clearTimeout(t);
+  }, [tv, serverError]);
   const [update, setUpdate] = useState(false);
 
   // Nouvelle version en ligne : rechargement automatique hors partie (la room est rejointe toute seule),
@@ -79,6 +86,17 @@ export default function App() {
     }
     navigate('/');
   };
+
+  if (tv) {
+    return (
+      <>
+        <Routes><Route path="/tv/:code?" element={<Tv />} /></Routes>
+        {serverError && (
+          <p role="alert" className="fixed z-50 bottom-6 left-1/2 -translate-x-1/2 rounded-2xl bg-[#2a1520] px-6 py-4 text-lg text-rose-100 ring-1 ring-rose-400/40">{serverError.message || serverError.code}</p>
+        )}
+      </>
+    );
+  }
 
   return (
     <div className="min-h-full app-bg">

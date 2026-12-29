@@ -9,9 +9,9 @@
  *   - 'coop'   personne ne gagne contre les autres (Gartic Phone, Cémantix en équipe)
  */
 const KIND = {
-  quiz: 'score', blindtest: 'score', petitbac: 'score', prophunt: 'score', whoisit: 'score',
+  quiz: 'score', blindtest: 'score', petitbac: 'score', prophunt: 'score', whoisit: 'score', front: 'score', verite: 'score',
   bombparty: 'order', liarsbar: 'order', cemantix: 'order',
-  werewolf: 'camp', codenames: 'camp', imposter: 'camp',
+  werewolf: 'camp', codenames: 'camp', imposter: 'camp', mimes: 'camp',
   telephone: 'coop',
 };
 

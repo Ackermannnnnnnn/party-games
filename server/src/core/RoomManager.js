@@ -4,6 +4,7 @@ import { logger } from '../utils/logger.js';
 
 const MAX_ROOMS = 50;
 const EMPTY_TTL_MS = 60_000; // 60s
+const EMPTY_TV_TTL_MS = 60 * 60_000; // une télé attend les joueurs : une heure
 
 class RoomManager {
   constructor() {
@@ -39,7 +40,8 @@ class RoomManager {
   cleanupEmpty() {
     const now = Date.now();
     for (const [code, room] of this.rooms) {
-      if (room.players.size === 0 && room.emptySince && (now - room.emptySince) > EMPTY_TTL_MS) {
+      if (room.players.size === 0 && room.emptySince && (now - room.emptySince) > (room.screens.size ? EMPTY_TV_TTL_MS : EMPTY_TTL_MS)) {
+        if (room.screens.size) room.close('ROOM_CLOSED');
         if (room.gameInstance?.cleanup) room.gameInstance.cleanup();
         this.delete(code);
       }

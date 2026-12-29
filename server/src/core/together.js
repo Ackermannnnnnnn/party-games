@@ -1,0 +1,21 @@
+/**
+ * Mode « Réunis » : tout le monde est dans la même pièce.
+ *   - les jeux se jouent à voix haute quand c'est possible (réglages forcés ci-dessous)
+ *   - un écran (télé, PC) peut afficher la partie : il reçoit l'état public, jamais les secrets
+ */
+
+/** Identifiant de l'écran, à la place d'un identifiant de joueur. */
+export const TV_ID = '__tv__';
+
+const FORCED = {
+  imposter: { clueMode: 'oral' },
+  blindtest: { playMode: 'local', oral: true },
+  bombparty: { oral: true },
+  codenames: { oral: true },
+  whoisit: { oral: true, questions: 'both' },
+};
+
+export function togetherOptions(gameId, options = {}, together = false) {
+  const { oral: _ignored, ...rest } = options || {};
+  return together ? { ...rest, ...(FORCED[gameId] || {}) } : rest;
+}

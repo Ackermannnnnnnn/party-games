@@ -26,6 +26,7 @@ const LOCAL_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), '../.
 export const GAME_LABELS = {
   imposter: "Jeu de l'imposteur", quiz: 'Quiz culture G', petitbac: 'Petit Bac', werewolf: 'Loup-Garou',
   telephone: 'Gartic Phone', bombparty: 'BombParty', cemantix: 'Cémantix', codenames: 'Codenames', blindtest: 'Blind Test', liarsbar: "Liar's Bar", whoisit: 'Qui est-ce ?', prophunt: 'Prop Hunt',
+  mimes: 'Mimes et mots', front: 'Sur le front', verite: 'Action ou vérité',
 };
 
 const CHAR_NAMES = new Map(CHARACTERS.map((c) => [c.id, c.name]));
@@ -33,7 +34,7 @@ const CHAR_NAMES = new Map(CHARACTERS.map((c) => [c.id, c.name]));
 /** Phase qui marque la fin d'une partie, par jeu. */
 export const FINAL_PHASES = {
   quiz: 'PODIUM', blindtest: 'PODIUM', petitbac: 'PODIUM', bombparty: 'GAME_OVER', codenames: 'GAME_OVER',
-  werewolf: 'GAME_OVER', imposter: 'RESULTS', telephone: 'ALBUM', cemantix: 'REVEAL', liarsbar: 'GAME_OVER', whoisit: 'GAME_OVER', prophunt: 'GAME_OVER',
+  werewolf: 'GAME_OVER', imposter: 'RESULTS', telephone: 'ALBUM', cemantix: 'REVEAL', liarsbar: 'GAME_OVER', whoisit: 'GAME_OVER', prophunt: 'GAME_OVER', mimes: 'GAME_OVER', front: 'GAME_OVER', verite: 'GAME_OVER',
 };
 
 // ───────────────────────── Construction du récap ─────────────────────────
@@ -138,6 +139,23 @@ const EXTRACTORS = {
         })),
       },
     };
+  },
+  mimes(g, pub) {
+    const wins = new Set(pub.winners || []);
+    const names = wins.size ? [...wins].map((t) => pub.teams[t].color).join(' et ') : null;
+    return {
+      winnerText: names ? `Équipe ${names}` : null,
+      winnerIds: pub.players.filter((p) => wins.has(p.team)).map((p) => p.id),
+      ranking: [...pub.players].filter((p) => p.team !== null).sort((a, b) => pub.teams[b.team].total - pub.teams[a.team].total)
+        .map((p) => ({ id: p.id, score: pub.teams[p.team].total, detail: `Équipe ${pub.teams[p.team].color}`, win: wins.has(p.team) })),
+      recap: { teams: pub.teams.map((t) => ({ color: t.color, rounds: t.rounds })) },
+    };
+  },
+  front(g, pub) {
+    return { ranking: pub.ranking.map((r) => ({ id: r.id, score: r.score })), recap: {} };
+  },
+  verite(g, pub) {
+    return { ranking: pub.ranking.map((r) => ({ id: r.id, score: r.score, detail: `${r.verite} vérité(s) · ${r.action} action(s) · ${r.refus} refus` })), recap: {} };
   },
   prophunt(g, pub) {
     const top = (pub.ranking || [])[0];

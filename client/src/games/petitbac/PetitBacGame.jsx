@@ -7,6 +7,7 @@ import PhaseWriting from './PhaseWriting.jsx';
 import PhaseValidating from './PhaseValidating.jsx';
 import PhaseScoring from './PhaseScoring.jsx';
 import PhasePodium from './PhasePodium.jsx';
+import { TvScoring, TvValidating, TvWriting } from './TvPetitBac.jsx';
 
 const phaseComponents = {
   ROUND_INTRO: PhaseRoundIntro,
@@ -29,7 +30,8 @@ export default function PetitBacGame() {
 
   if (!gameState) return null;
 
-  if (isSpectator) {
+  const screen = !!gameState.private?.screen;
+  if (isSpectator && !screen) {
     return (
       <div className="card text-center py-10 space-y-4">
         <div className="text-5xl">👀</div>
@@ -41,7 +43,7 @@ export default function PetitBacGame() {
     );
   }
 
-  const Component = phaseComponents[phase];
+  const Component = (screen && { WRITING: TvWriting, VALIDATING: TvValidating, SCORING: TvScoring }[phase]) || phaseComponents[phase];
   if (!Component) return <div className="card">Phase inconnue: {phase}</div>;
 
   return (

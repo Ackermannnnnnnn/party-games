@@ -19,7 +19,15 @@ export function avatarPayload() {
   return { avatar };
 }
 
+/** Code affiché par cet écran de télé (gardé pour reprendre après une coupure). */
+const tvCode = { get: () => { try { return sessionStorage.getItem('tvCode'); } catch { return null; } }, set: (c) => { try { if (c) sessionStorage.setItem('tvCode', c); else sessionStorage.removeItem('tvCode'); } catch { /* navigation privée */ } } };
+
 function rejoinIfNeeded() {
+  if (useGameStore.getState().tv) {
+    const c = tvCode.get();
+    if (c) socket.emit('screen:join', { code: c });
+    return;
+  }
   const code = localStorage.getItem('roomCode');
   const playerId = localStorage.getItem('playerId');
   if (code && playerId) {
@@ -63,7 +71,9 @@ export function useSocket() {
       socket.emit('profile:hello', { key: key || '', v: CLIENT_VERSION });
     };
     const onRoomState  = (room) => setRoom(room);
+    const onScreenJoined = ({ code }) => tvCode.set(code);
     const onRoomClosed = ({ reason }) => {
+      if (useGameStore.getState().tv) { tvCode.set(null); useGameStore.setState({ room: null, gameState: null }); return; }
       resetRoom();
       triggerRedirect(reason || 'ROOM_CLOSED');
     };
@@ -75,6 +85,10 @@ export function useSocket() {
 
     const onError = (e) => {
       setError(e);
+      if (useGameStore.getState().tv) {
+        if (e?.code === 'SCREEN_ROOM_NOT_FOUND') { tvCode.set(null); useGameStore.setState({ room: null, gameState: null }); }
+        return;
+      }
       // Si l'erreur vient d'une tentative de rejoin invalide → cleanup + redirect
       if (FATAL_ROOM_ERRORS.has(e?.code) && localStorage.getItem('roomCode')) {
         resetRoom();
@@ -86,13 +100,14 @@ export function useSocket() {
     const onWake = () => {
       if (document.visibilityState === 'hidden') return;
       if (!socket.connected) socket.connect();
-      else if (localStorage.getItem('roomCode')) socket.emit('room:sync');
+      else if (useGameStore.getState().tv ? tvCode.get() : localStorage.getItem('roomCode')) socket.emit('room:sync');
     };
 
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
     socket.on('room:joined', onRoomJoined);
     socket.on('room:state', onRoomState);
+    socket.on('screen:joined', onScreenJoined);
     socket.on('room:closed', onRoomClosed);
     socket.on('room:notice', onNotice);
     socket.on('chat:message', onChatMsg);
@@ -110,6 +125,7 @@ export function useSocket() {
       socket.off('disconnect', onDisconnect);
       socket.off('room:joined', onRoomJoined);
       socket.off('room:state', onRoomState);
+      socket.off('screen:joined', onScreenJoined);
       socket.off('room:closed', onRoomClosed);
       socket.off('room:notice', onNotice);
       socket.off('chat:message', onChatMsg);
@@ -142,6 +158,7 @@ export const api = {
   stopGame:   () => socket.emit('game:stop'),
   startParty: (games) => socket.emit('party:start', { games }),
   nextParty:  () => socket.emit('party:next'),
+  setTogether: (on) => socket.emit('room:setTogether', { on }),
   stopParty:  () => socket.emit('party:stop'),
   kickPlayer: (playerId) => socket.emit('room:kick', { playerId }),
 };

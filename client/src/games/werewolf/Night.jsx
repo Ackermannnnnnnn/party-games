@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { api } from '../../hooks/useSocket.js';
+import { useGameStore } from '../../store/gameStore.js';
 import Avatar from '../../components/Avatar.jsx';
 import Village, { Campfire } from './Village.jsx';
 import RoleCard from './RoleCard.jsx';
@@ -18,6 +19,15 @@ export function Deal({ ctx }) {
   const ready = (s.readyIds || []).includes(playerId);
   const r = role(priv.role);
   const total = s.players.filter((p) => !p.left).length;
+  if (priv.screen) {
+    return (
+      <div className="flex flex-col items-center gap-4 py-10 text-center">
+        <span className="text-8xl" aria-hidden="true">🃏</span>
+        <p className="lg-title text-3xl text-amber-100">Regardez votre carte sur votre téléphone</p>
+        <p className="text-xl text-slate-200">{(s.readyIds || []).length} / {total} prêts</p>
+      </div>
+    );
+  }
   if (priv.spectator) {
     return <ActionBar><p className="text-slate-300">👀 Tu regardes cette partie en spectateur.</p></ActionBar>;
   }
@@ -53,6 +63,8 @@ export function Deal({ ctx }) {
 
 // ───────── Écran « tu dors » ─────────
 function Sleep({ s, text }) {
+  const tv = useGameStore((st) => st.tv);
+  if (tv) return <div className="flex justify-center py-10"><span className="text-[11rem] leading-none" aria-hidden="true">{STEP_ICON[s.step] || '🌙'}</span></div>;
   return (
     <div className="flex flex-col items-center justify-center text-center py-10 sm:py-16 gap-3">
       <div className="relative">

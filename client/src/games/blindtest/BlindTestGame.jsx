@@ -59,6 +59,7 @@ function SoundBar({ blocked, unlock, volume, setVolume, isDiffuser }) {
   const { p, player } = useMe();
   if (!isDiffuser) {
     const d = player(p.diffuserId);
+    if (p.diffuserId === '__tv__') return null;
     return <p className="text-center text-xs text-slate-400">🔈 Le son passe sur l'appareil de <strong>{d?.pseudo || "l'hôte"}</strong></p>;
   }
   return (
@@ -191,6 +192,34 @@ function QcmAnswer() {
   );
 }
 
+/** Mode Réunis : réponse à voix haute, la solution s'affiche, les autres jugent. */
+function OralBuzz({ buzz, who, mine }) {
+  const { p, priv, isHost } = useMe();
+  const alone = (p.expectedIds || []).filter((id) => id !== buzz.playerId).length === 0;
+  const c = buzz.card;
+  const canJudge = !priv.screen && (alone || !mine);
+  return (
+    <div className="flex flex-col items-center gap-3 py-3 text-center">
+      <Avatar id={who?.avatar} size={priv.screen ? 'xl' : 'lg'} />
+      <p className="text-xl font-bold">🔔 {mine ? 'À toi : réponds à voix haute !' : `${who?.pseudo || '?'} répond à voix haute`}</p>
+      {!c && (mine || isHost) && <button type="button" className={`btn ${mine ? 'btn-primary text-lg w-full' : 'btn-ghost text-sm'}`} onClick={() => api.gameAction('said')}>{mine ? "J'ai répondu, voir la solution" : 'Afficher la solution'}</button>}
+      {c && (
+        <div className="w-full rounded-2xl bg-white/[0.06] border border-white/10 p-3 flex items-center justify-center gap-4">
+          {c.cover && <img src={c.cover} alt="" className="w-20 h-20 rounded-xl" />}
+          <div className="text-left"><p className="qz-title text-3xl leading-none">{c.answer}</p><p className="text-slate-300 mt-1">{c.sub}</p></div>
+        </div>
+      )}
+      {c && canJudge && (
+        <div className="grid grid-cols-2 gap-2 w-full">
+          <button type="button" onClick={() => api.gameAction('judge', { ok: true })} className="btn bg-emerald-600 hover:bg-emerald-500 text-white text-lg">✓ Bonne réponse</button>
+          <button type="button" onClick={() => api.gameAction('judge', { ok: false })} className="btn bg-rose-600 hover:bg-rose-500 text-white text-lg">✗ Raté (−50)</button>
+        </div>
+      )}
+      {c && !canJudge && <p className="text-slate-400">Les autres décident…</p>}
+    </div>
+  );
+}
+
 function BuzzerAnswer() {
   const { p, priv, playerId, player } = useMe();
   const [text, setText] = useState('');
@@ -202,9 +231,11 @@ function BuzzerAnswer() {
   useEffect(() => { setText(''); if (mine && !gm) setTimeout(() => inputRef.current?.focus(), 50); }, [buzz?.playerId, mine, gm]);
 
   if (priv.isGm) return null;
+  if (priv.screen && !buzz) return <p className="text-center text-2xl text-amber-200 font-bold py-4">Buzzez sur vos téléphones !</p>;
   if (buzz) {
     const who = player(buzz.playerId);
     const left = buzz.endsAt ? Math.max(0, Math.ceil((buzz.endsAt - now) / 1000)) : null;
+    if (buzz.oral) return <OralBuzz buzz={buzz} who={who} mine={mine} />;
     if (mine && !gm) {
       return (
         <div className="space-y-2">

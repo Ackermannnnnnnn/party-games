@@ -11,6 +11,8 @@ import { Debate, Execution, Hunter, MayorElected, MayorElection, Morning, Succes
 import GameOver from './GameOver.jsx';
 import Chronicle from './Chronicle.jsx';
 import { narrate, narrationKey, speak, stopSpeaking } from './narration.js';
+import { shallow } from 'zustand/shallow';
+import { useGameStore } from '../../store/gameStore.js';
 import { useWerewolf } from './useWerewolf.js';
 
 const STEP_SOUND = { CUPIDON: 'ww_cupid', LOVERS: 'ww_cupid', GUARD: 'ww_guard', WOLVES: 'ww_wolves', WHITE_WOLF: 'ww_wolves', SEER: 'ww_seer', WITCH: 'ww_witch', FOX: 'ww_guard', RAVEN: 'ww_seer', PIPER: 'ww_cupid', DUSK: 'ww_night' };
@@ -41,7 +43,9 @@ export default function WerewolfGame() {
   const [narrator, setNarratorState] = useState(() => {
     try { const v = localStorage.getItem('lg-narrator'); return v === null ? null : v === '1'; } catch { return null; }
   });
-  const narratorOn = narrator ?? !!ctx?.isHost;
+  // Mode Réunis : une seule voix (la télé si elle est là), et la nuit aucun bruit ne trahit personne
+  const { tv, together, screens } = useGameStore((st) => ({ tv: st.tv, together: !!st.room?.together, screens: st.room?.screens || 0 }), shallow);
+  const narratorOn = tv ? true : screens > 0 ? false : narrator ?? !!ctx?.isHost;
   const setNarrator = (v) => { setNarratorState(v); try { localStorage.setItem('lg-narrator', v ? '1' : '0'); } catch {} };
   const [flash, setFlash] = useState(0);
 
@@ -69,7 +73,7 @@ export default function WerewolfGame() {
   // « C'est ton tour » : petit carillon + vibration
   const wasMyTurn = useRef(false);
   useEffect(() => {
-    if (myTurn && !wasMyTurn.current) { playTurnChime(); try { navigator.vibrate?.([120, 80, 120]); } catch {} }
+    if (myTurn && !wasMyTurn.current && !(together && s?.phase === 'NIGHT')) { playTurnChime(); try { navigator.vibrate?.([120, 80, 120]); } catch {} }
     wasMyTurn.current = myTurn;
   }, [myTurn]);
 
