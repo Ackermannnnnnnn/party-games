@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { fakeGitHub } from './helpers.js';
 
 process.env.GITHUB_TOKEN = 'jeton-de-test';
-const { http, commitFiles } = await import('../src/utils/github.js');
+const { http, commitFiles, readText, storageState } = await import('../src/utils/github.js');
 const { ContentStore } = await import('../src/admin/stores.js');
 const { profileStore, awardMatch, hashKey } = await import('../src/profiles/profiles.js');
 
@@ -47,4 +47,12 @@ test('profils : XP, statistiques par jeu, clé jamais écrite en clair', async (
   const text = Object.entries(gh.files).find(([p]) => p.startsWith('profiles/'))[1];
   assert.ok(!text.includes(key));
   assert.deepEqual(JSON.parse(text)[hashKey(key)].byGame.quiz, { games: 1, wins: 1 });
+});
+
+test('jeton expiré : on lit encore, et le serveur le signale', async () => {
+  const gh = fakeGitHub({ 'x.json': 'contenu' });
+  http.fetch = async (url, o) => (o.headers.Authorization ? { status: 401, ok: false, headers: { get: () => null }, json: async () => ({}) } : gh.fetch(url, o));
+  assert.equal(await readText('x.json', 'data'), 'contenu');
+  assert.equal(storageState(), 'refused');
+  await assert.rejects(commitFiles([{ path: 'y', content: 'y' }], 'y', { branch: 'data' }), /Jeton GitHub refusé/);
 });

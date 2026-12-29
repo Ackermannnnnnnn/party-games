@@ -21,19 +21,29 @@ export function githubEnabled() {
 export const fail = (message, status = 502) => Object.assign(new Error(message), { status });
 const TOKEN_ERR = 'Jeton GitHub refusé (vérifie GITHUB_TOKEN et ses droits en écriture).';
 
+/** 'none' (pas de jeton) · 'ok' · 'refused' (jeton expiré ou sans droits) · 'unknown' (pas encore essayé). */
+let tokenState = 'unknown';
+export const storageState = () => (githubEnabled() ? tokenState : 'none');
+
 export async function gh(path, opts = {}) {
   const { raw, ...rest } = opts;
-  const res = await http.fetch(`https://api.github.com/repos/${repo()}${path}`, {
+  const call = (auth) => http.fetch(`https://api.github.com/repos/${repo()}${path}`, {
     ...rest,
     headers: {
       Accept: raw ? 'application/vnd.github.raw' : 'application/vnd.github+json',
-      Authorization: `Bearer ${process.env.GITHUB_TOKEN}`,
+      ...(auth ? { Authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {}),
       'User-Agent': 'party-games-server',
       'X-GitHub-Api-Version': '2022-11-28',
       ...(rest.body ? { 'Content-Type': 'application/json' } : {}),
     },
   });
-  if (res.status === 401 || res.status === 403) throw fail(TOKEN_ERR);
+  let res = await call(true);
+  if (res.status === 401 || res.status === 403) {
+    tokenState = 'refused';
+    // Le dépôt est public : la lecture marche encore sans jeton (jeton expiré → profils et contenu restent lisibles)
+    if (!rest.method || rest.method === 'GET') res = await call(false);
+    if (res.status === 401 || res.status === 403) throw fail(TOKEN_ERR);
+  } else if (res.ok) tokenState = 'ok';
   if (raw === 'binary') return { status: res.status, ok: res.ok, buf: res.ok ? Buffer.from(await res.arrayBuffer()) : null, type: res.headers.get('content-type') };
   if (raw) return { status: res.status, ok: res.ok, text: res.ok ? await res.text() : null };
   const body = await res.json().catch(() => ({}));

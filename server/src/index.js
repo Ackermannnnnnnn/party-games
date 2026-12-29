@@ -8,6 +8,7 @@ import { registerSocketHandlers } from './sockets/index.js';
 import { roomManager } from './core/RoomManager.js';
 import { createAdminRouter } from './admin/router.js';
 import { loadContent } from './admin/stores.js';
+import { storageState } from './utils/github.js';
 import { getPhoto } from './utils/photos.js';
 import { liveState, liveImage } from './admin/liveAvatars.js';
 import { liveSounds, soundFile } from './admin/sounds.js';
@@ -23,7 +24,7 @@ const jsonDefault = express.json();
 app.use((req, res, next) => (req.path === '/admin/avatars/save' || req.path === '/admin/sounds/save' ? next() : jsonDefault(req, res, next)));
 
 app.get('/health', (_req, res) => {
-  res.json({ ok: true, rooms: roomManager.size(), uptime: process.uptime() });
+  res.json({ ok: true, rooms: roomManager.size(), uptime: process.uptime(), storage: storageState() });
 });
 
 // Photos de profil des joueurs (adressées par empreinte : contenu immuable)

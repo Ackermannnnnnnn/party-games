@@ -49,6 +49,9 @@ export default function Admin() {
     }
   };
 
+  const [storage, setStorage] = useState('ok');
+  useEffect(() => { fetch(`${SERVER}/health`).then((r) => r.json()).then((h) => setStorage(h.storage || 'ok')).catch(() => {}); }, [loggedIn]);
+
   const logout = () => {
     localStorage.removeItem('adminPassword');
     setPassword('');
@@ -76,6 +79,11 @@ export default function Admin() {
 
   return (
     <div className="space-y-4">
+      {(storage === 'refused' || storage === 'none') && (
+        <p role="alert" className="mb-4 rounded-xl bg-rose-500/15 ring-1 ring-rose-400/40 px-4 py-3 text-sm text-rose-100">
+          {storage === 'refused' ? 'Le jeton GitHub est expiré ou refusé' : 'Aucun jeton GitHub sur le serveur'} : questions, profils et historique ne sont plus enregistrés. Crée un nouveau jeton sur GitHub (Contents : Read and write), puis colle-le dans GITHUB_TOKEN sur Render.
+        </p>
+      )}
       <div className="card flex items-center justify-between">
         <h2 className="font-display text-2xl text-brand-light">🔧 Administration</h2>
         <button onClick={logout} className="btn btn-ghost text-sm">Se déconnecter</button>
