@@ -1,4 +1,6 @@
 /** Cartes à faire deviner, communes à « Mimes et mots » et « Sur le front ». */
+import { MORE } from './more.js';
+
 const list = (s) => s.split('|').map((x) => x.trim()).filter(Boolean);
 
 export const CATEGORIES = [
@@ -12,6 +14,11 @@ export const CATEGORIES = [
   { id: 'sports', label: 'Sports et loisirs', icon: '⚽', words: list("Football|Basket|Tennis|Boxe|Judo|Natation|Saut à la perche|Golf|Escrime|Rugby|Surf|Ski de fond|Patinage artistique|Tennis de table|Équitation|Gymnastique|Haltérophilie|Tir à l'arc|Bowling|Pétanque|Billard|Fléchettes|Skateboard|Escalade|Parachutisme|Plongée sous-marine|Karaté|Sumo|Curling|Formule 1|Marathon|Volley-ball|Badminton|Handball|Bras de fer|Corde à sauter|Karaoké|Camping|Échecs|Jeux vidéo|Jardinage|Origami|Randonnée|Cache-cache|Paintball|Zumba") },
   { id: 'lieux', label: 'Lieux et monuments', icon: '🗼', words: list("Tour Eiffel|Atomium|Statue de la Liberté|Pyramides d'Égypte|Muraille de Chine|Big Ben|Colisée|Tour de Pise|Manneken-Pis|Grand-Place|Mont Saint-Michel|Château de Versailles|Désert du Sahara|Plage|Piscine|Cinéma|Bibliothèque|Hôpital|Aéroport|Prison|Zoo|Cirque|Discothèque|Supermarché|Salle de sport|Parc d'attractions|Église|Mosquée|Cimetière|Gare|Station de ski|Volcan|Pôle Nord|Forêt amazonienne|Île déserte|Sous-marin|Station spatiale|Ferme|Musée|Stade|Casino|Tribunal|Métro|Phare|Moulin|Igloo") },
 ];
+
+/** Même mot malgré les accents, l'article, les tirets ou le pluriel. */
+const same = (w) => w.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe').replace(/^(le |la |les |l'|un |une )/, '').replace(/[^a-z0-9]+/g, '').replace(/s$/, '');
+const known = new Set(CATEGORIES.flatMap((c) => c.words.map(same)));
+for (const c of CATEGORIES) for (const w of MORE[c.id] || []) if (!known.has(same(w))) { known.add(same(w)); c.words.push(w); }
 
 const BY_ID = new Map(CATEGORIES.map((c) => [c.id, c]));
 export const listCategories = () => CATEGORIES.map(({ id, label, icon, words }) => ({ id, label, icon, count: words.length }));

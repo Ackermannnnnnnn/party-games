@@ -59,6 +59,7 @@ export class MimesGame extends BaseGame {
 
   _reset() {
     this.decks = []; this.pile = []; // une liste de cartes par manche
+    this.reserve = [];           // cartes neuves, pour remplacer celles qui ont été passées
     this.roundIdx = 0;
     this.turnTeam = 0;
     this.nextIn = [];            // par équipe : rang du prochain joueur
@@ -99,6 +100,7 @@ export class MimesGame extends BaseGame {
     const { modes, cards, same } = this.options;
     const per = cardsPerRound(cards, order.length, modes.length, same);
     const picked = this.shuffle(order.slice(0, same ? per : per * modes.length));
+    this.reserve = same ? [] : order.slice(per * modes.length);
     // trop peu de cartes pour toutes les manches : on repart du début du paquet
     this.decks = modes.map((_, r) => (same ? picked : Array.from({ length: per }, (_, k) => picked[(r * per + k) % picked.length])));
     this.scores = Array.from({ length: this.teamsN }, () => this.options.modes.map(() => 0));
@@ -148,9 +150,12 @@ export class MimesGame extends BaseGame {
     this.room.emitGameState();
   }
 
-  /** Carte passée ou faute : elle retourne au fond du paquet. */
+  /** Carte vue mais pas trouvée : l'autre équipe la connaît déjà, on la remplace par une neuve. */
+  _instead(card) { return this.reserve.shift() || card; }
+
+  /** Carte passée ou faute. */
   _back(fault) {
-    this.pile.push(this.card);
+    this.pile.push(this._instead(this.card));
     this._draw();
     if (fault) this.room.broadcast('game:event', { type: 'fault' });
     this.room.emitGameState();
@@ -158,7 +163,7 @@ export class MimesGame extends BaseGame {
 
   _endTurn() {
     this.clearAllTimers();
-    if (this.card) { this.pile.push(this.card); this.pile = this.shuffle(this.pile); this.card = null; }
+    if (this.card) { this.pile.push(this._instead(this.card)); this.pile = this.shuffle(this.pile); this.card = null; }
     this.endsAt = null;
     this.lastTurn = { team: this.turnTeam, actorId: this.actorId, words: this.won.map((c) => c.w) };
     this._advanceTeam();

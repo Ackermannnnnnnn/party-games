@@ -2,7 +2,7 @@
  * Mémoire des cartes déjà vues, par salle : elle survit à « Rejouer », au changement de réglages et passe
  * d'un jeu à l'autre (Mimes et mots, Sur le front, Dessine, devine et Qui suis-je ? partagent les mêmes mots).
  */
-const MAX = 450;
+const MAX = 1200;
 const key = (w) => String(w).toLowerCase();
 const memory = (room, bag) => ((room._seenCards ||= {})[bag] ||= []);
 
