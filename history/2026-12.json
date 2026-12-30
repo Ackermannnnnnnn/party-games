@@ -1,5 +1,106 @@
 [
  {
+  "id": "2026-12-30-003f959c",
+  "game": "mimes",
+  "label": "Mimes et mots",
+  "room": "HZEU5B",
+  "startedAt": 1798588825345,
+  "endedAt": 1798589582152,
+  "durationSec": 757,
+  "host": "Mo",
+  "players": [
+   {
+    "pseudo": "Mo",
+    "avatar": "photo:a424d13a45463dc6"
+   },
+   {
+    "pseudo": "Dolfi",
+    "avatar": "photo:d7a48acca3e6c538"
+   },
+   {
+    "pseudo": "Grosse langue",
+    "avatar": "img:perso/venom"
+   },
+   {
+    "pseudo": "Du caca svp",
+    "avatar": "photo:f8bdb1150043bcdc"
+   },
+   {
+    "pseudo": "Albannnn",
+    "avatar": "img:perso/batman"
+   }
+  ],
+  "winner": "Équipe rouge (Grosse langue, Du caca svp, Albannnn)",
+  "ranking": [
+   {
+    "rank": 1,
+    "pseudo": "Grosse langue",
+    "avatar": "img:perso/venom",
+    "score": 16,
+    "detail": "Équipe rouge",
+    "win": true
+   },
+   {
+    "rank": 2,
+    "pseudo": "Du caca svp",
+    "avatar": "photo:f8bdb1150043bcdc",
+    "score": 16,
+    "detail": "Équipe rouge",
+    "win": true
+   },
+   {
+    "rank": 3,
+    "pseudo": "Albannnn",
+    "avatar": "img:perso/batman",
+    "score": 16,
+    "detail": "Équipe rouge",
+    "win": true
+   },
+   {
+    "rank": 4,
+    "pseudo": "Mo",
+    "avatar": "photo:a424d13a45463dc6",
+    "score": 14,
+    "detail": "Équipe bleu",
+    "win": false
+   },
+   {
+    "rank": 5,
+    "pseudo": "Dolfi",
+    "avatar": "photo:d7a48acca3e6c538",
+    "score": 14,
+    "detail": "Équipe bleu",
+    "win": false
+   }
+  ],
+  "recap": {
+   "teams": [
+    {
+     "color": "rouge",
+     "rounds": [
+      16
+     ]
+    },
+    {
+     "color": "bleu",
+     "rounds": [
+      14
+     ]
+    }
+   ]
+  },
+  "options": {
+   "teams": 2,
+   "turnSec": 45,
+   "cards": 30,
+   "modes": [
+    "mime"
+   ],
+   "same": false,
+   "categories": []
+  }
+ },
+ {
   "id": "2026-12-30-0776ddba",
   "game": "mimes",
   "label": "Mimes et mots",
