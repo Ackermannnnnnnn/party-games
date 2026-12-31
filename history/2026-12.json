@@ -1,5 +1,212 @@
 [
  {
+  "id": "2026-12-31-48b92722",
+  "game": "imposter",
+  "label": "Jeu de l'imposteur",
+  "room": "BEYYB7",
+  "startedAt": 1798756823028,
+  "endedAt": 1798757292890,
+  "durationSec": 470,
+  "host": "Mo",
+  "players": [
+   {
+    "pseudo": "Mo",
+    "avatar": "walter"
+   },
+   {
+    "pseudo": "Leila",
+    "avatar": "photo:66c98c84aa53a7e2"
+   },
+   {
+    "pseudo": "Souli",
+    "avatar": "photo:a87212ff92881544"
+   },
+   {
+    "pseudo": "Chamsou",
+    "avatar": "photo:a147441419bb9071"
+   },
+   {
+    "pseudo": "Safae",
+    "avatar": "photo:96382b3e3f0fe95b"
+   },
+   {
+    "pseudo": "Mehdi",
+    "avatar": "photo:720b60d21841a9ee"
+   },
+   {
+    "pseudo": "Sanae",
+    "avatar": "photo:cfa6f75e104d30d4"
+   },
+   {
+    "pseudo": "Anto",
+    "avatar": "img:perso/capitan-america"
+   },
+   {
+    "pseudo": "Ness",
+    "avatar": "photo:422553e0fe6ee53d"
+   }
+  ],
+  "winner": "L'imposteur (Leila, Souli)",
+  "ranking": [
+   {
+    "rank": 1,
+    "pseudo": "Leila",
+    "avatar": "photo:66c98c84aa53a7e2",
+    "score": 6,
+    "detail": "Imposteur",
+    "win": true
+   },
+   {
+    "rank": 2,
+    "pseudo": "Souli",
+    "avatar": "photo:a87212ff92881544",
+    "score": 5,
+    "detail": "Mr White",
+    "win": true
+   },
+   {
+    "rank": 3,
+    "pseudo": "Chamsou",
+    "avatar": "photo:a147441419bb9071",
+    "score": 1,
+    "detail": "Civil",
+    "win": false
+   },
+   {
+    "rank": 4,
+    "pseudo": "Mo",
+    "avatar": "walter",
+    "score": 0,
+    "detail": "Civil",
+    "win": false
+   },
+   {
+    "rank": 5,
+    "pseudo": "Safae",
+    "avatar": "photo:96382b3e3f0fe95b",
+    "score": 0,
+    "detail": "Civil",
+    "win": false
+   },
+   {
+    "rank": 6,
+    "pseudo": "Mehdi",
+    "avatar": "photo:720b60d21841a9ee",
+    "score": 0,
+    "detail": "Civil",
+    "win": false
+   },
+   {
+    "rank": 7,
+    "pseudo": "Sanae",
+    "avatar": "photo:cfa6f75e104d30d4",
+    "score": 0,
+    "detail": "Civil",
+    "win": false
+   },
+   {
+    "rank": 8,
+    "pseudo": "Anto",
+    "avatar": "img:perso/capitan-america",
+    "score": 0,
+    "detail": "Civil",
+    "win": false
+   },
+   {
+    "rank": 9,
+    "pseudo": "Ness",
+    "avatar": "photo:422553e0fe6ee53d",
+    "score": 0,
+    "detail": "Civil",
+    "win": false
+   }
+  ],
+  "recap": {
+   "civilWord": "Cartable",
+   "imposterWord": "Trousse",
+   "theme": "🏠 Maison & objets",
+   "reason": "CIVIL_ELIMINATED",
+   "votes": {
+    "Ness": {
+     "imposter": "Chamsou",
+     "mrWhite": "Mo"
+    },
+    "Chamsou": {
+     "imposter": "Anto",
+     "mrWhite": "Leila"
+    },
+    "Mo": {
+     "imposter": "Anto",
+     "mrWhite": "Chamsou"
+    },
+    "Mehdi": {
+     "imposter": "Anto",
+     "mrWhite": "Chamsou"
+    },
+    "Souli": {
+     "imposter": "Chamsou",
+     "mrWhite": "Ness"
+    },
+    "Safae": {
+     "imposter": "Anto",
+     "mrWhite": "Chamsou"
+    }
+   },
+   "clues": {
+    "Ness": [
+     "Mal de dos",
+     "Fermeture"
+    ],
+    "Anto": [
+     "Liste",
+     "Boite a tartine"
+    ],
+    "Safae": [
+     "Scolarité",
+     "Action"
+    ],
+    "Sanae": [
+     "Journal de classe",
+     "Mouchoirs"
+    ],
+    "Leila": [
+     "Couleur",
+     "Voyage"
+    ],
+    "Mehdi": [
+     "Naza",
+     "Roermond"
+    ],
+    "Chamsou": [
+     "Escaliers",
+     "Taille"
+    ],
+    "Mo": [
+     "Spider man",
+     "Roulette"
+    ],
+    "Souli": [
+     "Mini gorille",
+     "Dreamland"
+    ]
+   }
+  },
+  "options": {
+   "themes": [],
+   "level": "mixte",
+   "imposterCount": 1,
+   "imposterKnows": false,
+   "voteDurationSec": 60,
+   "turnDurationSec": 0,
+   "mrWhiteEnabled": true,
+   "clueMode": "oral",
+   "showTheme": true,
+   "revealSec": 25,
+   "clueRounds": 0,
+   "tie": "imposteur"
+  }
+ },
+ {
   "id": "2026-12-31-a52479f7",
   "game": "imposter",
   "label": "Jeu de l'imposteur",
