@@ -261,8 +261,9 @@ export const GUIDES = {
       [c.o.order === 'turn' ? 'Chacun son tour' : 'Le hasard désigne quelqu\'un', 'La roulette tourne et s\'arrête sur un joueur.'],
       [c.o.choice === 'libre' ? 'Action ou vérité ?' : 'Une carte tombe', c.o.choice === 'libre' ? 'Il choisit, puis lit sa carte à voix haute.' : 'Il la lit à voix haute.'],
       ['C\'est fait, ou il refuse', 'On peut toujours refuser : personne n\'est obligé.'],
+      ['Certains gages durent', 'Ils restent affichés. S\'il oublie, touche « Oublié » : un point en moins.'],
     ],
-    win: `Une vérité rapporte 1 point, une action 2 points.${c.o.refusal ? ` Refuser coûte ${c.o.refusal} point${c.o.refusal > 1 ? 's' : ''}.` : ''}`,
+    win: `Une vérité rapporte 1 point, une action 2 points.${c.o.cheer === false ? '' : ' Si la moitié des autres applaudit sur son téléphone, un point de plus.'}${c.o.refusal ? ` Refuser coûte ${c.o.refusal} point${c.o.refusal > 1 ? 's' : ''}.` : ''}`,
   }),
 
   bluff: (c) => ({

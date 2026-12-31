@@ -7,7 +7,7 @@ import { BombPartyGame } from '../src/games/bombparty/BombPartyGame.js';
 import { BlindTestGame } from '../src/games/blindtest/BlindTestGame.js';
 import { MimesGame } from '../src/games/mimes/MimesGame.js';
 import { FrontGame } from '../src/games/front/FrontGame.js';
-import { VeriteGame } from '../src/games/verite/VeriteGame.js';
+import { VeriteGame, secondsIn } from '../src/games/verite/VeriteGame.js';
 import { CATEGORIES } from '../src/games/mimes/words.js';
 import { PROMPTS } from '../src/games/verite/prompts.js';
 import { TV_ID } from '../src/core/together.js';
@@ -203,4 +203,28 @@ test('contenus : assez de cartes, pas de doublon', () => {
   assert.deepEqual(k.filter((w, i) => k.indexOf(w) !== i), []);
   assert.ok(all.length >= 400);
   for (const l of Object.values(PROMPTS)) for (const list of Object.values(l)) { assert.ok(list.length >= 25); assert.equal(new Set(list).size, list.length); }
+});
+
+test('Action ou vérité : chacun passe autant de fois, le maître du jeu valide, chrono de la carte, gages qui durent', () => {
+  const { room, ids } = makeRoom(9); const gm = ids[0]; room.together = true; room.setWatching(gm, true);
+  room.startGame(VeriteGame, { turns: 20, level: 'famille', spin: false }); const g = room.gameInstance; assert.equal(g.total(), 24, '20 tours à 8 : trois fois chacun');
+  const go = (kind) => { g.clearAllTimers(); g.setPhase('CHOOSE'); room.act(gm, 'choose', { kind }); assert.equal(g.phase, 'PROMPT', 'le maître du jeu peut choisir'); };
+  go('action'); g.prompt = 'Tiens sur un pied pendant trente secondes, jusqu\'à ton prochain tour.'; g.sec = 30; const first = g.playerId; const other = ids.slice(1).find((x) => x !== first);
+  g.handleAction(other, 'timer'); assert.equal(g.timerEnds, 0); room.act(gm, 'timer'); assert.ok(g.timerEnds > Date.now() + 28_000);
+  room.act(gm, 'done', { ok: true }); assert.equal(g.scoreOf?.(first) ?? 0, g.scoreOf(first)); assert.equal(g.stats.get(first).score, 2); assert.equal(g.running.length, 1);
+  const { n } = g.running[0]; g.handleAction(first, 'forgot', { n }); assert.equal(g.running.length, 1, 'pas lui-même'); g.handleAction(other, 'forgot', { n }); g.handleAction(other, 'forgot', { n });
+  assert.deepEqual([g.running.length, g.stats.get(first).score], [0, 1], 'oublié : un point en moins, une seule fois');
+  g.running.push({ n: 99, id: g.playerId, text: 'x', until: 'partie', turn: g.turn });
+  while (g.phase !== 'GAME_OVER') { go(g.turn % 2 ? 'verite' : 'action'); assert.ok(!g.prompt.includes('{x}')); const who = g.playerId; room.act(gm, 'done', { ok: true }); assert.ok(!g.running.some((r) => r.until === 'moi' && r.id === g.playerId), who); }
+  assert.deepEqual([...new Set(g.ranking().map((r) => r.verite + r.action + r.refus))], [3]); g.cleanup();
+  for (const [t, s] of [['pendant vingt secondes, avec émotion', 20], ['Vous avez une minute pour l\'inventer', 60], ['Raconte ta journée', 0], ['Tiens-la quinze secondes.', 15]]) assert.equal(secondsIn(t), s);
+});
+
+test('Action ou vérité : le public applaudit, un point de plus à la moitié des autres, jamais pour soi', () => {
+  const { room, ids } = makeRoom(6); const gm = ids[0]; room.together = true; room.setWatching(gm, true);
+  room.startGame(VeriteGame, { turns: 10, level: 'amis' }); const g = room.gameInstance; g.clearAllTimers(); g.setPhase('CHOOSE'); g.handleAction(g.playerId, 'choose', { kind: 'verite' });
+  const who = g.playerId; const others = ids.slice(1).filter((x) => x !== who); assert.equal(g.cheersNeeded(), 2);
+  g.handleAction(who, 'cheer'); room.act(gm, 'cheer'); assert.equal(g.cheers.size, 0); g.handleAction(others[0], 'cheer'); g.handleAction(others[1], 'cheer'); g.handleAction(others[1], 'cheer'); assert.equal(g.cheers.size, 1);
+  g.handleAction(others[2], 'cheer'); g.handleAction(who, 'done', { ok: true }); assert.deepEqual([g.stats.get(who).score, g.getPublicState().last], [2, { id: who, ok: true, pts: 2, bravo: true }]); assert.equal(g.cheers.size, 0);
+  g.clearAllTimers(); g.setPhase('CHOOSE'); g.handleAction(g.playerId, 'choose', { kind: 'action' }); const b = g.playerId; for (const x of ids.slice(1)) g.handleAction(x, 'cheer'); g.handleAction(b, 'done', { ok: false }); assert.equal(g.stats.get(b).score, b === who ? 2 : 0, 'refusé : les applaudissements ne comptent pas'); g.cleanup();
 });

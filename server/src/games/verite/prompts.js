@@ -40,6 +40,56 @@ export const PROMPTS = {
       Quel objet emporterais-tu sur une île déserte ?
       Quelle émission regardes-tu en cachette ?
       Quel est ton plat préféré cuisiné par quelqu'un d'ici ?
+      Quelle est la première chose que tu fais en te levant ?
+      Quel est le plus long trajet que tu as fait pour manger quelque chose ?
+      Quel cadeau rêvais-tu d'avoir enfant et n'as-tu jamais eu ?
+      Quelle est la matière où tu étais le plus nul à l'école ?
+      Quel est ton souvenir de vacances le plus drôle ?
+      Qui dans cette pièce est le plus gourmand ?
+      Quel plat rates-tu à chaque fois ?
+      Quelle odeur te rappelle ton enfance ?
+      Quel jeu te rend mauvais perdant ?
+      Quelle est la dernière chose que tu as cassée sans le dire ?
+      Si {x} était un plat, lequel serait-ce ?
+      Quel est le premier film que tu as vu au cinéma ?
+      Quelle tâche ménagère évites-tu le plus ?
+      Quel mot prononces-tu toujours de travers ?
+      Quel est ton plus vieux souvenir ?
+      Qu'est-ce que {x} fait mieux que toi ?
+      Quelle chanson chantes-tu sous la douche ?
+      Quel vêtement gardes-tu alors que tu ne le mets plus jamais ?
+      Quelle est la meilleure blague que tu as faite à quelqu'un ?
+      Si tu pouvais manger un seul plat toute ta vie, lequel ?
+      Quel animal te fait vraiment peur ?
+      Quel pays rêves-tu de visiter, et pourquoi ?
+      Quelle est la chose la plus gentille que quelqu'un ici a faite pour toi ?
+      As-tu déjà dormi à un endroit où il ne fallait pas ? Où ?
+      Quelle invention aimerais-tu avoir créée ?
+      Quel est le pire cadeau que tu as offert ?
+      Quelle célébrité inviterais-tu à dîner ici ce soir ?
+      Quel est ton rituel secret avant de dormir ?
+      Quel dessin animé pourrais-tu regarder encore aujourd'hui ?
+      Quel est le plus gros mensonge que tu as cru, enfant ?
+      Combien de temps tiendrais-tu sans téléphone ? Sois honnête.
+      Quel métier ne pourrais-tu jamais faire ?
+      Quelle est la plus belle surprise qu'on t'a faite ?
+      Quel bruit t'énerve le plus au monde ?
+      Si tu pouvais revivre une journée, laquelle ?
+      Quel aliment caches-tu pour ne pas le partager ?
+      Que dirais-tu à toi-même quand tu avais 10 ans ?
+      Quelle qualité de {x} aimerais-tu avoir ?
+      As-tu déjà parlé tout seul dans la rue ? Tu disais quoi ?
+      Quelle est ta pire coupe de cheveux ? Raconte.
+      Quel sport fais-tu semblant de comprendre ?
+      Quelle est la plus grosse somme que tu as perdue ou oubliée quelque part ?
+      Quel est ton moment préféré de la journée ?
+      Quelle superstition as-tu, même si tu dis que non ?
+      Quel est le livre que tu n'as jamais fini ?
+      Qui ici ferait le meilleur président, et pourquoi ?
+      Quelle est la chose la plus courageuse que tu as faite ?
+      Quel prénom aurais-tu voulu porter ?
+      Quel est ton pire repas chez quelqu'un ? Sans dire chez qui.
+      De quoi es-tu le plus reconnaissant en ce moment ?
     `),
     action: list(`
       Imite {x} jusqu'à ce que quelqu'un devine qui c'est.
@@ -72,6 +122,51 @@ export const PROMPTS = {
       Imite le bruit de cinq objets de la maison.
       Fais un bras de fer avec {x}.
       Termine toutes tes phrases par « mon capitaine » jusqu'à ton prochain tour.
+      Imite le réveil de quelqu'un qui a très mal dormi.
+      Fais deviner un film en faisant seulement des bruits.
+      Marche comme un astronaute sur la Lune jusqu'à la porte et reviens.
+      Fais semblant de téléphoner au président pour commander une pizza.
+      Dis cinq fois très vite : « Un chasseur sachant chasser sans son chien ».
+      Fais un câlin à la personne la plus proche, ou serre-lui la main très longtemps.
+      Joue du violon imaginaire pendant vingt secondes, avec émotion.
+      Parle sans utiliser le mot « je » jusqu'à ton prochain tour.
+      Fais une statue. {x} choisit la pose, tu tiens trente secondes.
+      Raconte ta journée d'hier comme un conte de fées.
+      Imite un bébé qui goûte du citron.
+      Fais un discours de remerciement comme si tu gagnais un prix.
+      Trouve un objet rouge dans la pièce en moins de dix secondes.
+      Fais le chef d'orchestre : les autres chantent, tu diriges pendant trente secondes.
+      Écris ton prénom en l'air avec ton coude.
+      Fais semblant de traverser une rivière pleine de crocodiles.
+      Parle tout doucement, comme dans une bibliothèque, jusqu'à ton prochain tour.
+      Montre comment tu danserais à un mariage.
+      Imite le bruit d'une voiture qui ne démarre pas, puis qui démarre.
+      Dis trois choses que tu aimes chez {x}.
+      Fais une publicité pour la chose la plus proche de toi.
+      Tiens un coussin en équilibre sur la tête pendant trente secondes.
+      Mime ton animal préféré. Tu as une minute pour qu'on le trouve.
+      Fais le serveur très chic et propose un verre d'eau à {x}.
+      Chante « Joyeux anniversaire » comme un chanteur d'opéra.
+      Fais dix pas en arrière sans regarder, {x} te guide.
+      Ferme les yeux et devine qui te touche l'épaule.
+      Commence toutes tes phrases par « Figurez-vous que » jusqu'à ton prochain tour.
+      Imite un commentateur sportif pendant que {x} se lève et se rassoit.
+      Raconte une histoire avec les mots « banane », « fusée » et « grand-mère ».
+      Fais rebondir quelque chose de mou trois fois sur ta main.
+      Fais semblant d'ouvrir un cadeau horrible en disant que tu adores.
+      Compte jusqu'à vingt en alternant avec {x}, le plus vite possible.
+      Fais la vague avec tout le monde. C'est toi qui la lances.
+      Mets-toi au garde-à-vous chaque fois que {x} parle, jusqu'à ton prochain tour.
+      Trouve cinq mots qui riment avec « maison » en moins de vingt secondes.
+      Imite quelqu'un qui marche sur un sol brûlant.
+      Présente {x} comme une star qui entre sur scène.
+      Parle avec une voix très grave jusqu'à ton prochain tour.
+      Fais une devinette au groupe. S'ils trouvent, tu en fais une autre.
+      Fais un tour sur toi-même, puis marche droit.
+      Plie une feuille ou une serviette pour en faire un chapeau et garde-le jusqu'à ton prochain tour.
+      Mime un métier. Les autres ont trente secondes pour le trouver.
+      Fais une photo de famille amusante avec tout le monde.
+      Raconte ton plat préféré comme si c'était un grand restaurant.
     `),
   },
   amis: {
@@ -106,6 +201,36 @@ export const PROMPTS = {
       Quelle est la chose la plus folle que tu aies faite par amour ?
       Quel est ton avis sur la tenue de {x} ce soir ?
       As-tu déjà fouillé dans les affaires de quelqu'un ?
+      Quel est le plus gros mensonge que tu as mis dans un CV ou une présentation ?
+      Qui ici est toujours en retard, et quelle est sa meilleure excuse ?
+      Quelle appli as-tu honte d'avoir sur ton téléphone ?
+      Quelle est la dernière personne que tu as ignorée exprès ?
+      Pour quoi as-tu dépensé trop d'argent récemment ?
+      Quel groupe de discussion as-tu mis en silencieux ?
+      Quel est le pire conseil qu'on t'a donné et que tu as suivi ?
+      À quel âge t'es-tu senti vraiment adulte ?
+      Quelle dispute avec {x} te fait rire aujourd'hui ?
+      Si quelqu'un ici devait passer à la télé, dans quelle émission ?
+      Quel mot de {x} répètes-tu sans t'en rendre compte ?
+      As-tu déjà fait semblant de ne pas voir quelqu'un dans la rue ? Qui ?
+      Quelle série as-tu continué à regarder alors qu'elle était nulle ?
+      Quel est le plat de {x} que tu n'as jamais osé critiquer ?
+      Quelle est ta plus grande phobie sociale ?
+      Qui ici appellerais-tu à trois heures du matin ?
+      Quel est le plus long moment que tu as passé à préparer une seule photo ?
+      As-tu déjà regardé le téléphone de quelqu'un par-dessus son épaule ?
+      Quelle habitude as-tu prise pour ressembler à quelqu'un ?
+      Quelle est ta réplique préférée quand tu veux quitter une soirée ?
+      De quoi parles-tu le plus quand {x} n'est pas là ?
+      Quel est l'achat que tu caches encore à quelqu'un ?
+      Quelle opinion as-tu complètement changée ?
+      Quel est ton record de temps passé au lit sans être malade ?
+      Avec qui ici ouvrirais-tu un restaurant ? Et qui ferait la vaisselle ?
+      Quelle est la dernière chose que tu as faite pour la première fois ?
+      Quel surnom as-tu donné à quelqu'un sans jamais lui dire ?
+      Qu'est-ce qui te met de mauvaise humeur en moins de dix secondes ?
+      Si tu lisais dans les pensées pendant une heure, celles de qui ici ?
+      Quel est ton plus gros regret de shopping ?
     `),
     action: list(`
       Laisse {x} choisir ta photo de profil pour une heure.
@@ -138,6 +263,36 @@ export const PROMPTS = {
       Négocie avec {x} pour lui acheter une de ses chaussettes.
       Fais une vidéo de dix secondes où tu te présentes comme candidat à une émission.
       Dis un truc gentil sur {x}, puis un truc qui l'énerve.
+      Fais la voix du GPS et guide {x} jusqu'à la porte.
+      Laisse {x} choisir un mot que tu dois placer dans chaque phrase jusqu'à ton prochain tour.
+      Fais une critique de film d'une minute sur ta dernière semaine.
+      Prends une photo de groupe où personne ne sourit.
+      Fais l'interview de {x} comme une star de cinéma, trois questions.
+      Mets une chanson et fais du play-back pendant trente secondes.
+      Lis le dernier message reçu avec une voix de bande-annonce.
+      Vends {x} aux enchères : décris ses trois plus grandes qualités.
+      Fais un salut secret avec {x}. Vous avez une minute pour l'inventer.
+      Parle comme si tu étais au ralenti jusqu'à ton prochain tour.
+      Fais semblant de rompre avec ton téléphone.
+      Échange ta place avec {x} jusqu'à la fin de la partie.
+      Décris chaque personne ici avec un seul mot.
+      Fais un tutoriel de trente secondes sur comment s'asseoir.
+      Joue une dispute de couple avec {x} à propos d'une éponge.
+      Appelle tout le monde « chef » jusqu'à ton prochain tour.
+      Fais le tour de la pièce en jouant un agent secret.
+      Raconte une anecdote sur {x} que les autres ne connaissent pas.
+      Fais une chorégraphie de quatre temps. Tout le monde la refait.
+      Mime la chanson choisie par {x}. Les autres ont une minute.
+      Présente les infos, avec {x} dans le gros titre.
+      Laisse {x} répondre à ta place à la prochaine question qu'on te pose.
+      Fais le mannequin de vitrine pendant trente secondes, les autres essaient de te faire rire.
+      Écris un petit poème à {x} avec les mots « fromage » et « destin ».
+      Fais semblant de découvrir Internet pour la première fois.
+      Garde un objet choisi par le groupe dans la main jusqu'à la fin de la partie.
+      Imite la dernière photo de ta galerie où il y a quelqu'un.
+      Refais ton entrée dans la pièce, mais en version superstar.
+      Donne une nouvelle identité à {x} : prénom, métier, secret.
+      Fais une minute de stand-up sur les gens dans cette pièce.
     `),
   },
   gene: {
@@ -167,6 +322,31 @@ export const PROMPTS = {
       Quel est ton pire souvenir de fête ?
       Quelle qualité de {x} t'agace parce que tu ne l'as pas ?
       Quel compte suis-tu sans jamais l'avouer ?
+      Quel est le plus long vent que tu as mis à quelqu'un ici ?
+      Quelle est la dernière chose que tu as supprimée de ton téléphone pour que personne ne la voie ?
+      Quelle est ta technique quand tu as oublié le prénom de quelqu'un ?
+      Quel est le compliment le plus gênant que tu as reçu ?
+      As-tu déjà ri au pire moment possible ? Raconte.
+      Quelle partie de ta personnalité joues-tu devant les gens que tu veux impressionner ?
+      Quel message as-tu écrit puis effacé cette semaine ?
+      Qui ici a déjà dit du mal de quelqu'un d'autre ici ? Sans donner de noms, dis combien.
+      Quelle est la chose la plus bizarre que tu fais quand tu crois que personne ne te regarde ?
+      Quel est le moment où tu as voulu disparaître sous terre ?
+      As-tu déjà menti sur ton âge, ta taille ou ton métier ? À qui ?
+      Quel est ton pire premier message à quelqu'un qui te plaisait ?
+      Quelle excuse as-tu déjà inventée pour ne pas voir quelqu'un ici ?
+      Combien de fois as-tu regardé ton propre profil aujourd'hui ?
+      Quelle est la photo de {x} qui te fait le plus rire ?
+      As-tu déjà répondu à quelqu'un qui ne te parlait pas ? Raconte.
+      Quel est ton plus gros moment de solitude dans un groupe ?
+      Quelle est la dernière chose que tu as googlée sur toi-même ?
+      Quel secret as-tu raconté alors que tu avais promis de te taire ?
+      Qu'est-ce que {x} croit sur toi et qui n'est pas vrai ?
+      Quelle est la chose que tu notes en secret chez les gens ?
+      Quel est ton pire faux pas dans une belle-famille, ou chez des amis ?
+      Quelle conversation rejoues-tu dans ta tête avant de dormir ?
+      As-tu déjà fait semblant d'avoir de l'humour devant une blague nulle de {x} ?
+      Quel est le dernier mensonge que tu as dit à quelqu'un ici ?
     `),
     action: list(`
       Lis tes trois dernières recherches Internet.
@@ -194,6 +374,31 @@ export const PROMPTS = {
       Laisse le groupe choisir ton fond d'écran pour la soirée.
       Donne une note sur dix à la première impression que t'a faite chaque personne ici.
       Rejoue le moment le plus gênant de ta semaine.
+      Lis à voix haute ta dernière recherche dans ta galerie ou dans tes messages.
+      Fais une demande en mariage à {x}, avec un objet de la pièce à la place de la bague.
+      Défile dans la pièce pendant que les autres commentent ton look.
+      Imite {x} qui vient de recevoir une mauvaise nouvelle.
+      Regarde chaque personne dans les yeux pendant cinq secondes sans parler.
+      Rejoue ton premier jour dans une nouvelle école ou un nouveau travail.
+      Lis ta bio de profil comme si c'était un poème tragique.
+      Danse un tango pendant trente secondes avec un balai ou une chaise.
+      Demande pardon à {x} pour une chose que tu n'as pas faite, avec des larmes.
+      Chuchote un secret sans importance à {x}. Les autres doivent deviner le sujet.
+      Fais écouter la dernière chanson que tu as écoutée, et assume.
+      Fais une révérence chaque fois que tu parles à {x}, jusqu'à ton prochain tour.
+      Joue la scène où tu rencontres ton idole et où tu perds tes mots.
+      Montre l'emoji que tu utilises le plus et explique ta vie avec.
+      Laisse {x} lire ton prénom de contact dans ton propre téléphone, et ceux de trois personnes ici.
+      Fais un compliment gênant à chaque personne de la pièce.
+      Raconte ton pire rendez-vous comme un documentaire animalier.
+      Fais semblant de te disputer avec toi-même pendant trente secondes.
+      Prends une photo de toi avec ta pire tête et montre-la à tout le monde.
+      Parle à {x} comme à un bébé jusqu'à ton prochain tour.
+      Fais ton rire le plus faux pendant vingt secondes.
+      Refais une pose de {x} trouvée sur une de ses photos.
+      Présente-toi comme sur un site de rencontres, en une minute.
+      Dis « je t'aime » à {x} sur cinq tons différents.
+      Fais une danse de victoire comme si tu venais de gagner la partie.
     `),
   },
 };

@@ -163,10 +163,10 @@ export const NOW = {
     if (p.phase === 'TURN') return p.holderId === id || tv || watching ? null : giver ? you(`Fais deviner le mot à ${name(p.holderId)}, sans le dire.`) : say('Écoute bien : le mot ne doit pas être dit.');
     return null;
   },
-  verite: ({ p, id, name }) => {
+  verite: ({ p, id, watching, tv }) => {
     if (p.phase === 'SPIN') return say('Qui sera désigné ?');
-    if (p.phase === 'CHOOSE') return p.playerId === id ? you('Action ou vérité ? Choisis.') : say(`${name(p.playerId)} choisit : action ou vérité ?`);
-    if (p.phase === 'PROMPT') return p.playerId === id ? you('Lis ta carte à voix haute, puis fais-le. Tu peux refuser.') : say(`C'est à ${name(p.playerId)}.`);
+    if (p.phase === 'CHOOSE') return p.playerId === id ? you('Action ou vérité ? Choisis.') : null;
+    if (p.phase === 'PROMPT') return p.playerId === id ? you('Lis ta carte à voix haute, puis fais-le. Tu peux refuser.') : watching || tv || !p.cheersNeeded ? null : say('C\'était bien ? Applaudis.');
     return null;
   },
   dessin: ({ p, v, id, name, together, lineup, watching }) => {

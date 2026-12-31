@@ -63,12 +63,13 @@ export const SETTINGS = {
     ],
   },
   verite: {
-    defaults: { level: 'amis', order: 'random', turns: 20, choice: 'libre', swaps: 1, refusal: 0, spin: true },
+    defaults: { level: 'amis', order: 'random', turns: 20, choice: 'libre', swaps: 1, refusal: 0, spin: true, cheer: true },
     fields: [
       { k: 'level', label: 'Ambiance', items: [['famille', 'En famille'], ['amis', 'Entre amis'], ['gene', 'La gêne']], live: true, own: true },
       { k: 'order', label: 'Qui joue ?', items: [['random', 'Au hasard'], ['turn', 'Chacun son tour']], live: true },
-      { k: 'turns', label: 'Nombre de tours', items: [...num(10, 20, 30, 50), [0, 'Sans fin']], live: true },
+      { k: 'turns', label: 'Nombre de tours', note: 'Arrondi pour que chacun passe autant de fois.', items: [...num(10, 20, 30, 50), [0, 'Sans fin']], live: true },
       { k: 'choice', label: 'Action ou vérité ?', items: [['libre', 'Le joueur choisit'], ['hasard', 'Au hasard'], ['verite', 'Que des vérités'], ['action', 'Que des actions']], live: true },
+      { k: 'cheer', label: 'Le public peut donner un point', note: 'La moitié des autres applaudit : un point de plus.', items: YES, more: true, live: true },
       { k: 'refusal', label: 'Refuser coûte', items: [[0, 'Rien'], [1, '1 point'], [2, '2 points']], more: true, live: true },
       { k: 'swaps', label: 'Changer de carte', items: [[0, 'Jamais'], [1, '1 fois'], [3, '3 fois']], more: true, live: true },
       { k: 'spin', label: 'Suspense de la roulette', items: YES, more: true, live: true, when: (o) => o.order !== 'turn' },

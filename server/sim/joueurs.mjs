@@ -71,7 +71,15 @@ drivers.verite = (g, x) => {
   if (g.phase === 'SPIN') return { live: true, busy: set(all(g)) };
   if (g.phase === 'CHOOSE') return { live: true, busy: set(all(g)), acts: [{ pid: g.playerId, type: 'choose', t: [2, 6], payload: { kind: pick(['verite', 'action']) }, key: `ch${g.turn}` }] };
   if (g.phase === 'PROMPT' && g.turn > 40) return { live: true, busy: set(all(g)), acts: [{ any: lead(g), type: 'finish', t: [5, 15], key: 'fin' }] }; // sans fin : on arrête quand on en a assez
-  if (g.phase === 'PROMPT') return { live: true, busy: set(all(g)), acts: [{ any: can(g.playerId), type: 'done', t: [15, 45], payload: { ok: R() < 0.85 }, key: `pr${g.turn}` }] };
+  if (g.phase === 'PROMPT') { // il lance le chrono de sa carte ; un gage qui dure s'oublie de temps en temps
+    const r = g.running.find((y) => y.id !== g.playerId); const m = x.memo; if (m.vt !== g.turn) { m.vt = g.turn; m.miss = !!r && R() < 0.25; }
+    const extra = m.miss && r ? [{ any: here(g).filter((id) => id !== r.id), type: 'forgot', t: [5, 14], key: `of${g.turn}`, run: (id) => { m.miss = false; g.handleAction(id, 'forgot', { n: r.n }); } }] : [];
+    if (m.ct !== g.turn) { m.ct = g.turn; m.fun = R(); m.clap = here(g).filter((id) => id !== g.playerId && R() < m.fun * 0.95); } // une carte plus ou moins drôle
+    if (g.options.cheer) for (const id of m.clap) if (!g.cheers.has(id) && id !== g.playerId) extra.push({ pid: id, type: 'cheer', t: [6, 16], key: `cl${g.turn}${id}` });
+    if (g.sec && !g.timerEnds) return { live: true, busy: set(all(g)), acts: [{ any: [g.playerId, g.playerId, ...lead(g)], type: 'timer', t: [4, 9], payload: {}, key: `ti${g.turn}` }, ...extra] };
+    const w = g.sec ? Math.max(1, (g.timerEnds - x.now()) / 1000) : 0;
+    return { live: true, busy: set(all(g)), acts: [{ any: [g.playerId, g.playerId, ...can(g.playerId)], type: 'done', t: g.sec ? [w + 1, w + 4] : [15, 45], payload: { ok: R() < 0.88 }, key: `pr${g.turn}` }, ...extra] };
+  }
   return { over: g.phase === 'GAME_OVER' };
 };
 
