@@ -227,9 +227,11 @@ export const SETTINGS = {
     ],
   },
   whoisit: {
-    defaults: { mode: 'duel', wrongGuess: 'skip', questions: 'both', autoFlip: true, rounds: 5 },
+    defaults: { mode: 'duel', wrongGuess: 'skip', questions: 'both', autoFlip: true, rounds: 5, wins: 2, turnSec: 60 },
     fields: [
-      { k: 'wrongGuess', label: 'Mauvaise proposition', items: [['skip', 'Tour perdu'], ['lose', 'Partie perdue']], live: true, own: true, when: (o) => o.mode === 'duel' },
+      { k: 'wrongGuess', label: 'Mauvaise proposition', items: [['skip', 'Tour perdu'], ['lose', 'Manche perdue']], live: true, own: true, when: (o) => o.mode === 'duel' },
+      { k: 'turnSec', label: 'Temps par tour', items: [[0, 'Sans limite'], [30, '30 s'], [45, '45 s'], [60, '60 s'], [90, '90 s']], live: true, own: true, when: (o) => o.mode === 'duel' },
+      { k: 'wins', label: 'Manches à gagner', items: num(1, 2, 3), live: true, own: true, when: (o) => o.mode === 'duel' },
       { k: 'autoFlip', label: 'Abaisser les visages', items: [[true, 'Automatique'], [false, 'À la main']], live: true, own: true, when: (o) => ['duel', 'meneur'].includes(o.mode) },
     ],
   },

@@ -1,10 +1,12 @@
 import { useGameOptions } from '../../hooks/useGameOptions.js';
+import { useGameStore } from '../../store/gameStore.js';
 import { UNIVERSES, MODES } from './data.js';
 
-const DEFAULT_OPTS = { mode: 'duel', universes: [], boardSize: 24, questions: 'both', wrongGuess: 'skip', meneur: 'app', rounds: 5, autoFlip: true };
+const DEFAULT_OPTS = { mode: 'duel', universes: [], boardSize: 24, questions: 'both', wrongGuess: 'skip', meneur: 'app', rounds: 5, autoFlip: true, wins: 2, turnSec: 60 };
 
 export default function WhoIsItOptions({ playerCount, onStart }) {
   const [rawOpts, setOpts, isHost] = useGameOptions('whoisit', DEFAULT_OPTS);
+  const together = useGameStore((s) => !!s.room?.together);
   const opts = { ...DEFAULT_OPTS, ...rawOpts };
   if (!Array.isArray(opts.universes)) opts.universes = [];
   const set = (k, v) => isHost && setOpts((o) => ({ ...DEFAULT_OPTS, ...o, [k]: v }));
@@ -50,7 +52,7 @@ export default function WhoIsItOptions({ playerCount, onStart }) {
             <Segmented value={opts.boardSize} disabled={!isHost} onChange={(v) => set('boardSize', v)} items={[[16, '16'], [24, '24'], [32, '32']]} />
           </Field>
         )}
-        {opts.mode !== 'akinator' && (
+        {opts.mode !== 'akinator' && !together && (
           <Field label="Questions">
             <Segmented value={opts.questions} disabled={!isHost} onChange={(v) => set('questions', v)}
               items={[['both', 'Les deux'], ['ready', 'Toutes prêtes'], ['free', 'Libres']]} />
@@ -58,7 +60,17 @@ export default function WhoIsItOptions({ playerCount, onStart }) {
         )}
         {opts.mode === 'duel' && (
           <Field label="Mauvaise proposition">
-            <Segmented value={opts.wrongGuess} disabled={!isHost} onChange={(v) => set('wrongGuess', v)} items={[['skip', 'Tour perdu'], ['lose', 'Partie perdue']]} />
+            <Segmented value={opts.wrongGuess} disabled={!isHost} onChange={(v) => set('wrongGuess', v)} items={[['skip', 'Tour perdu'], ['lose', 'Manche perdue']]} />
+          </Field>
+        )}
+        {opts.mode === 'duel' && (
+          <Field label="Temps par tour">
+            <Segmented value={opts.turnSec} disabled={!isHost} onChange={(v) => set('turnSec', v)} items={[[0, 'Sans'], [30, '30 s'], [45, '45 s'], [60, '60 s'], [90, '90 s']]} />
+          </Field>
+        )}
+        {opts.mode === 'duel' && (
+          <Field label="Manches à gagner">
+            <Segmented value={opts.wins} disabled={!isHost} onChange={(v) => set('wins', v)} items={[[1, '1'], [2, '2'], [3, '3']]} />
           </Field>
         )}
         {opts.mode === 'meneur' && (

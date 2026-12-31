@@ -106,12 +106,21 @@ export const NOW = {
     if (p.phase === 'ROULETTE' && p.shot) return p.shot.playerId === id ? you('C\'est à toi de tirer…') : say(`${name(p.shot.playerId)} tire au revolver…`);
     return null;
   },
-  whoisit: ({ p, v, name, id }) => {
+  whoisit: ({ p, v, name, id, tv, watching }) => {
     if (p.phase === 'PICK') return p.meneurId === id || p.aki?.thinker === id ? you('Choisis un personnage, en secret.') : say(`${name(p.meneurId || p.aki?.thinker)} choisit un personnage.`);
     if (p.phase === 'AKI') return p.aki?.thinker === id ? you('Réponds aux questions de l\'appli.') : say('L\'appli pose ses questions.');
-    if (p.phase === 'WAIT_ANSWER') return v.canAnswer ? you('Réponds par oui ou non.') : say('On attend la réponse.');
+    if (p.phase === 'RESULT' && p.sides) return null;
+    if (p.phase === 'WAIT_ANSWER') return v.canAnswer && !watching ? you('Réponds par oui ou non.') : say('On attend la réponse.');
     if (p.phase === 'PLAY') {
-      const who = p.sides ? (p.sides[p.turnId]?.members || []).map(name).join(', ') : name(p.turnId);
+      if (p.sides) {
+        const s = p.sides[p.turnId]; const team = s.members.length > 1; const camp = `l'équipe ${p.turnId === 'A' ? 'rouge' : 'bleue'}`;
+        if (tv) return null;
+        if (v.canAsk && p.options.oral) return you('À toi ! Pose ta question à voix haute.');
+        if (v.canAnswer && !watching) return you(`Écoute la question de ${name(s.asker)}, puis réponds.`);
+        if (v.canAsk) return you(team ? 'À toi de parler pour ton équipe : une question, ou un nom.' : 'Pose une question, ou propose un nom si tu es sûr.');
+        return say(!team ? `Au tour de ${name(s.asker)}.` : v.side === p.turnId ? `${name(s.asker)} parle pour ton équipe. Conseillez !` : `${name(s.asker)} parle pour ${camp}.`);
+      }
+      const who = name(p.turnId);
       return v.canAsk ? you('Pose une question, ou propose un nom si tu es sûr.') : say(`Au tour de ${who || 'l\'autre camp'}.`);
     }
     return null;

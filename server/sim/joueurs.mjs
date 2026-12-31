@@ -4,6 +4,7 @@
  *   kind 'play'  réfléchir, parler, mimer, voter : c'est le jeu
  *   kind 'admin' appuyer pour que ça continue : c'est de l'attente
  */
+import { CHAR_BY_ID, QUESTION_BY_ID } from '../src/games/whoisit/characters.js';
 import { lookup, nearest, wordAt } from '../src/games/cemantix/semantic.js';
 import { examplesFor } from '../src/games/bombparty/dictionary.js';
 const R = Math.random;
@@ -279,13 +280,28 @@ drivers.whoisit = (g, x) => {
   const p = g.getPublicState(); const m = x.memo; const e = (m.extra ||= { questions: 0 });
   if (g.phase === 'GAME_OVER') return { over: true };
   if (g.phase === 'WAIT_ANSWER') return { live: true, busy: set(all(g)), acts: [{ any: here(g).filter((id) => g._canAnswer(id)), type: 'answer', t: [1.5, 5], payload: { answer: pick(['yes', 'no']) }, key: `a${e.questions}` }] };
+  if (g.phase === 'PLAY' && g.sides) { // duel : une question qui coupe en deux, un nom quand il ne reste presque personne
+    const side = p.turnId; const foe = side === 'A' ? 'B' : 'A'; const id = g._asker(side); const down = g.flips.get(side); const up = g.board.filter((c) => !down.has(c)); const k = `d${p.round}-${g.log.length}`;
+    if (!id) return { live: true };
+    const cut = g._useful([...down]).map((q) => ({ q, n: Math.abs(up.filter((c) => QUESTION_BY_ID.get(q).test(CHAR_BY_ID.get(c))).length / up.length - 0.5) })).sort((a, b) => a.n - b.n);
+    if (m.plan?.k !== k) { const q = cut[Math.floor(R() * R() * Math.min(6, cut.length))]?.q; m.plan = { k, q, aloud: R() < 0.75, name: up.length <= 1 || !q || (up.length === 2 && R() < 0.5) }; } // décidé une fois par tour
+    const { q, name } = m.plan;
+    const foes = g.sides[foe].members.filter((y) => g.room.players.get(y)?.connected);
+    if (!name && p.options.oral && foes.length && m.plan.aloud) { // réunis : question à voix haute, l'autre camp répond, l'équipe abaisse ses visages à la main
+      return { live: true, busy: set(all(g)), acts: [{ any: foes, type: 'answer', t: [9, 26], key: k, run: (w) => {
+        e.questions += 1; const test = QUESTION_BY_ID.get(q).test; const yes = !!test(CHAR_BY_ID.get(g.sides[foe].secret)); g.handleAction(w, 'answer', { answer: yes ? 'yes' : 'no' });
+        const mates = g.sides[side].members; g.board.forEach((c, i) => { if (!!test(CHAR_BY_ID.get(c)) !== yes) g.handleAction(mates[i % mates.length], 'flip', { charId: c, down: true }); });
+      } }] };
+    }
+    return { live: true, busy: set(all(g)), acts: [{ pid: id, type: name ? 'guess' : 'ask', t: [8, 24], key: k, run: (w) => { e.questions += 1; if (name) g.handleAction(w, 'guess', { charId: pick(up.length ? up : g.board) }); else g.handleAction(w, 'ask', { qid: q }); } }] };
+  }
   if (g.phase === 'PLAY') {
     const id = p.turnId; const k = `t${e.questions}${id}`; m.count ||= {}; m.count[id] ||= 0; m.need ||= {}; m.need[id] ||= Math.round(x.rnd(7, 16));
     return { live: true, busy: set(all(g)), acts: [{ pid: id, type: 'ask', t: [5, 14], key: k, run: (q) => { e.questions += 1; m.count[id] += 1; if (m.count[id] >= m.need[id]) g.handleAction(q, 'guess', { charId: g.secrets.get(id) }); else g.handleAction(q, 'ask', { oral: true }); } }, ...(lead(g).includes(id) ? [] : [{ any: lead(g), type: 'skip', t: [35, 60], kind: 'admin', key: `${k}s` }])] };
   }
   return { live: g.phase === 'RESULT' };
 };
-drivers.whoisit.options = () => ({ mode: 'postit', wrongGuess: 'skip' });
+drivers.whoisit.options = () => ({ mode: R() < 0.7 ? 'duel' : 'postit', wrongGuess: 'skip' });
 
 // ───────── Téléphone dessiné ─────────
 drivers.telephone = (g, x) => {

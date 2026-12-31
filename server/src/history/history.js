@@ -217,6 +217,7 @@ const EXTRACTORS = {
           if (e.t === 'aki_q') return { text: `L'app : ${e.text} → ${ANS[e.answer] || e.answer}` };
           if (e.t === 'aki_guess') return { text: `L'app propose ${ch(e.char)} : ${e.ok ? 'gagné' : 'raté'}`, accent: true };
           if (e.t === 'guess') return { text: `${e.by} propose ${ch(e.char)} : ${e.ok ? 'bonne réponse !' : 'raté'}`, accent: true, danger: !e.ok };
+          if (e.t === 'time') return { text: `${e.by} : temps écoulé` };
           if (e.t === 'left') return { text: `${e.by} est parti` };
           return null;
         }).filter(Boolean),

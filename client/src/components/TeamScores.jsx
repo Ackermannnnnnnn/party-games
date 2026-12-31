@@ -2,7 +2,7 @@ import Avatar from './Avatar.jsx';
 import { useGameStore } from '../store/gameStore.js';
 import { teamName, teamStyle } from '../lib/teams.js';
 
-const ONE = { vies: 'vie', dés: 'dé', pts: 'pt' };
+const ONE = { vies: 'vie', dés: 'dé', pts: 'pt', manches: 'manche' };
 
 /** Phase de fin de chaque jeu où l'on montre l'équipe gagnante. */
 const OVER = new Set(['PODIUM', 'GAME_OVER', 'REVEAL_END']);
@@ -35,7 +35,7 @@ export default function TeamScores({ tv = false }) {
         <ol className={`space-y-2 text-left mx-auto ${tv ? 'max-w-3xl' : 'max-w-lg'}`}>
           {rows.map((r) => (
             <li key={r.t} className={`flex items-center gap-3 rounded-xl px-3 py-2.5 ring-1 ${teamStyle(r.t).soft} ${r.t === mine ? '!ring-2' : ''}`}>
-              <span className="flex -space-x-2 shrink-0">{r.ids.slice(0, tv ? 5 : 3).map((id) => <Avatar key={id} id={person(id).avatar} size={tv ? 'md' : 'sm'} />)}</span>
+              <span className="flex -space-x-2 shrink-0">{r.ids.slice(0, tv ? 5 : 2).map((id) => <Avatar key={id} id={person(id).avatar} size={tv ? 'md' : 'sm'} />)}</span>
               <span className="flex-1 min-w-0"><span className={`block font-display ${tv ? 'text-4xl' : 'text-xl'} ${teamStyle(r.t).text}`}>{teamName(r.t)}</span><span className={`block truncate text-slate-300 ${tv ? 'text-xl' : 'text-sm'}`}>{r.ids.map((id) => person(id).pseudo).join(', ')}</span></span>
               <span className={`font-display tabular-nums whitespace-nowrap ${tv ? 'text-5xl' : 'text-2xl'}`}>{value(r)}</span>
             </li>

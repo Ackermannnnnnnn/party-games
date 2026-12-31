@@ -325,3 +325,44 @@ test('Liar\'s Bar, n\'importe qui accuse : trois secondes pour crier avant la po
   const foe = g.seats.find((x) => x !== g.currentId && !g.sameTeam(x, b)); room.act(foe, 'liar'); assert.equal(g.phase, 'REVEAL'); assert.equal(g.reveal.accuser, foe); g.clearAllTimers();
   const n = play('liarsbar', 4, { opts: { accuseMode: 'next', turnSec: 30 } }); t.mock.timers.tick(3000); const c = n.g.currentId; n.room.act(c, 'play', { cardIds: [n.g.hands.get(c)[0].id] }); assert.equal(n.g.getPublicState().poseAt, 0); n.g.clearAllTimers();
 });
+
+test('Qui est-ce en équipes : chacun parle à son tour, on répond à voix haute, une erreur se corrige, 2 manches gagnantes', () => {
+  const { room, g, ids } = play('whoisit', 9, { watch: [0], opts: { mode: 'duel', boardSize: 16 } }); const gm = ids[0];
+  const first = g.turnId; const foe = g._other(first); const turn = () => { g.turnAt = 0; }; const S = () => g.getPublicState();
+  assert.equal(g.options.oral, true); assert.deepEqual([S().sides.A.up, S().sides.B.up], [15, 15], 'son propre personnage est déjà abaissé');
+  g.handleAction(g.sides.A.members[0], 'flip', { charId: g.sides.A.secret, down: false }); assert.equal(S().sides.A.up, 15);
+  // la question se pose à voix haute : l'autre camp répond, pas le sien
+  const asker = g._asker(first); const mates = g.sides[first].members; const [f] = g.sides[foe].members;
+  turn(); g.handleAction(mates[1], 'answer', { answer: 'yes' }); assert.equal(g.turnId, first);
+  g.handleAction(mates.find((x) => x !== asker), 'ask', { qid: 'male' }); assert.equal(g.turnId, first, 'un seul joueur parle');
+  g.handleAction(f, 'answer', { answer: 'idk' }); assert.equal(g._asker(g.turnId), asker, 'personne ne sait : il garde son tour');
+  g.handleAction(f, 'answer', { answer: 'yes' }); assert.equal(g._asker(g.turnId), asker, 'deux doigts en même temps ne comptent pas double');
+  turn(); g.handleAction(f, 'answer', { answer: 'yes' }); assert.equal(g.turnId, foe);
+  g.handleAction(asker, 'fix'); assert.equal(g.log.at(-1).answer, 'yes'); g.handleAction(f, 'fix'); assert.equal(g.log.at(-1).answer, 'no');
+  g.handleAction(f, 'fix', { cancel: true }); assert.equal(g._asker(g.turnId), asker, 'réponse annulée : il reprend son tour');
+  // le maître du jeu peut répondre ; un spectateur, non (voir plus haut)
+  assert.equal(room._private(gm).canAnswer, true); turn(); room.act(gm, 'answer', { answer: 'no' }); assert.equal(g.turnId, foe);
+  // chacun parle avant que le premier recommence
+  const said = new Set([asker]); for (let i = 0; i < 6; i++) { if (g.turnId === first) said.add(g._asker(first)); turn(); room.act(gm, 'answer', { answer: 'no' }); }
+  assert.equal(said.size, 4);
+  // mauvais nom : tour perdu ; bon nom : manche ; deux manches : partie
+  const wrong = g.board.find((c) => c !== g.sides.A.secret && c !== g.sides.B.secret); const t0 = g.turnId;
+  g.handleAction(g._asker(t0), 'guess', { charId: wrong }); assert.equal(g.turnId, g._other(t0)); assert.equal(g.phase, 'PLAY');
+  const starts = [g.first]; const win = (k) => { if (g.turnId !== k) { turn(); room.act(gm, 'answer', { answer: 'no' }); } g.handleAction(g._asker(k), 'guess', { charId: g.sides[g._other(k)].secret }); };
+  win('A'); assert.equal(g.phase, 'RESULT'); g.handleAction(gm, 'next'); starts.push(g.first); assert.notEqual(starts[0], starts[1], 'l\'autre camp commence');
+  win('B'); g.handleAction(gm, 'next'); assert.deepEqual(room.standings?.() ? [1, 1] : [g.sides.A.wins, g.sides.B.wins], [1, 1]);
+  win('B'); assert.equal(g.phase, 'GAME_OVER'); assert.deepEqual(g.teamBoard().map((x) => x.score), [1, 2]);
+  g.cleanup();
+});
+
+test('Qui est-ce : le temps passe le tour, les questions utiles, et un retardataire rejoint le camp le plus petit', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const { room, g } = play('whoisit', 5, { together: false, opts: { mode: 'duel', turnSec: 30 } });
+  const a = g.turnId; t.mock.timers.tick(30_400); assert.notEqual(g.turnId, a); assert.equal(g.log.at(-1).t, 'time');
+  const id = g._asker(g.turnId); g.handleAction(id, 'ask', { text: 'Il sait voler ?' }); assert.equal(g.phase, 'WAIT_ANSWER'); t.mock.timers.tick(60_000); assert.equal(g.phase, 'WAIT_ANSWER', 'on attend la réponse');
+  g.handleAction(g.sides[g._other(g.turnId)].members[0], 'answer', { answer: 'no' });
+  const who = g._asker(g.turnId); const useful = g.getPrivateStateFor(who).useful; const up = g.board.filter((c) => !g.flips.get(g.turnId).has(c)).length;
+  g.handleAction(who, 'ask', { qid: useful[0] }); assert.ok(g.getPublicState().sides[g._other(g.turnId)].up < up, 'une question utile élimine toujours quelqu\'un');
+  const p = new Player({ id: 'tard', pseudo: 'Tard', socketId: 's' }); room.players.set('tard', p); g.enroll('tard'); g.onPlayerJoinedMidGame('tard');
+  assert.deepEqual(['A', 'B'].map((k) => g.sides[k].members.length), [3, 3]); assert.ok(g.getPublicState().players.some((x) => x.id === 'tard')); g.cleanup();
+});
