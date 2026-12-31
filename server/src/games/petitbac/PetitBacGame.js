@@ -21,7 +21,8 @@ const DEFAULT_OPTIONS = {
   categoryIds: DEFAULT_CATEGORY_IDS,
   customCategories: [],          // [{ id, label, icon }] (custom de l'hôte)
   nbRounds: 5,
-  timePerRoundSec: 90,
+  timePerRoundSec: 60,
+  catSec: 10,                    // secondes en plus pour chaque catégorie au-delà des six de départ
   validationMode: 'collective',  // 'collective' | 'auto' | 'host'
   stopMode: 'anyFull',           // 'disabled' | 'anyFull' | 'host'
   hardLetters: false,
@@ -45,8 +46,8 @@ export class PetitBacGame extends BaseGame {
   static minPlayers = 2;
   static maxPlayers = 14;
   static teams = { solo: true };
-  static masterActions = ['hostJudge', 'stopRound'];
-  static live = ['nbRounds', 'timePerRoundSec', 'stopMode', 'stopSec', 'hardLetters', 'samePts', 'solo', 'fullBonus'];
+  static masterActions = ['hostJudge', 'stopRound', 'page'];
+  static live = ['nbRounds', 'timePerRoundSec', 'catSec', 'stopMode', 'stopSec', 'hardLetters', 'samePts', 'solo', 'fullBonus'];
 
   static getOptionsManifest() {
     return {
@@ -103,7 +104,8 @@ export class PetitBacGame extends BaseGame {
       o.categoryIds = [...DEFAULT_CATEGORY_IDS];
     }
     o.nbRounds = Math.max(1, Math.min(15, parseInt(o.nbRounds, 10) || 5));
-    o.timePerRoundSec = Math.max(30, Math.min(300, parseInt(o.timePerRoundSec, 10) || 90));
+    o.timePerRoundSec = Math.max(30, Math.min(300, parseInt(o.timePerRoundSec, 10) || 60));
+    o.catSec = oneOf(o.catSec, [0, 5, 10, 15, 20], 10);
     o.validationMode = ['collective', 'auto', 'host'].includes(o.validationMode) ? o.validationMode : 'collective';
     o.stopMode = ['disabled', 'anyFull', 'host'].includes(o.stopMode) ? o.stopMode : 'anyFull';
     o.hardLetters = !!o.hardLetters;
@@ -164,10 +166,13 @@ export class PetitBacGame extends BaseGame {
     });
   }
 
+  /** Plus il y a de catégories, plus la manche est longue. */
+  roundMs() { return (this.options.timePerRoundSec + this.options.catSec * Math.max(0, this.activeCategories.length - DEFAULT_CATEGORY_IDS.length)) * 1000; }
+
   _startWriting() {
-    this.writingEndsAt = Date.now() + this.options.timePerRoundSec * 1000;
+    this.writingEndsAt = Date.now() + this.roundMs();
     this.setPhase(PHASES.WRITING);
-    this.setTimer(this.options.timePerRoundSec * 1000, () => {
+    this.setTimer(this.roundMs(), () => {
       if (this.phase === PHASES.WRITING) this._endWriting();
     });
   }
@@ -180,6 +185,7 @@ export class PetitBacGame extends BaseGame {
     // Pas de timer auto : l'hôte décide quand passer (bouton "Calculer scores")
     // Cela évite de couper la correction collective.
     this.validationEndsAt = null;
+    this.page = 0; // dans la même pièce, on relit une catégorie à la fois
     this.setPhase(PHASES.VALIDATING);
   }
 
@@ -213,9 +219,10 @@ export class PetitBacGame extends BaseGame {
         if (valid) {
           if (this.options.validationMode === 'collective') {
             const ch = this.challenges[pid]?.[cat.id];
-            if (ch && ch.size >= challengeThreshold) {
+            const judged = this.hostJudgments[pid]?.[cat.id]; // le maître du jeu a le dernier mot
+            if (judged === true || (judged === undefined && ch && ch.size >= challengeThreshold)) {
               valid = false;
-              reason = 'challenged';
+              reason = judged ? 'host-rejected' : 'challenged';
             }
           } else if (this.options.validationMode === 'host') {
             // Si l'hôte a marqué cette réponse comme invalide → rejetée
@@ -287,7 +294,7 @@ export class PetitBacGame extends BaseGame {
   // ───────── Actions joueurs ─────────
   handleAction(playerId, type, payload) {
     // le maître du jeu qui anime sans jouer peut quand même arbitrer et enchaîner
-    if (this.isSpectator(playerId) && !(playerId === this.gm && ['endGame', 'hostJudge', 'forceScoring', 'nextRound', 'stopRound'].includes(type))) {
+    if (this.isSpectator(playerId) && !(playerId === this.gm && ['endGame', 'hostJudge', 'forceScoring', 'nextRound', 'stopRound', 'page'].includes(type))) {
       return this._error(playerId, 'SPECTATOR', 'Tu rejoindras la prochaine partie.');
     }
 
@@ -297,6 +304,7 @@ export class PetitBacGame extends BaseGame {
       case 'stopRound':          return this._onStopRound(playerId);
       case 'toggleChallenge':    return this._onToggleChallenge(playerId, payload);
       case 'hostJudge':          return this._onHostJudge(playerId, payload);
+      case 'page':               return this._onPage(playerId, payload);
       case 'forceScoring':       return this._onForceScoring(playerId);
       case 'nextRound':          return this._onNextRound(playerId);
       case 'endGame':            return this._onEndGame(playerId);
@@ -341,7 +349,7 @@ export class PetitBacGame extends BaseGame {
       return this._error(playerId, 'STOP_DISABLED', 'Le bouton STOP est désactivé.');
     }
     if (this.options.stopMode === 'host' && !this.room.canLead(playerId)) {
-      return this._error(playerId, 'NOT_HOST', 'Seul l\'hôte peut appuyer sur STOP.');
+      return this._error(playerId, 'NOT_HOST', 'Seul le maître du jeu peut appuyer sur STOP.');
     }
     if (this.options.stopMode === 'anyFull') {
       // Le joueur doit avoir rempli toutes les catégories
@@ -370,24 +378,43 @@ export class PetitBacGame extends BaseGame {
     if (this.options.validationMode !== 'collective') {
       return this._error(playerId, 'NOT_COLLECTIVE', 'Mode pas collectif.');
     }
+    if (this.master) return undefined; // un maître du jeu tranche seul
     const targetId = String(payload?.targetId || '');
     const cat = String(payload?.category || '');
-    if (targetId === playerId) return this._error(playerId, 'CANNOT_CHALLENGE_SELF');
+    if (targetId === playerId && !payload?.targets) return this._error(playerId, 'CANNOT_CHALLENGE_SELF');
     if (!this.scores.has(targetId)) return this._error(playerId, 'BAD_TARGET');
     if (!this.activeCategories.find(c => c.id === cat)) return this._error(playerId, 'BAD_CATEGORY');
 
-    if (!this.challenges[targetId]) this.challenges[targetId] = {};
-    if (!this.challenges[targetId][cat]) this.challenges[targetId][cat] = new Set();
-    const set = this.challenges[targetId][cat];
-    if (set.has(playerId)) set.delete(playerId);
-    else set.add(playerId);
+    const all = this._sameAnswer(targetId, cat);
+    const on = !all.some((id) => this.challenges[id]?.[cat]?.has(playerId));
+    for (const id of all) {
+      const set = ((this.challenges[id] ||= {})[cat] ||= new Set());
+      if (on) set.add(playerId); else set.delete(playerId);
+    }
+    this.room.emitGameState();
+  }
+
+  /** Le maître du jeu qui anime sans jouer : c'est lui qui accepte ou refuse, quel que soit le réglage. */
+  get master() { return this.gm; }
+
+  /** Tous ceux qui ont écrit la même chose : on refuse un mot, pas une personne. */
+  _sameAnswer(targetId, cat) {
+    const word = normalize(this.answers.get(targetId)?.[cat]);
+    return word ? [...this.scores.keys()].filter((id) => normalize(this.answers.get(id)?.[cat]) === word) : [targetId];
+  }
+
+  _onPage(playerId, payload) {
+    if (this.phase !== PHASES.VALIDATING || !this.room.canLead(playerId)) return;
+    const to = parseInt(payload?.to, 10);
+    if (!(to >= 0 && to < this.activeCategories.length) || Math.abs(to - this.page) !== 1) return; // un double appui ne saute pas de page
+    this.page = to;
     this.room.emitGameState();
   }
 
   /** Mode 'host' : l'hôte marque une réponse comme invalide (toggle). */
   _onHostJudge(playerId, payload) {
     if (this.phase !== PHASES.VALIDATING) return this._error(playerId, 'BAD_PHASE');
-    if (this.options.validationMode !== 'host') {
+    if (this.options.validationMode !== 'host' && playerId !== this.master) {
       return this._error(playerId, 'NOT_HOST_MODE', 'Mode pas hôte.');
     }
     if (!this.room.canLead(playerId)) return this._error(playerId, 'NOT_HOST');
@@ -396,9 +423,9 @@ export class PetitBacGame extends BaseGame {
     if (!this.scores.has(targetId)) return this._error(playerId, 'BAD_TARGET');
     if (!this.activeCategories.find(c => c.id === cat)) return this._error(playerId, 'BAD_CATEGORY');
 
-    if (!this.hostJudgments[targetId]) this.hostJudgments[targetId] = {};
     // Toggle : si vrai (rejeté) → enlever, sinon → marquer rejeté
-    this.hostJudgments[targetId][cat] = !this.hostJudgments[targetId][cat];
+    const no = !this.hostJudgments[targetId]?.[cat];
+    for (const id of this._sameAnswer(targetId, cat)) (this.hostJudgments[id] ||= {})[cat] = no;
     this.room.emitGameState();
   }
 
@@ -439,6 +466,7 @@ export class PetitBacGame extends BaseGame {
       categories: this.activeCategories,
       scores: Object.fromEntries(this.scores),
       options: this.options,
+      roundSec: this.roundMs() / 1000,
     };
 
     if (this.phase === PHASES.WRITING) {
@@ -468,6 +496,8 @@ export class PetitBacGame extends BaseGame {
         challenges: challengesPublic,
         hostJudgments: this.hostJudgments, // visible par tous
         challengeThreshold: Math.floor(otherCount / 2) + 1,
+        page: this.room.together ? this.page : null,
+        masterId: this.master,
       };
     }
 

@@ -1,3 +1,4 @@
+import { plain } from './letter.js';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useGameStore } from '../../store/gameStore.js';
 import { api } from '../../hooks/useSocket.js';
@@ -60,7 +61,7 @@ export default function PhaseWriting() {
   const stopEnabled = stopMode === 'host' || allFilled; // 'host' ne nécessite pas tout rempli
   const stopHint = stopMode === 'anyFull'
     ? (allFilled ? 'Tout est rempli, tu peux tout arrêter !' : `Remplis toutes les catégories (${filledCount}/${categories.length}) pour activer STOP`)
-    : 'STOP : les autres ont 10s pour finir';
+    : `STOP : les autres ont ${p.options?.stopSec ?? 10} s pour finir`;
 
   return (
     <div className="card space-y-4">
@@ -78,7 +79,7 @@ export default function PhaseWriting() {
           initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}
           className="bg-rose-500/20 text-rose-200 rounded-lg p-3 text-center font-semibold"
         >
-          ⚠️ {isStopperMe ? 'Tu' : stopperPseudo} a appuyé sur STOP ! Il reste 10s max.
+          ⚠️ {isStopperMe ? 'Tu' : stopperPseudo} a appuyé sur STOP !{p.options?.stopSec ? ` Il reste ${p.options.stopSec} secondes au plus.` : ''}
         </motion.div>
       )}
 
@@ -86,7 +87,7 @@ export default function PhaseWriting() {
       <div className="space-y-2">
         {categories.map((cat) => {
           const value = answers[cat.id] || '';
-          const valid = value.trim().length >= 2 && value.trim()[0]?.toLowerCase() === letter.toLowerCase();
+          const valid = value.trim().length >= 2 && plain(value)[0] === plain(letter);
           return (
             <div key={cat.id} className="flex items-center gap-2">
               <label className="w-32 sm:w-40 flex-shrink-0 text-sm flex items-center gap-1">

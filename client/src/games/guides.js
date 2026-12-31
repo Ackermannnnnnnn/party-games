@@ -159,9 +159,9 @@ export const GUIDES = {
     goal: 'Trouver un mot par catégorie, tous avec la même lettre.',
     steps: some([
       ['Une lettre est tirée', 'Tous tes mots doivent commencer par elle.'],
-      ['Remplis chaque catégorie', `Tu as ${time(c.o.timePerRoundSec || 90)}. Pas d'idée ? Laisse vide.`],
+      ['Remplis chaque catégorie', `Tu as ${time((c.o.timePerRoundSec || 60) + (c.o.catSec ?? 10) * Math.max(0, (c.o.categoryIds?.length || 6) + (c.o.customCategories?.length || 0) - 6))}. Pas d'idée ? Laisse vide.`],
       c.o.stopMode === 'anyFull' && ['STOP !', `Le premier qui a tout rempli peut arrêter la manche${c.o.stopSec ? ` : il reste ${c.o.stopSec} secondes aux autres` : ''}.`],
-      [c.o.validationMode === 'auto' ? 'Le jeu vérifie la lettre' : 'On relit les réponses', c.o.validationMode === 'host' ? 'Le maître du jeu accepte ou refuse chaque mot.' : c.o.validationMode === 'auto' ? 'Un mot qui commence par la bonne lettre est accepté.' : 'Touche une réponse que tu refuses. Si la majorité est d\'accord, elle ne compte pas.'],
+      [c.o.validationMode === 'auto' ? 'Le jeu vérifie la lettre' : 'On relit les réponses', c.o.validationMode === 'host' ? 'Le maître du jeu accepte ou refuse chaque mot.' : c.o.validationMode === 'auto' ? 'Un mot qui commence par la bonne lettre est accepté.' : 'Une catégorie à la fois. S\'il y a un maître du jeu, il accepte ou refuse. Sinon, touche une réponse que tu refuses : à la majorité, elle ne compte pas.'],
     ]),
     win: `10 points par mot${c.o.samePts !== 10 ? `, ${c.o.samePts} si quelqu'un a écrit le même` : ''}${c.o.solo ? ', 15 si tu es seul à avoir trouvé' : ''}${c.o.fullBonus ? `, ${c.o.fullBonus} de plus si tout est rempli` : ''}. Le plus de points après ${c.o.nbRounds || 5} manches.${teamPoints(c)}`,
     ex: 'Lettre M. Prénom : Moh. Pays : Maroc. Métier : maçon.',

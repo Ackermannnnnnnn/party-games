@@ -37,10 +37,10 @@ export const NOW = {
     if (p.eliminatedIds?.includes(id)) return say('Tu es éliminé. Regarde qui tiendra le plus longtemps.');
     return p.answeredIds?.includes(id) ? say('Réponse envoyée. On attend les autres.') : you(p.options?.hardcoreMode ? 'Écris la réponse, le plus vite possible.' : 'Choisis la bonne réponse, le plus vite possible.');
   },
-  petitbac: ({ p, v }) => {
+  petitbac: ({ p, v, id, watching }) => {
     if (p.phase === 'ROUND_INTRO') return say('Retiens la lettre : tous tes mots devront commencer par elle.');
-    if (p.phase === 'WRITING') return v.iSubmitted ? say('Réponses envoyées. On attend les autres.') : you(`Trouve un mot en ${p.currentLetter} pour chaque catégorie.`);
-    if (p.phase === 'VALIDATING') return p.options?.validationMode === 'host' ? say('Le maître du jeu accepte ou refuse chaque mot.') : you('Relisez ensemble. Touche les réponses que tu refuses.');
+    if (p.phase === 'WRITING') return watching ? say(`Ils cherchent des mots en ${p.currentLetter}.`) : v.iSubmitted ? say('Réponses envoyées. On attend les autres.') : you(`Trouve un mot en ${p.currentLetter} pour chaque catégorie.`);
+    if (p.phase === 'VALIDATING') return p.masterId === id ? lead('Fais lire les réponses. Touche celles que tu refuses.') : p.masterId || p.options?.validationMode === 'host' ? say('Lisez vos réponses. Le maître du jeu accepte ou refuse.') : you('Relisez ensemble. Touche les réponses que tu refuses.');
     return null;
   },
   werewolf: ({ p, v, watching }) => {

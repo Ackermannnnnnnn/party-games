@@ -7,6 +7,7 @@ import PhaseWriting from './PhaseWriting.jsx';
 import PhaseValidating from './PhaseValidating.jsx';
 import PhaseScoring from './PhaseScoring.jsx';
 import PhasePodium from './PhasePodium.jsx';
+import ReadAloud from './ReadAloud.jsx';
 import { TvScoring, TvValidating, TvWriting } from './TvPetitBac.jsx';
 
 const phaseComponents = {
@@ -16,6 +17,8 @@ const phaseComponents = {
   SCORING:     PhaseScoring,
   PODIUM:      PhasePodium,
 };
+
+const TvRead = () => <ReadAloud tv />;
 
 export default function PetitBacGame() {
   const gameState = useGameStore((s) => s.gameState);
@@ -44,7 +47,8 @@ export default function PetitBacGame() {
     );
   }
 
-  const Component = (screen && { WRITING: TvWriting, VALIDATING: TvValidating, SCORING: TvScoring }[phase]) || phaseComponents[phase];
+  const paged = phase === 'VALIDATING' && gameState.public.page !== null && gameState.public.page !== undefined;
+  const Component = (paged && (gameState.private?.screen && !gameState.private.watching ? TvRead : ReadAloud)) || (screen && { WRITING: TvWriting, VALIDATING: TvValidating, SCORING: TvScoring }[phase]) || phaseComponents[phase];
   if (!Component) return <div className="card">Phase inconnue: {phase}</div>;
 
   return (

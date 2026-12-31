@@ -39,7 +39,7 @@ export default function QuizOptions({ playerCount, together, onStart }) {
   const toggleCat = (id) => set('categories', opts.categories.includes(id) ? opts.categories.filter((c) => c !== id) : [...opts.categories, id]);
 
   const cats = manifest.categories;
-  const chosen = opts.categories.length ? cats.filter((c) => opts.categories.includes(c.id)) : cats.filter((c) => c.id !== 'enfant');
+  const chosen = opts.categories.length ? cats.filter((c) => opts.categories.includes(c.id)) : cats.filter((c) => !['enfant', 'famille'].includes(c.id));
   const diffKey = { easy: 1, medium: 2, hard: 3, extreme: 4 }[opts.difficulty];
   const available = chosen.reduce((n, c) => n + (diffKey ? c.countByDifficulty[diffKey] : c.count), 0);
 
@@ -49,7 +49,7 @@ export default function QuizOptions({ playerCount, together, onStart }) {
         <p className="text-xs uppercase tracking-wider text-slate-400 mb-2">Comment on joue</p>
         <div className="grid sm:grid-cols-2 gap-2">
           {MODES.map(([on, label, text]) => (
-            <button key={label} type="button" disabled={!isHost} aria-pressed={!!opts.buzzer === on} onClick={() => set('buzzer', on)} className={`text-left rounded-xl px-3 py-2.5 transition ${!!opts.buzzer === on ? 'bg-brand/20 ring-2 ring-brand' : 'bg-white/[0.04] ring-1 ring-white/[0.06]'}`}>
+            <button key={label} type="button" disabled={!isHost} aria-pressed={!!opts.buzzer === on} onClick={() => isHost && setOpts((o) => ({ ...DEFAULT_OPTS, ...o, buzzer: on, ...(on && !opts.buzzer && !opts.categories.length ? { categories: ['famille'], difficulty: 'random' } : !on && opts.buzzer && opts.categories.join() === 'famille' ? { categories: [] } : { categories: opts.categories }) }))} className={`text-left rounded-xl px-3 py-2.5 transition ${!!opts.buzzer === on ? 'bg-brand/20 ring-2 ring-brand' : 'bg-white/[0.04] ring-1 ring-white/[0.06]'}`}>
               <span className="block font-semibold text-slate-50">{label}</span><span className="block text-sm text-slate-300">{text}</span>
             </button>
           ))}

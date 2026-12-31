@@ -191,11 +191,12 @@ export const SETTINGS = {
     ],
   },
   petitbac: {
-    defaults: { nbRounds: 5, timePerRoundSec: 90, stopMode: 'anyFull', hardLetters: false, stopSec: 10, samePts: 5, solo: false, fullBonus: 10 },
+    defaults: { nbRounds: 5, timePerRoundSec: 60, catSec: 10, stopMode: 'anyFull', hardLetters: false, stopSec: 10, samePts: 5, solo: false, fullBonus: 10 },
     fields: [
       { k: 'nbRounds', label: 'Manches', items: num(3, 5, 7, 10, 15), live: true, own: true },
       { k: 'timePerRoundSec', label: 'Temps par manche', items: sec(30, 60, 90, 120, 180), live: true, own: true },
-      { k: 'stopMode', label: 'Bouton STOP', items: [['anyFull', 'Quand on a tout rempli'], ['host', 'Hôte uniquement'], ['disabled', 'Désactivé']], live: true, own: true },
+      { k: 'catSec', label: 'Temps en plus par catégorie ajoutée', note: 'Au-delà des six catégories de départ.', items: [[0, 'Rien'], [5, '5 s'], [10, '10 s'], [15, '15 s'], [20, '20 s']], more: true, live: true },
+      { k: 'stopMode', label: 'Bouton STOP', items: [['anyFull', 'Quand on a tout rempli'], ['host', 'Maître du jeu seul'], ['disabled', 'Désactivé']], live: true, own: true },
       { k: 'hardLetters', label: 'Lettres difficiles', items: YES, live: true, own: true },
       { k: 'stopSec', label: 'Temps laissé aux autres après un STOP', items: [[0, 'Aucun'], [5, '5 s'], [10, '10 s'], [20, '20 s']], more: true, live: true, when: (o) => o.stopMode !== 'disabled' },
       { k: 'samePts', label: 'Même réponse que quelqu\'un', items: [[0, '0 point'], [5, '5 points'], [10, '10 points']], more: true, live: true },

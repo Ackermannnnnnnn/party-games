@@ -5,9 +5,12 @@ import { socket } from '../lib/socket.js';
 /** Réglages gardés sur l'appareil de l'hôte : la prochaine soirée reprend les mêmes. Le Loup-Garou se compose selon le nombre de joueurs. */
 const NOT_KEPT = { werewolf: ['wolves', 'roles'] };
 /** Réglages refaits : on repart des nouvelles valeurs au lieu de reprendre les anciennes. */
-const REMADE = { quisuisje: 2, imposter: 2 };
+const REMADE = { quisuisje: 2, imposter: 2, petitbac: 2 };
+/** Ce qu'on garde des anciens réglages d'un jeu refait. */
+const CARRY = { petitbac: ({ timePerRoundSec, ...o }) => o };
 const keyOf = (gameId) => `reglages:${gameId}${REMADE[gameId] || ''}`;
-function saved(gameId) { try { return JSON.parse(localStorage.getItem(keyOf(gameId)) || 'null') || {}; } catch { return {}; } }
+const read = (key) => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } };
+const saved = (gameId) => read(keyOf(gameId)) || (CARRY[gameId] ? CARRY[gameId](read(`reglages:${gameId}`) || {}) : {});
 function keep(gameId, opts) {
   const kept = Object.fromEntries(Object.entries(opts).filter(([k]) => !(NOT_KEPT[gameId] || []).includes(k)));
   try { localStorage.setItem(keyOf(gameId), JSON.stringify(kept)); } catch { /* stockage plein */ }

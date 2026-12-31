@@ -660,14 +660,18 @@ const buildCategory = (id, label, list) => ({
 });
 
 import { EXTRA_CATEGORIES, EXTRA_FOR_EXISTING } from './questions-extra.js';
+import { FAMILLE } from './questions-famille.js';
 
 ANIMAUX.push(...EXTRA_FOR_EXISTING.animaux);
 MONUMENTS.push(...EXTRA_FOR_EXISTING.monuments);
 MUSIQUE.push(...EXTRA_FOR_EXISTING.musique);
 CULTURE.push(...EXTRA_FOR_EXISTING.culture);
 
+/** Catégories à choisir exprès : elles ne sont pas mélangées avec « Toutes ». */
+const APART = ['enfant', 'famille'];
 export const CATEGORIES = {
   all:        { id: 'all', label: '🎲 Toutes catégories', questions: [] },
+  famille:    buildCategory('famille',   '👨‍👩‍👧 Familial (pour tous les âges)', FAMILLE),
   histoire:   buildCategory('histoire',  '📜 Histoire', HISTOIRE),
   geo:        buildCategory('geo',       '🌍 Géographie', GEO),
   sport:      buildCategory('sport',     '⚽ Sport', SPORT),
@@ -684,7 +688,7 @@ export const CATEGORIES = {
 };
 
 CATEGORIES.all.questions = Object.values(CATEGORIES)
-  .filter(c => c.id !== 'all' && c.id !== 'enfant') // exclude enfant from "all"
+  .filter(c => c.id !== 'all' && !APART.includes(c.id)) // à choisir exprès
   .flatMap(c => c.questions);
 
 export const DIFFICULTY_LABELS = {
@@ -745,7 +749,7 @@ export function pickQuestions(categories, n, difficulty = 'random', excludedIds 
   const cats = (Array.isArray(categories) ? categories : [categories]).filter((c) => c && c !== 'all');
   let pool = cats.length
     ? quizStore.getAll().filter((q) => cats.includes(q.category))
-    : quizStore.getAll().filter((q) => q.category !== 'enfant');
+    : quizStore.getAll().filter((q) => !APART.includes(q.category));
   if (difficulty in DIFF) {
     const only = pool.filter((q) => q.difficulty === DIFF[difficulty]);
     if (only.length >= Math.min(n, 5)) pool = only;

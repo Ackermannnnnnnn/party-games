@@ -7,7 +7,8 @@ const DEFAULT_OPTS = {
   categoryIds: [],
   customCategories: [],
   nbRounds: 5,
-  timePerRoundSec: 90,
+  timePerRoundSec: 60,
+  catSec: 10,
   validationMode: 'collective',
   stopMode: 'anyFull',
   hardLetters: false,
@@ -75,6 +76,8 @@ export default function PetitBacOptions({ playerCount, together, onStart }) {
 
   const totalCats = opts.categoryIds.length + (opts.customCategories?.length || 0);
   const enoughCats = totalCats >= 3;
+  const added = Math.max(0, totalCats - (manifest.defaults.categoryIds?.length || 6)); const extra = added * (opts.catSec ?? 10);
+  const clock = (s) => (s < 60 ? `${s} s` : `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60}` : ''}`);
 
   const validationLabel = {
     collective: '🗳️ Collective (vote)',
@@ -84,7 +87,7 @@ export default function PetitBacOptions({ playerCount, together, onStart }) {
   const stopLabel = {
     disabled: '🚫 Désactivé',
     anyFull: '✅ Quand quelqu\'un a tout rempli',
-    host: '👑 Hôte uniquement',
+    host: '👑 Maître du jeu seul',
   };
 
   return (
@@ -102,7 +105,7 @@ export default function PetitBacOptions({ playerCount, together, onStart }) {
           ) : <ReadOnly value={opts.nbRounds} />}
         </Field>
 
-        <Field label={`Temps par manche : ${opts.timePerRoundSec}s`}>
+        <Field label={`Temps par manche : ${clock(opts.timePerRoundSec + extra)}${extra ? ` (${clock(opts.timePerRoundSec)} + ${extra} s pour ${added} catégorie${added > 1 ? 's' : ''} ajoutée${added > 1 ? 's' : ''})` : ''}`}>
           {isHost ? (
             <input
               type="range"
@@ -130,7 +133,7 @@ export default function PetitBacOptions({ playerCount, together, onStart }) {
             <select value={opts.stopMode} onChange={(e) => update('stopMode', e.target.value)}
               className="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 outline-none focus:border-brand">
               <option value="anyFull">✅ Quand quelqu'un a tout rempli</option>
-              <option value="host">👑 Hôte uniquement</option>
+              <option value="host">👑 Maître du jeu seul</option>
               <option value="disabled">🚫 Désactivé</option>
             </select>
           ) : <ReadOnly value={stopLabel[opts.stopMode]} />}

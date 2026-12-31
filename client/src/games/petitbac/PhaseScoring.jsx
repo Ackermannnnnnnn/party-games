@@ -1,13 +1,15 @@
 import { useGameStore } from '../../store/gameStore.js';
 import { api } from '../../hooks/useSocket.js';
+import Avatar from '../../components/Avatar.jsx';
 import { motion } from 'framer-motion';
 import { canLead } from '../../lib/lead.js';
 
 const REASON_LABELS = {
   empty: 'vide',
-  'too-short': '< 2 chars',
+  'too-short': 'trop court',
   'wrong-letter': 'mauvaise lettre',
-  'challenged': 'contestée',
+  'challenged': 'refusé',
+  'host-rejected': 'refusé',
 };
 
 export default function PhaseScoring() {
@@ -27,64 +29,48 @@ export default function PhaseScoring() {
       fullClear: r.result[pl.id]?.fullClear,
       isMe: pl.id === playerId,
     }))
-    .sort((a, b) => b.total - a.total);
+    .sort((a, b) => b.cumul - a.cumul || b.total - a.total);
 
   return (
     <div className="card space-y-5">
       <div className="text-center">
         <p className="text-xs sm:text-sm text-slate-400">Manche {r.round} / {p.totalRounds}</p>
         <h2 className="font-display text-2xl sm:text-3xl text-brand-light">
-          📊 Scores — Lettre {r.letter}
+          Lettre {r.letter} : les scores
         </h2>
       </div>
 
-      {/* Classement de la manche */}
-      <div className="space-y-2">
+      {/* Classement : le détail de chacun s'ouvre en touchant son nom */}
+      <ol className="space-y-2">
         {ranked.map((pl, i) => (
-          <motion.div
-            key={pl.id}
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: i * 0.1 }}
-            className={`rounded-xl p-3 ${pl.isMe ? 'bg-brand/20 border border-brand/50' : 'bg-slate-900/40'}`}
-          >
-            <div className="flex items-center justify-between mb-2">
-              <span className="font-semibold flex items-center gap-2">
-                <span className="text-slate-400 font-mono">#{i + 1}</span>
-                {pl.pseudo}{pl.isMe && ' (toi)'}
-                {pl.fullClear && <span className="text-amber-300 text-sm">🌟 carton plein</span>}
-              </span>
-              <span className="font-mono font-bold text-brand-light text-lg">
-                +{pl.total} <span className="text-xs text-slate-400">(total: {pl.cumul})</span>
-              </span>
-            </div>
-            {/* Détail par catégorie */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 text-sm">
-              {categories.map(cat => {
-                const c = pl.perCategory[cat.id] || {};
-                return (
-                  <div
-                    key={cat.id}
-                    className={`flex items-center justify-between rounded px-2 py-1 ${
-                      c.valid ? (c.duplicate ? 'bg-amber-500/10 text-amber-200' : 'bg-emerald-500/10 text-emerald-200') : 'bg-rose-500/10 text-rose-200'
-                    }`}
-                  >
-                    <span className="truncate">
-                      <span className="text-xs opacity-60">{cat.icon}</span>{' '}
-                      <strong>{c.value || '—'}</strong>
-                    </span>
-                    <span className="text-xs font-mono">
-                      {c.points} pt{c.points > 1 ? 's' : ''}
-                      {!c.valid && c.reason && <span className="opacity-60"> ({REASON_LABELS[c.reason]})</span>}
-                      {c.valid && c.duplicate && <span className="opacity-60"> (doublon)</span>}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </motion.div>
+          <motion.li key={pl.id} initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.05 }}>
+            <details open={pl.isMe} className={`rounded-xl px-3 py-2.5 ${pl.isMe ? 'bg-brand/20 ring-1 ring-brand/50' : 'bg-white/[0.04]'}`}>
+              <summary className="flex items-center gap-2.5 cursor-pointer list-none">
+                <span className="w-5 shrink-0 text-slate-400">{i + 1}</span>
+                <Avatar id={pl.avatar} size="sm" />
+                <span className="flex-1 min-w-0">
+                  <span className="block truncate font-semibold">{pl.pseudo}{pl.isMe && ' (toi)'}</span>
+                  {pl.fullClear && <span className="block text-xs text-amber-300">Grille complète</span>}
+                </span>
+                <span className="shrink-0 text-emerald-300 font-semibold">+{pl.total}</span>
+                <span className="shrink-0 w-12 text-right font-display text-2xl tabular-nums">{pl.cumul}</span>
+              </summary>
+              <ul className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-1 text-sm">
+                {categories.map((cat) => {
+                  const c = pl.perCategory[cat.id] || {};
+                  const why = !c.valid ? REASON_LABELS[c.reason] : c.duplicate ? 'déjà pris' : '';
+                  return (
+                    <li key={cat.id} className={`flex items-center gap-2 rounded-lg px-2 py-1 ${c.valid ? (c.duplicate ? 'bg-amber-500/10 text-amber-200' : 'bg-emerald-500/10 text-emerald-200') : 'bg-rose-500/10 text-rose-200'}`}>
+                      <span aria-hidden="true">{cat.icon}</span><strong className="flex-1 min-w-0 truncate">{c.value || '—'}</strong>
+                      {why && <span className="text-xs opacity-70">{why}</span>}<span className="shrink-0 font-semibold">{c.points || 0}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </details>
+          </motion.li>
         ))}
-      </div>
+      </ol>
 
       {isHost && (
         <div className="flex flex-col sm:flex-row justify-center gap-3 pt-2">

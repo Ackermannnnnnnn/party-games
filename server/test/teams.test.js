@@ -219,3 +219,20 @@ test('Quiz buzzer : le maître du jeu lit et juge, un buzz par équipe, faux pas
   room.act(v[0], 'buzz'); assert.equal(g.canJudge(v[1]), false); assert.ok(room._private(r[0]).answer); room.act(r[0], 'judge', { ok: true, no: g.buzzNo }); assert.equal(g.phase, 'REVEAL');
   room.gameInstance.cleanup(); room.endGame({}); room.openBriefing(GAMES.quiz, { buzzer: true }); assert.ok(room.watchers.has(ids[0])); room.openBriefing(GAMES.bluff, {}); assert.ok(!room.watchers.has(ids[0]), 'il rejoue au jeu suivant');
 });
+
+test('Petit Bac : 10 s de plus par catégorie ajoutée, une catégorie à la fois, et le maître du jeu tranche', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_700_000_000_000 });
+  const { room, g, ids } = play('petitbac', 5, { watch: [0], opts: { categoryIds: ['prenom', 'pays', 'animal', 'metier', 'fruit', 'objet', 'plat'], customCategories: [{ label: 'Boisson' }] } });
+  assert.equal(g.roundMs(), 80_000); assert.equal(play('petitbac', 3, {}).g.roundMs(), 60_000);
+  g.currentLetter = 'E'; t.mock.timers.tick(4100); assert.equal(g.phase, 'WRITING');
+  const [a, b, c, d] = ids.slice(1); for (const [id, v] of [[a, 'Éléphant'], [b, 'elephant'], [c, 'Escargot'], [d, 'Erreur']]) room.act(id, 'submitAnswer', { category: 'animal', value: v });
+  g._endWriting(); assert.equal(room._public().page, 0); assert.equal(room._public().masterId, ids[0]);
+  room.act(a, 'page', { to: 1 }); assert.equal(g.page, 0); // seul le maître du jeu tourne la page
+  room.act(ids[0], 'page', { to: 1 }); room.act(ids[0], 'page', { to: 1 }); assert.equal(g.page, 1);
+  room.act(a, 'toggleChallenge', { targetId: d, category: 'animal' }); assert.deepEqual(g.challenges, {}); // il n'y a pas de vote quand il est là
+  room.act(ids[0], 'hostJudge', { targetId: d, category: 'animal' }); room.act(ids[0], 'hostJudge', { targetId: a, category: 'animal' });
+  assert.equal(g.hostJudgments[b].animal, true, 'même mot, même décision'); room.act(ids[0], 'hostJudge', { targetId: b, category: 'animal' });
+  t.mock.timers.tick(5000); room.act(ids[0], 'forceScoring'); const r = g.lastRoundResult.result; assert.equal(g.phase, 'SCORING');
+  assert.deepEqual([a, b, c, d].map((id) => r[id].perCategory.animal.points), [5, 5, 10, 0]);
+  g.cleanup();
+});

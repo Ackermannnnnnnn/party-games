@@ -96,7 +96,7 @@ function Master({ x }) {
       {p.reading ? <button type="button" className="btn btn-token w-full !text-xl !py-4" onClick={() => api.gameAction('read')}>C'est lu, lancer le chrono</button> : <TimeBar endsAt={p.phaseEndsAt} totalMs={p.questionMs} />}
       <div className="grid grid-cols-2 gap-2">
         <button type="button" className="btn btn-ghost disabled:opacity-40" disabled={p.choices} onClick={() => api.gameAction('choices')}>{p.choices ? 'Choix affichés' : 'Donner les 4 choix'}</button>
-        <button type="button" className="btn btn-ghost" onClick={() => api.gameAction('giveUp')}>Personne ne sait</button>
+        <button type="button" className="btn btn-ghost" onClick={() => api.gameAction('giveUp')}>Personne ne sait, on passe</button>
       </div>
       {!p.choices && p.worth > 1 && <p className="text-center text-sm text-slate-400">Avec les 4 choix, la question ne vaut plus que 1&nbsp;point.</p>}
     </div>

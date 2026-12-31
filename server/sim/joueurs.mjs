@@ -182,11 +182,17 @@ drivers.petitbac = (g, x) => {
   if (g.phase === 'ROUND_INTRO') return { live: true, busy: set(all(g)) };
   if (g.phase === 'WRITING') {
     for (const q of x.people) if (!q.gone && !q.locked) q.touch = x.now(); // tout le monde tape
-    if (m.r !== p.round) { m.r = p.round; m.at = x.now() + x.rnd(45, 85) * 1000; }
+    if (m.r !== p.round) { m.r = p.round; m.pace = new Map(all(g).map((id) => [id, x.rnd(3, 11)])); }
     const w = here(g).filter((id) => !p.submittedIds.includes(id) && g.scores.has(id));
-    return { live: true, busy: set(all(g)), acts: x.now() < m.at ? [] : w.map((id) => ({ pid: id, type: 's', t: [1, 25], key: `s${p.round}${id}`, run: (q) => { for (const c of p.categories) g.handleAction(q, 'submitAnswer', { category: c.id, value: `${p.currentLetter}mot${Math.floor(R() * 99)}` }); g.handleAction(q, 'submitAll', {}); } })) };
+    // chacun écrit un mot après l'autre, puis crie STOP s'il a tout, ou dit qu'il a fini
+    return { live: true, busy: set(all(g)), acts: w.map((id) => {
+      const mine = g.answers.get(id) || {}; const c = p.categories.find((z) => !(z.id in mine)); const t = m.pace.get(id) || 7;
+      if (c) return { pid: id, type: 's', t: [t * 0.5, t * 1.6], key: `s${p.round}${id}${c.id}`, run: (q) => g.handleAction(q, 'submitAnswer', { category: c.id, value: g.__words?.(q, c.id) ?? (R() < 0.1 ? '' : `${p.currentLetter}mot${Math.floor(R() * 99)}`) }) };
+      const full = p.categories.every((z) => (mine[z.id] || '').length > 1) && !p.stopperId && p.options.stopMode === 'anyFull';
+      return { pid: id, type: full ? 'stopRound' : 'submitAll', t: [0.5, 3], key: `f${p.round}${id}${full}` };
+    }) };
   }
-  if (g.phase === 'VALIDATING') return talk(g, 'forceScoring', [18, 40], `v${p.round}`);
+  if (g.phase === 'VALIDATING') return p.page === null ? talk(g, 'forceScoring', [18, 40], `v${p.round}`) : p.page < p.categories.length - 1 ? talk(g, 'page', [5, 11], `v${p.round}-${p.page}`, { to: p.page + 1 }) : talk(g, 'forceScoring', [5, 11], `v${p.round}`);
   if (g.phase === 'SCORING') return p.round >= p.totalRounds && !p.canContinue ? talk(g, 'nextRound', [6, 12], `s${p.round}`) : talk(g, 'nextRound', [6, 12], `s${p.round}`);
   return { over: g.phase === 'PODIUM' };
 };

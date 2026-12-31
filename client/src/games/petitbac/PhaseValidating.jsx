@@ -3,6 +3,7 @@ import { api } from '../../hooks/useSocket.js';
 import Timer from '../../components/Timer.jsx';
 import { motion } from 'framer-motion';
 import { canLead } from '../../lib/lead.js';
+import { plain } from './letter.js';
 
 export default function PhaseValidating() {
   const { gameState, room, playerId } = useGameStore();
@@ -17,7 +18,7 @@ export default function PhaseValidating() {
   const letter = p.currentLetter;
   const validationMode = p.options?.validationMode || 'collective';
 
-  const isHostMode = validationMode === 'host';
+  const isHostMode = validationMode === 'host' || !!p.masterId; // un maître du jeu tranche seul
 
   const isChallenged = (targetId, catId) => {
     const set = challenges[targetId]?.[catId] || [];
@@ -37,12 +38,11 @@ export default function PhaseValidating() {
 
   const isAnswerInvalidByLetter = (text) => {
     if (!text || text.trim().length < 2) return true;
-    return text.trim()[0]?.toLowerCase() !== letter.toLowerCase();
+    return plain(text)[0] !== plain(letter);
   };
 
   const headerHint = isHostMode
     ? '👑 Le maître du jeu touche les réponses à refuser.'
-    : gameState?.private?.watching ? `Les joueurs touchent les réponses à refuser. À ${threshold} refus, elle ne compte pas.`
     : `Touche une réponse pour la refuser. À ${threshold} refus, elle ne compte pas.`;
 
   return (
