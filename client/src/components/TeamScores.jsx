@@ -22,11 +22,12 @@ export default function TeamScores({ tv = false }) {
   const person = useNames();
   const lineup = gameState?.public?.lineup;
   if (!lineup?.board?.length) return null;
-  const rows = [...lineup.board].sort((a, b) => b.score - a.score || a.t - b.t);
+  const over = isOver(room.gameId, gameState.public.phase);
+  const rows = [...lineup.board].sort((a, b) => (over ? b.score - a.score : 0) || a.t - b.t); // en jeu, chaque équipe garde sa place
   const mine = lineup.of[playerId];
   const value = (r) => { const v = r.value ?? r.score; const u = r.unit ?? lineup.unit; return `${v}${u ? `\u00a0${v > 1 || v < -1 ? u : ONE[u] || u}` : ''}`; };
   const many = !tv && rows.length > 3; const tight = !tv && rows.length > 2; // trois équipes sur un téléphone : pas la place pour les têtes
-  if (isOver(room.gameId, gameState.public.phase)) {
+  if (over) {
     const best = rows[0].score; const winners = rows.filter((r) => r.score === best && best > 0);
     return (
       <section className={`card text-center ${tv ? 'space-y-6 py-8' : 'space-y-4'}`}>
@@ -34,7 +35,7 @@ export default function TeamScores({ tv = false }) {
         <ol className={`space-y-2 text-left mx-auto ${tv ? 'max-w-3xl' : 'max-w-lg'}`}>
           {rows.map((r) => (
             <li key={r.t} className={`flex items-center gap-3 rounded-xl px-3 py-2.5 ring-1 ${teamStyle(r.t).soft} ${r.t === mine ? '!ring-2' : ''}`}>
-              <span className="flex -space-x-2 shrink-0">{r.ids.slice(0, 5).map((id) => <Avatar key={id} id={person(id).avatar} size={tv ? 'md' : 'sm'} />)}</span>
+              <span className="flex -space-x-2 shrink-0">{r.ids.slice(0, tv ? 5 : 3).map((id) => <Avatar key={id} id={person(id).avatar} size={tv ? 'md' : 'sm'} />)}</span>
               <span className="flex-1 min-w-0"><span className={`block font-display ${tv ? 'text-4xl' : 'text-xl'} ${teamStyle(r.t).text}`}>{teamName(r.t)}</span><span className={`block truncate text-slate-300 ${tv ? 'text-xl' : 'text-sm'}`}>{r.ids.map((id) => person(id).pseudo).join(', ')}</span></span>
               <span className={`font-display tabular-nums whitespace-nowrap ${tv ? 'text-5xl' : 'text-2xl'}`}>{value(r)}</span>
             </li>

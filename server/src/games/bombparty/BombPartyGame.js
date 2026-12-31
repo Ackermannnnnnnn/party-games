@@ -35,7 +35,7 @@ const FUSES = {
 
 const SAID_MIN_MS = 700;
 
-const DEFAULT_OPTIONS = { lives: 2, difficulty: 'normal', fuse: 'normal', minTurn: 5, promptLife: 2, minLen: 0, bonus: true, order: 'cercle', shrink: false };
+const DEFAULT_OPTIONS = { lives: 2, difficulty: 'normal', fuse: 'normal', minTurn: 5, promptLife: 2, minLen: 0, bonus: true, order: 'cercle', shrink: false, check: 'ecrit' };
 
 const REASONS = {
   EMPTY: 'Tape un mot.',
@@ -52,6 +52,7 @@ export class BombPartyGame extends BaseGame {
   static maxPlayers = 14;
   static teams = { solo: true };
   static teamUnit = 'vies';
+  static masterActions = ['accept', 'refuse'];
   static live = ['difficulty', 'fuse', 'minTurn', 'promptLife', 'minLen', 'bonus', 'order', 'shrink'];
 
   static getOptionsManifest() {
@@ -75,7 +76,8 @@ export class BombPartyGame extends BaseGame {
       bonus: yes(o.bonus, DEFAULT_OPTIONS.bonus),
       order: oneOf(o.order, ['cercle', 'hasard'], DEFAULT_OPTIONS.order),
       shrink: yes(o.shrink, DEFAULT_OPTIONS.shrink), // la mèche raccourcit au fil des explosions
-      oral: o.oral === true,           // mode Réunis : on dit le mot, les autres peuvent le refuser
+      check: oneOf(o.check, ['ecrit', 'maitre', 'autres'], DEFAULT_OPTIONS.check), // qui valide un mot : le dictionnaire, le maître du jeu ou les autres
+      oral: o.oral === true,           // mode Réunis : on dit le mot, il peut être refusé
     };
   }
 
@@ -281,6 +283,8 @@ export class BombPartyGame extends BaseGame {
       if (!this.room.canLead(playerId)) return this._error(playerId, 'NOT_HOST', "Seul le maître du jeu peut faire ça.");
       return type === 'restart' ? this._onRestart(playerId) : this._onEndGame();
     }
+    if (type === 'accept') return this._onAccept(playerId);
+    if (type === 'refuse' && playerId === this.gm) return this._onRefuse(playerId);
     if (this.isSpectator(playerId)) {
       return this._error(playerId, 'SPECTATOR', 'Tu es spectateur, attends la prochaine partie.');
     }
@@ -321,7 +325,17 @@ export class BombPartyGame extends BaseGame {
       return;
     }
 
-    // Mot accepté
+    this._accept(playerId, word, key);
+  }
+
+  /** Le maître du jeu connaît ce mot, le dictionnaire non : il l'accepte, tant que la bombe n'a pas bougé. */
+  _onAccept(playerId) {
+    const e = this.lastEvent;
+    if (playerId !== this.gm || this.phase !== PHASES.PLAYING || e?.type !== 'fail' || e.reason !== 'UNKNOWN' || e.playerId !== this.holderId) return;
+    this._accept(e.playerId, e.word, wordKey(e.word));
+  }
+
+  _accept(playerId, word, key) {
     const s = this.stats.get(playerId);
     this.used.add(key);
     s.words += 1;
@@ -354,20 +368,25 @@ export class BombPartyGame extends BaseGame {
   }
 
   _refusalsNeeded() {
+    if (this._judge()) return 1;
     const voters = this.order.filter((id) => id !== this.lastSaid?.playerId && this.room.players.get(id)?.connected).length;
     return Math.max(1, Math.ceil(voters / 2));
   }
+
+  /** Un mot dit à voix haute : le maître du jeu tranche s'il y en a un, sinon les autres joueurs votent. */
+  _judge() { return this.options.check === 'maitre' ? this.gm || (this.stats.has(this.room.hostId) && this.lastSaid?.playerId !== this.room.hostId ? this.room.hostId : null) : null; }
 
   /** La moitié des autres refuse le mot : la bombe revient à celui qui l'a dit, avec la même syllabe. */
   _onRefuse(playerId) {
     const s = this.lastSaid;
     if (!this.options.oral || this.phase !== PHASES.PLAYING || !s || playerId === s.playerId) return;
+    const judge = this._judge(); if (judge ? playerId !== judge : !this.stats.has(playerId)) return;
     if (!this.stats.get(s.playerId)?.alive) return;
     s.against.add(playerId);
     if (s.against.size >= this._refusalsNeeded()) {
       this.lastSaid = null;
       this.stats.get(s.playerId).words -= 1;
-      this._event('fail', { playerId: s.playerId, word: '', reason: 'REFUSED', message: 'Mot refusé par les autres.' });
+      this._event('fail', { playerId: s.playerId, word: '', reason: 'REFUSED', message: judge ? 'Mot refusé par le maître du jeu.' : 'Mot refusé par les autres.' });
       this.syllable = s.syllable;
       this.syllableCount = s.count;
       this._giveBombTo(s.playerId);
@@ -423,7 +442,7 @@ export class BombPartyGame extends BaseGame {
         syllable: this.syllable,
         syllableCount: this.syllableCount,
         input: this.input,
-        lastSaid: this.lastSaid ? { playerId: this.lastSaid.playerId, syllable: this.lastSaid.syllable, against: [...this.lastSaid.against], needed: this._refusalsNeeded() } : null,
+        lastSaid: this.lastSaid ? { playerId: this.lastSaid.playerId, syllable: this.lastSaid.syllable, against: [...this.lastSaid.against], needed: this._refusalsNeeded(), judge: this._judge() } : null,
         bombStartedAt: this.bombStartedAt,   // pour l'animation ; la fin de la mèche reste secrète
         turnStartedAt: this.turnStartedAt,
       };

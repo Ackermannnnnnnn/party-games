@@ -67,11 +67,11 @@ export const NOW = {
     if (v.done) return say('C\'est envoyé. On attend les autres.');
     return { WRITE: you('Écris une phrase bizarre : quelqu\'un devra la dessiner.'), DRAW: you('Dessine la phrase que tu as reçue, sans écrire de mots.'), GUESS: you('Écris ce que tu vois sur ce dessin.') }[p.phase] || null;
   },
-  bombparty: ({ p, id, name, together }) => {
+  bombparty: ({ p, id, name, tv }) => {
     if (p.phase === 'COUNTDOWN') return say('La bombe arrive.');
-    if (p.phase !== 'PLAYING') return null;
+    if (p.phase !== 'PLAYING' || (!p.options?.oral && !tv)) return null; // au téléphone, c'est écrit au-dessus du champ
     const s = String(p.syllable || '').toUpperCase();
-    return p.holderId === id ? you(together ? `Dis un mot qui contient « ${s} », puis touche « C'est dit ».` : `Écris un mot qui contient « ${s} », vite !`) : say(`${name(p.holderId)} cherche un mot avec « ${s} ».`);
+    return p.holderId === id ? you(p.options?.oral ? `Dis un mot qui contient « ${s} », puis touche « Mot dit ».` : `Écris un mot qui contient « ${s} », vite !`) : say(`${name(p.holderId)} cherche un mot avec « ${s} ».`);
   },
   cemantix: ({ p, v }) => {
     if (p.phase !== 'PLAYING') return null;

@@ -184,10 +184,11 @@ export const GUIDES = {
     goal: c.teams ? 'Que ton équipe soit la dernière en vie.' : 'Être le dernier en vie.',
     steps: some([
       ['Tu as la bombe', 'Une syllabe s\'affiche, par exemple « TRA ».'],
-      ['Trouve vite un mot qui la contient', c.together ? 'Dis-le à voix haute, puis touche « C\'est dit ».' : 'Écris-le et envoie. Il doit être dans le dictionnaire et ne pas avoir déjà servi.'],
+      ['Trouve vite un mot qui la contient', c.together && c.o.check !== 'ecrit' ? 'Dis-le à voix haute, puis touche « Mot dit ».' : 'Écris-le et envoie. Il doit être dans le dictionnaire et ne pas avoir déjà servi.'],
       ['La bombe passe', c.teams ? 'Elle va toujours dans l\'autre camp. La mèche continue de brûler, et personne ne sait quand elle finit.' : 'La mèche continue de brûler, et personne ne sait quand elle finit.'],
       ['Boum', `Celui qui a la bombe quand elle explose perd une vie. Tu en as ${c.o.lives}.`],
-      c.together && ['Mot refusé', 'Si la moitié des autres refuse ton mot, la bombe te revient.'],
+      c.together && c.o.check === 'autres' && ['Mot refusé', 'Si la moitié des autres refuse ton mot, la bombe te revient.'],
+      c.together && c.o.check === 'maitre' && ['Mot refusé', 'Si le maître du jeu refuse ton mot, la bombe te revient.'],
     ]),
     win: c.teams ? 'La dernière équipe qui a encore quelqu\'un en vie gagne.' : 'Le dernier en vie gagne.',
     ex: 'Syllabe TRA : extrait, tracteur, contrat.',

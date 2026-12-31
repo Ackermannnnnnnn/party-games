@@ -4,6 +4,7 @@
  *   kind 'play'  réfléchir, parler, mimer, voter : c'est le jeu
  *   kind 'admin' appuyer pour que ça continue : c'est de l'attente
  */
+import { examplesFor } from '../src/games/bombparty/dictionary.js';
 const R = Math.random;
 const pick = (a) => a[Math.floor(R() * a.length)];
 const here = (g) => g.playerIds.filter((id) => g.room.players.get(id)?.connected !== false);
@@ -201,6 +202,11 @@ drivers.petitbac = (g, x) => {
 drivers.bombparty = (g, x) => {
   const p = g.getPublicState();
   if (g.phase === 'COUNTDOWN') return { live: true };
+  if (g.phase === 'PLAYING' && !g.options.oral) { // il écrit : un mot courant, parfois un mot faux d'abord, parfois rien
+    const m = x.memo; const k = `${p.turnStartedAt}${p.holderId}`; if (m.bp !== k) { m.bp = k; const l = examplesFor(p.syllable, 12, g.used); m.word = l.length && R() < 0.93 ? pick(l) : null; m.bad = R() < 0.15; m.slow = R() < 0.25; }
+    const word = m.bad ? `${p.syllable}zz` : m.word; if (!word) return { live: true, busy: set([p.holderId]) };
+    return { live: true, busy: set([p.holderId]), acts: [{ pid: p.holderId, type: 'submitWord', t: m.slow ? [8, 20] : [2.5, 8], key: `w${k}${m.bad}`, run: (q) => { m.bad = false; g.handleAction(q, 'submitWord', { word }); } }] };
+  }
   if (g.phase === 'PLAYING') return { live: true, busy: set(g._aliveIds()), acts: [{ pid: p.holderId, type: 'said', t: R() < 0.8 ? [1.5, 7] : [8, 20], key: `s${p.turnStartedAt}${p.holderId}` }] };
   return { over: g.phase === 'GAME_OVER' };
 };

@@ -102,7 +102,7 @@ export const GAMES = {
     label: 'BombParty',
     icon: '💣',
     description: 'Trouve vite un mot avec la syllabe avant que la bombe explose !',
-    together: "On dit son mot à voix haute, puis on passe la bombe. Les autres peuvent refuser un mot.",
+    together: "On écrit sur son téléphone, l'appli vérifie. Ou on parle, et le maître du jeu tranche.",
     minPlayers: 2,
     Component: BombPartyGame,
     OptionsComp: BombPartyOptions,

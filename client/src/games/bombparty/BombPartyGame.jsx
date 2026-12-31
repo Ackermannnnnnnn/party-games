@@ -62,13 +62,13 @@ function BonusLetters({ me, letters, maxLives }) {
   );
 }
 
-function GameOver({ state, playerId, isHost }) {
+function GameOver({ state, playerId, isHost, tv }) {
   const winner = state.players.find((p) => p.id === state.winnerId);
   return (
     <div className="space-y-6 text-center">
       <motion.div initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="space-y-3">
-        <div className="text-6xl">🏆</div>
-        {state.lineup ? <h2 className="bp-title text-4xl">Le classement de chacun</h2> : winner ? (
+        {!state.lineup && <div className="text-6xl">🏆</div>}
+        {state.lineup ? <h2 className="text-2xl font-semibold text-slate-100">Le classement de chacun</h2> : winner ? (
           <>
             <div className="flex justify-center"><Avatar id={winner.avatar} size="xl" ring /></div>
             <h2 className="bp-title text-5xl">{winner.pseudo} gagne !</h2>
@@ -79,7 +79,7 @@ function GameOver({ state, playerId, isHost }) {
         )}
       </motion.div>
 
-      <ol className="max-w-lg mx-auto space-y-2 text-left">
+      <ol className={`mx-auto text-left ${tv ? 'grid grid-cols-2 gap-2' : 'max-w-lg space-y-2'}`}>
         {state.ranking.map((r) => (
           <li key={r.id} className={`flex items-center gap-3 rounded-2xl px-4 py-2.5 ${r.rank === 1 ? 'bg-gradient-to-r from-amber-500/25 to-orange-500/10 border border-amber-400/40' : 'bg-white/5'}`}>
             <span className="w-7 text-center font-black text-lg">{['🥇', '🥈', '🥉'][r.rank - 1] || r.rank}</span>
@@ -96,8 +96,8 @@ function GameOver({ state, playerId, isHost }) {
 
       {isHost ? (
         <div className="flex flex-col sm:flex-row justify-center gap-3">
-          <button className="bp-btn text-lg" onClick={() => api.gameAction('restart', {})}>🔁 Rejouer</button>
-          <button className="bp-btn-ghost" onClick={() => api.gameAction('endGame', {})}>🏠 Retour au lobby</button>
+          <button className="bp-btn text-lg" onClick={() => api.gameAction('restart', {})}>Rejouer</button>
+          <button className="bp-btn-ghost" onClick={() => api.gameAction('endGame', {})}>Choisir un autre jeu</button>
         </div>
       ) : (
         <p className="text-slate-400 italic text-sm">En attente du maître du jeu…</p>
@@ -107,7 +107,7 @@ function GameOver({ state, playerId, isHost }) {
 }
 
 export default function BombPartyGame() {
-  const { gameState, room, playerId } = useGameStore();
+  const { gameState, room, playerId, tv } = useGameStore();
   const state = gameState?.public;
   const isSpectator = !!gameState?.private?.spectator;
   const isHost = canLead(room, playerId);
@@ -179,8 +179,10 @@ export default function BombPartyGame() {
 
         {state.phase === 'PLAYING' && (
           <>
+            {/* Au téléphone, la saisie passe devant : le clavier cache le bas de l'écran */}
+            {!(tv && !state.options?.oral) && <WordInput state={state} playerId={playerId} lastEvent={ev} gm={!!gameState.private?.gm} />}
             <div className="relative pt-4 sm:pt-2">
-              <Arena state={state} playerId={playerId} flash={flash} />
+              <Arena state={state} playerId={playerId} flash={flash} tv={tv} />
               {/* Explosion */}
               <AnimatePresence>
                 {boom && (
@@ -201,7 +203,7 @@ export default function BombPartyGame() {
                     </motion.div>
                     <div className="mt-2 bg-black/75 backdrop-blur rounded-2xl px-4 py-2 text-center border border-rose-400/40">
                       <p className="font-bold text-rose-200">
-                        {boomPlayer?.pseudo} {boom.eliminated ? 'est éliminé 💀' : 'perd une vie'}
+                        {boomPlayer?.pseudo} {boom.eliminated ? 'n\'a plus de vie' : 'perd une vie'}
                       </p>
                       {boom.examples?.length > 0 && (
                         <p className="text-xs text-slate-300 mt-0.5">
@@ -214,9 +216,6 @@ export default function BombPartyGame() {
               </AnimatePresence>
             </div>
 
-            {!isSpectator && <WordInput state={state} playerId={playerId} lastEvent={ev} />}
-            {isSpectator && <WordInput state={state} playerId={null} lastEvent={ev} />}
-
             {me && me.alive && !state.options?.oral && (
               <div className="flex flex-col items-center gap-1">
                 <Hearts lives={me.lives} max={state.maxLives} size="text-xl" />
@@ -224,7 +223,7 @@ export default function BombPartyGame() {
               </div>
             )}
             {me && !me.alive && (
-              <p className="text-center text-slate-400">💀 Tu es éliminé… regarde les autres s'en sortir !</p>
+              <p className="text-center text-slate-400">{state.lineup ? 'Tu n\'as plus de vie. Ton équipe continue.' : 'Tu n\'as plus de vie. Regarde les autres s\'en sortir.'}</p>
             )}
 
             {state.history.length > 0 && (
@@ -242,7 +241,7 @@ export default function BombPartyGame() {
           </>
         )}
 
-        {state.phase === 'GAME_OVER' && <GameOver state={state} playerId={playerId} isHost={isHost} />}
+        {state.phase === 'GAME_OVER' && <GameOver state={state} playerId={playerId} isHost={isHost} tv={tv} />}
 
       </motion.div>
     </div>

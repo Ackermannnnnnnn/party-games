@@ -17,6 +17,7 @@ const PASSES = { k: 'passes', label: 'Mots qu\'on peut passer par tour', items: 
 const TOOLS = { k: 'tools', label: 'Défi de dessin', items: [['tout', 'Aucun'], ['mono', 'Une seule couleur'], ['trait', 'Sans gomme ni retour']], more: true, live: true };
 const together = (_o, c) => c.together;
 const remote = (_o, c) => !c.together;
+const typed = (o, c) => !c.together || !['maitre', 'autres'].includes(o.check);
 const buzzer = (o) => !!o.buzzer;
 const classic = (o) => !o.buzzer;
 
@@ -138,17 +139,18 @@ export const SETTINGS = {
     ],
   },
   bombparty: {
-    defaults: { lives: 2, difficulty: 'normal', fuse: 'normal', minTurn: 5, promptLife: 2, minLen: 0, bonus: true, order: 'cercle', shrink: false },
+    defaults: { lives: 2, difficulty: 'normal', fuse: 'normal', minTurn: 5, promptLife: 2, minLen: 0, bonus: true, order: 'cercle', shrink: false, check: 'ecrit' },
     fields: [
       { k: 'lives', label: 'Vies au départ', items: num(1, 2, 3, 4, 5, 6, 7, 8) },
       { k: 'difficulty', label: 'Syllabes', items: [['facile', 'Faciles'], ['normal', 'Normales'], ['difficile', 'Difficiles']], live: true },
       { k: 'fuse', label: 'Mèche de la bombe', items: [['court', '7 à 14 s'], ['normal', '10 à 22 s'], ['long', '15 à 32 s'], ['xl', '25 à 50 s']], live: true },
+      { k: 'check', label: 'Qui valide les mots', items: [['ecrit', 'On écrit, l\'appli vérifie'], ['maitre', 'À voix haute, le maître du jeu'], ['autres', 'À voix haute, les autres joueurs']], when: together },
       { k: 'minTurn', label: 'Temps minimum pour répondre', items: sec(3, 5, 8), more: true, live: true },
       { k: 'order', label: 'La bombe passe', items: [['cercle', 'Au suivant'], ['hasard', 'À n\'importe qui']], more: true, live: true },
       { k: 'promptLife', label: 'La même syllabe explose', items: [[1, '1 fois'], [2, '2 fois'], [3, '3 fois'], [4, '4 fois']], more: true, live: true },
       { k: 'shrink', label: 'La mèche raccourcit au fil des explosions', items: YES, more: true, live: true },
-      { k: 'minLen', label: 'Longueur minimum des mots', items: [[0, 'Aucune'], [4, '4 lettres'], [5, '5 lettres'], [6, '6 lettres'], [7, '7 lettres']], more: true, live: true, when: remote },
-      { k: 'bonus', label: 'Une vie avec toutes les lettres', items: YES, more: true, live: true, when: remote },
+      { k: 'minLen', label: 'Longueur minimum des mots', items: [[0, 'Aucune'], [4, '4 lettres'], [5, '5 lettres'], [6, '6 lettres'], [7, '7 lettres']], more: true, live: true, when: typed },
+      { k: 'bonus', label: 'Une vie avec toutes les lettres', items: YES, more: true, live: true, when: typed },
     ],
   },
   liarsbar: {

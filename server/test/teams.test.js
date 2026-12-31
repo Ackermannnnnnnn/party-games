@@ -272,3 +272,13 @@ test('Gartic Phone : les pages tournent par le maître du jeu, l\'auteur ou n\'i
   x = run({ pages: 'tous' }, [0]); assert.ok(x.turn(x.other) && x.turn(x.owner)); x.g.clearAllTimers();
   const d = play('telephone', 5, { watch: [0] }); d.g.handleAction(d.g.order[0], 'submitText', { text: 'un chat' }); assert.equal(d.g.getMasterState().desk.find((l) => l.id === d.g.order[0]).text, 'un chat'); d.g.clearAllTimers();
 });
+
+test('BombParty réunis : on écrit et le dictionnaire vérifie, le maître du jeu peut accepter un mot ; à voix haute, lui seul refuse', () => {
+  const { room, ids, g } = play('bombparty', 5, { watch: [0], opts: { check: 'ecrit' } }); g.clearAllTimers(); g._startPlaying(); g.clearAllTimers();
+  assert.equal(g.options.oral, false); g.syllable = 'tra'; const a = g.holderId;
+  room.act(a, 'said'); assert.equal(g.holderId, a, 'le mot doit être écrit'); room.act(a, 'submitWord', { word: 'trakalu' }); assert.equal(g.lastEvent.reason, 'UNKNOWN'); assert.equal(g.holderId, a);
+  room.act(ids.find((id) => id !== a && id !== ids[0]), 'accept'); assert.equal(g.holderId, a, 'pas un joueur'); room.act(ids[0], 'accept'); assert.notEqual(g.holderId, a); assert.ok(g.used.has('trakalu'));
+  g.syllable = 'tra'; const b = g.holderId; room.act(b, 'submitWord', { word: 'tracteur' }); assert.notEqual(g.holderId, b); g.clearAllTimers();
+  const o = play('bombparty', 5, { watch: [0], opts: { check: 'maitre' } }); o.g.clearAllTimers(); o.g._startPlaying(); o.g.clearAllTimers(); assert.equal(o.g.options.oral, true);
+  const c = o.g.holderId; o.g.turnStartedAt -= 5000; o.room.act(c, 'said'); assert.notEqual(o.g.holderId, c); o.room.act(o.g.holderId, 'refuse'); assert.notEqual(o.g.holderId, c); o.room.act(o.ids[0], 'refuse'); assert.equal(o.g.holderId, c); o.g.clearAllTimers();
+});

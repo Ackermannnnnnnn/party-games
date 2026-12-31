@@ -10,7 +10,7 @@ export const TV_ID = '__tv__';
 const FORCED = {
   imposter: { clueMode: 'oral' },
   blindtest: { playMode: 'local', oral: true },
-  bombparty: { oral: true },
+  bombparty: (o) => ({ oral: ['maitre', 'autres'].includes(o.check) }), // sinon on écrit, et le dictionnaire vérifie
   codenames: { oral: true },
   dessin: { oral: true },
   quisuisje: { oral: true },
@@ -19,5 +19,6 @@ const FORCED = {
 
 export function togetherOptions(gameId, options = {}, together = false) {
   const { oral: _ignored, ...rest } = options || {};
-  return together ? { ...rest, ...(FORCED[gameId] || {}) } : rest;
+  const forced = FORCED[gameId];
+  return together ? { ...rest, ...((typeof forced === 'function' ? forced(rest) : forced) || {}) } : rest;
 }

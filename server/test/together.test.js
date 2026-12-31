@@ -56,7 +56,7 @@ test("l'écran ne reçoit aucun secret : rôles, mots, personnages", () => {
 
 test('BombParty à voix haute : mot dit, puis refusé par la moitié des autres', () => {
   const { room, ids } = makeRoom(4);
-  room.together = true; room.startGame(BombPartyGame, {});
+  room.together = true; room.startGame(BombPartyGame, { check: 'autres' });
   const g = room.gameInstance; g.clearAllTimers(); g._startPlaying();
   const me = g.holderId; const syll = g.syllable; g.turnStartedAt -= 2000;
   g.handleAction(me, 'submitWord', { word: 'x' }); assert.equal(g.holderId, me);
