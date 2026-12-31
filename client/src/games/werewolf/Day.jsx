@@ -180,7 +180,7 @@ export function Debate({ ctx }) {
           </div>
         </ActionBar>
       ) : <DeadNote ctx={ctx} />}
-      {isHost && (
+      {ctx.realHost && (
         <div className="text-center">
           <button type="button" className="text-xs text-slate-300 underline decoration-dotted" style={{ minHeight: 0 }} onClick={() => act('skip')}>⏭ Clore le vote maintenant (hôte)</button>
         </div>

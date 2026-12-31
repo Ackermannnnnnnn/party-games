@@ -79,7 +79,7 @@ test('Qui suis-je à 4 : 2 contre 2, oui rejoue, non passe la main, rôles écha
 
 test("Qui suis-je : la carte reste secrète pour celui qui devine et pour l'écran", () => {
   for (const oral of [false, true]) {
-    const { g, room } = setup(5, { turnSec: 0 }, oral);
+    const { g, room } = setup(5, { format: 'tournant', turnSec: 0 }, oral);
     assert.equal(g.phase, 'PREP');
     g.handleAction(g.masterId, 'setCard', { t: 0, w: 'Zorglub Premier' }); g.handleAction(g.masterId, 'setCard', { t: 1, w: 'Zorglub Second' });
     const other = g.teams[0].guesserId;
@@ -136,7 +136,7 @@ test('Qui suis-je : questions écrites, changement de carte, en même temps, dé
   assert.equal(x.g.getPublicState().turn, null); assert.equal(x.g.endsAt, null);
   say(x.g, 1, 'no'); say(x.g, 0, 'no'); say(x.g, 1, 'found'); assert.equal(x.g.result.winner, 1); x.g.cleanup();
 
-  const y = setup(5, {});
+  const y = setup(5, { format: 'tournant' });
   leave(y.room, y.g, y.g.masterId); assert.equal(y.g.phase, 'PLAY');
   y.g.cleanup();
   const z = setup(6, {}); z.g.handleAction(z.room.hostId, 'begin'); assert.equal(z.g.teams.length, 3);
@@ -174,5 +174,36 @@ test('Qui suis-je : le temps écoulé passe la main', (t) => {
   assert.equal(g.teams[0].log.at(-1).v, 'time'); assert.equal(g.teams[0].q, 0);
   assert.ok(sent.some((m) => m.data?.type === 'answer' && m.data.payload.v === 'time'));
   t.mock.timers.tick(30_000); assert.equal(g.turn, 0);
+  g.cleanup();
+});
+
+test('Qui suis-je réunis : pas de tour ni de chrono, un seul appui, des indices, et tout le monde joue à 5', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_700_000_000_000 });
+  const { g, room } = setup(5, {}, true);
+  assert.deepEqual([g.format, g.fixed.map((m) => m.length)], ['fixe', [2, 3]]);
+  g.handleAction(room.hostId, 'begin');
+  g.teams[0].card = { w: 'Tour Eiffel', kind: 'un lieu' }; g.teams[1].card = { w: 'Chat', kind: 'un animal' };
+  const pub = () => g.getPublicState();
+  assert.equal(pub().turn, null); assert.deepEqual(pub().teams.map((x) => [x.kind, x.mask]), [['un lieu', null], ['un animal', null]]);
+  t.mock.timers.tick(60_000); assert.equal(g.phase, 'PLAY'); assert.equal(g.teams[0].log.length, 0, 'personne ne perd la main');
+  t.mock.timers.tick(16_000); assert.equal(pub().teams[0].mask, 'T…');
+  t.mock.timers.tick(60_000); assert.equal(pub().teams[0].mask, 'T___ E_____');
+  t.mock.timers.tick(60_000); assert.equal(pub().teams[0].mask, 'T_u_ E_f_e_');
+  assert.ok(!JSON.stringify(pub()).includes('Eiffel'));
+  const w = g.teams[1];
+  g.handleAction(w.guesserId, 'answer', { t: 1, v: 'found' }); assert.equal(g.phase, 'PLAY', 'le devineur ne valide pas');
+  g.handleAction(mate(w), 'answer', { t: 1, v: 'no' }); assert.equal(g.phase, 'PLAY');
+  const foe = g.teams[0].ids[0]; g.handleAction(foe, 'swap', { t: 0 }); // le devineur de l'équipe 0 ou son coéquipier
+  g.handleAction(foe, 'answer', { t: 1, v: 'found' }); assert.deepEqual([g.phase, g.result.winner], ['RESULT', 1]);
+  // personne ne trouve : on montre les cartes et on continue
+  g.handleAction(room.hostId, 'next'); t.mock.timers.tick(271_000); assert.deepEqual([g.phase, g.result.reason], ['RESULT', 'time']);
+  g.cleanup();
+});
+
+test('Qui suis-je réunis : le devineur s\'en va, un coéquipier prend sa place', () => {
+  const { g, room } = setup(5, {}, true); g.handleAction(room.hostId, 'begin');
+  const trio = g.teams.find((x) => x.ids.length === 3); const gone = trio.guesserId; const before = trio.card.w;
+  leave(room, g, gone);
+  assert.equal(g.phase, 'PLAY'); assert.notEqual(trio.guesserId, gone); assert.notEqual(trio.card.w, before); assert.equal(g.getPrivateStateFor(trio.guesserId).cards[g.teams.indexOf(trio)], null);
   g.cleanup();
 });

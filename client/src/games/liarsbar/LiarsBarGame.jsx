@@ -6,6 +6,7 @@ import { socket } from '../../lib/socket.js';
 import Avatar from '../../components/Avatar.jsx';
 import { syncClock, serverNow, roughSync } from '../blindtest/audio.js';
 import { sfx, unlockSound, stopMusic, setVolume, useVolumes } from './sfx.js';
+import { canLead } from '../../lib/lead.js';
 
 // La 3D (Three.js) n'est téléchargée que par ceux qui l'activent
 const LiarsBar3D = lazy(() => import('./LiarsBar3D.jsx'));
@@ -143,7 +144,7 @@ export default function LiarsBarGame() {
   const room = useGameStore((s) => s.room);
   const p = gameState?.public;
   const priv = gameState?.private || {};
-  const isHost = playerId === room?.hostId;
+  const isHost = canLead(room, playerId);
   const [selected, setSelected] = useState([]);
   const now = useNow(200);
   const lastPhase = useRef(null);

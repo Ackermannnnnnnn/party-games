@@ -4,6 +4,7 @@ import { useGameStore } from '../../store/gameStore.js';
 import { api } from '../../hooks/useSocket.js';
 import Avatar from '../../components/Avatar.jsx';
 import DrawingView from './DrawingView.jsx';
+import { canLead } from '../../lib/lead.js';
 
 /**
  * Album : on découvre comment chaque phrase a évolué de joueur en joueur,
@@ -14,7 +15,7 @@ export default function PhaseAlbum() {
   const pub = gameState?.public || {};
   const entries = pub.entries || [];
   const albums = pub.albums || [];
-  const isHost = playerId === room.hostId;
+  const isHost = canLead(room, playerId);
   const lastRef = useRef(null);
 
   const allShown = entries.length >= pub.total;

@@ -457,7 +457,7 @@ export class WhoIsItGame extends BaseGame {
 
   // ───────── Actions ─────────
   handleAction(playerId, type, payload = {}) {
-    const isHost = playerId === this.room.hostId;
+    const isHost = this.room.canLead(playerId);
     switch (type) {
       case 'ask': return this._ask(playerId, payload);
       case 'answer': return this._answer(playerId, payload?.answer);

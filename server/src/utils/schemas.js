@@ -25,6 +25,8 @@ export const schemas = {
     options: z.record(z.any()),
   }),
   together: z.object({ on: z.boolean() }),
+  guestAdd: z.object({ pseudo: z.string().trim().min(1).max(20) }),
+  guestRemove: z.object({ id: z.string().min(1).max(40) }),
   screenJoin: z.object({ code: z.string().trim().length(6) }),
   partyStart: z.object({ games: z.array(z.string().min(1).max(40)).min(2).max(12) }),
   gameStart:  z.object({

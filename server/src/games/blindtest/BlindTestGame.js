@@ -329,6 +329,8 @@ export class BlindTestGame extends BaseGame {
     return isMusic(this.rounds[this.idx].entry) ? !!(f.title && f.artist) : !!f.work;
   }
 
+  onPresence() { if (this.phase === PH.ROUND && !this.buzz) this._checkEarlyEnd(); }
+
   _checkEarlyEnd() {
     if (this.phase !== PH.ROUND) return;
     const expected = this._expected();
@@ -441,7 +443,7 @@ export class BlindTestGame extends BaseGame {
 
   // ───────── Actions ─────────
   handleAction(playerId, type, payload) {
-    const isHost = playerId === this.room.hostId;
+    const isHost = this.room.canLead(playerId);
     switch (type) {
       case 'guess': return this._onGuess(playerId, payload);
       case 'choose': return this._onChoose(playerId, payload);
@@ -568,7 +570,7 @@ export class BlindTestGame extends BaseGame {
   /** « J'ai répondu » : le buzzeur (ou l'hôte) affiche la bonne réponse. */
   _onSaid(playerId) {
     if (!this._oralBuzz() || this.buzz.card) return;
-    if (playerId !== this.buzz.playerId && playerId !== this.room.hostId) return;
+    if (playerId !== this.buzz.playerId && !this.room.canLead(playerId)) return;
     const r = this.rounds[this.idx]; const e = r.entry;
     this.buzz.card = { universe: e.universe, answer: isMusic(e) ? e.song : e.answer, sub: isMusic(e) ? e.artist : `${e.artist} — ${e.song}`, cover: r.cover };
     this.room.emitGameState();

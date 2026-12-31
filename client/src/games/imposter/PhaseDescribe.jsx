@@ -7,6 +7,7 @@ import TurnAlert from '../../components/TurnAlert.jsx';
 import Avatar from '../../components/Avatar.jsx';
 import { playTurnChime } from '../../hooks/useSounds.js';
 import { clueError } from './wordRules.js';
+import { canLead } from '../../lib/lead.js';
 
 /** Les joueurs dans l'ordre de parole, avec les indices déjà donnés. */
 export function CluesTable({ highlightId = null, onPick, pickable, renderExtra }) {
@@ -66,7 +67,7 @@ export default function PhaseDescribe() {
   const currentSpeakerId = pub.currentSpeakerId;
   const speakingRound = pub.speakingRound || 1;
   const oral = pub.options?.clueMode === 'oral';
-  const isHost = playerId === room.hostId;
+  const isHost = canLead(room, playerId);
   const isMyTurn = playerId === currentSpeakerId;
   const currentSpeaker = room.players.find((p) => p.id === currentSpeakerId);
 

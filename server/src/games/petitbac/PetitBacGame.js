@@ -307,11 +307,16 @@ export class PetitBacGame extends BaseGame {
     if (this.phase !== PHASES.WRITING) return this._error(playerId, 'BAD_PHASE');
     this.submittedIds.add(playerId);
     this.room.emitGameState();
-    const allSubmitted = this.playerIds
-      .filter(id => !this.isSpectator(id))
-      .every(id => this.submittedIds.has(id));
-    if (allSubmitted) this._endWriting();
+    this._checkSubmitted();
   }
+
+  _checkSubmitted() {
+    if (this.phase !== PHASES.WRITING) return;
+    const waiting = this.playerIds.filter(id => !this.isSpectator(id) && this.room.players.get(id)?.connected !== false);
+    if (this.submittedIds.size && waiting.every(id => this.submittedIds.has(id))) this._endWriting();
+  }
+
+  onPresence() { this._checkSubmitted(); }
 
   _onStopRound(playerId) {
     if (this.phase !== PHASES.WRITING) return this._error(playerId, 'BAD_PHASE');
@@ -321,7 +326,7 @@ export class PetitBacGame extends BaseGame {
     if (this.options.stopMode === 'disabled') {
       return this._error(playerId, 'STOP_DISABLED', 'Le bouton STOP est désactivé.');
     }
-    if (this.options.stopMode === 'host' && playerId !== this.room.hostId) {
+    if (this.options.stopMode === 'host' && !this.room.canLead(playerId)) {
       return this._error(playerId, 'NOT_HOST', 'Seul l\'hôte peut appuyer sur STOP.');
     }
     if (this.options.stopMode === 'anyFull') {
@@ -371,7 +376,7 @@ export class PetitBacGame extends BaseGame {
     if (this.options.validationMode !== 'host') {
       return this._error(playerId, 'NOT_HOST_MODE', 'Mode pas hôte.');
     }
-    if (playerId !== this.room.hostId) return this._error(playerId, 'NOT_HOST');
+    if (!this.room.canLead(playerId)) return this._error(playerId, 'NOT_HOST');
     const targetId = String(payload?.targetId || '');
     const cat = String(payload?.category || '');
     if (!this.scores.has(targetId)) return this._error(playerId, 'BAD_TARGET');
@@ -384,20 +389,20 @@ export class PetitBacGame extends BaseGame {
   }
 
   _onForceScoring(playerId) {
-    if (playerId !== this.room.hostId) return this._error(playerId, 'NOT_HOST');
+    if (!this.room.canLead(playerId)) return this._error(playerId, 'NOT_HOST');
     if (this.phase !== PHASES.VALIDATING) return this._error(playerId, 'BAD_PHASE');
     this._computeScoring();
   }
 
   _onNextRound(playerId) {
-    if (playerId !== this.room.hostId) return this._error(playerId, 'NOT_HOST');
+    if (!this.room.canLead(playerId)) return this._error(playerId, 'NOT_HOST');
     if (this.phase !== PHASES.SCORING) return this._error(playerId, 'BAD_PHASE');
     if (this.round >= this.options.nbRounds) return this._endGameToPodium();
     this._startRound();
   }
 
   _onEndGame(playerId) {
-    if (playerId !== this.room.hostId) return this._error(playerId, 'NOT_HOST');
+    if (!this.room.canLead(playerId)) return this._error(playerId, 'NOT_HOST');
     if (this.phase === PHASES.PODIUM) {
       this.cleanup();
       this.room.endGame({

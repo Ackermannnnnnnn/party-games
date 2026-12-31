@@ -6,6 +6,7 @@ import { socket } from '../../lib/socket.js';
 import { playSuccess, playFail, playTurnChime } from '../../hooks/useSounds.js';
 import Avatar from '../../components/Avatar.jsx';
 import { syncClock, serverNow, roughSync, useSyncedAudio, preload, unlockAudio } from './audio.js';
+import { canLead } from '../../lib/lead.js';
 
 const SHAPES = ['▲', '◆', '●', '■'];
 const UNIVERSE_ICON = { film: '🎬', serie: '📺', anime: '🍥', musique: '🎵' };
@@ -50,7 +51,7 @@ function useMe() {
   const { gameState, playerId, room } = useGameStore();
   const p = gameState?.public || {};
   const priv = gameState?.private || {};
-  const isHost = playerId === room?.hostId;
+  const isHost = canLead(room, playerId);
   const player = (id) => room?.players.find((x) => x.id === id) || (p.leaderboard || []).find((x) => x.playerId === id);
   return { p, priv, playerId, isHost, player, room };
 }

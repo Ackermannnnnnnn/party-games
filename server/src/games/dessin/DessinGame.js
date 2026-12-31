@@ -177,7 +177,7 @@ export class DessinGame extends TableGame {
         return this.room.emitGameState();
       }
       case 'award': // mode Réunis : le dessinateur désigne celui qui a crié la bonne réponse
-        if (!this.options.oral || this.phase !== 'DRAW' || !(mine || this.isHost(pid)) || !this._guessers().includes(payload?.id)) return;
+        if (!this.options.oral || this.phase !== 'DRAW' || !(mine || pid === this.room.hostId) || !this._guessers().includes(payload?.id)) return;
         this._hit(payload.id);
         return this._reveal();
       case 'skip': // passer le mot, le dessinateur ou l'annonce

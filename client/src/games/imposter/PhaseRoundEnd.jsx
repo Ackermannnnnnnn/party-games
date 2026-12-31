@@ -1,10 +1,11 @@
 import { useGameStore } from '../../store/gameStore.js';
 import { api } from '../../hooks/useSocket.js';
 import { CluesTable } from './PhaseDescribe.jsx';
+import { canLead } from '../../lib/lead.js';
 
 export default function PhaseRoundEnd() {
   const { gameState, room, playerId } = useGameStore();
-  const isHost = playerId === room.hostId;
+  const isHost = canLead(room, playerId);
   const speakingRound = gameState?.public?.speakingRound || 1;
 
   return (

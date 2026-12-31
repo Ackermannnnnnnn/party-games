@@ -3,6 +3,7 @@ import { useGameStore } from '../../store/gameStore.js';
 import { api } from '../../hooks/useSocket.js';
 import Timer from '../../components/Timer.jsx';
 import { motion } from 'framer-motion';
+import { canLead } from '../../lib/lead.js';
 
 export default function PhaseWriting() {
   const { gameState, room, playerId } = useGameStore();
@@ -53,7 +54,7 @@ export default function PhaseWriting() {
 
   // Visibilité / état du bouton STOP selon le mode
   const stopMode = p.options?.stopMode || 'anyFull';
-  const isMeHost = playerId === room.hostId;
+  const isMeHost = canLead(room, playerId);
   const stopVisible = stopMode !== 'disabled' && !iSubmitted && !stopperId &&
                       !(stopMode === 'host' && !isMeHost);
   const stopEnabled = stopMode === 'host' || allFilled; // 'host' ne nécessite pas tout rempli
@@ -102,7 +103,7 @@ export default function PhaseWriting() {
                 maxLength={40}
                 autoComplete="off"
                 spellCheck={false}
-                className={`flex-1 bg-slate-900 border rounded-lg px-3 py-2 outline-none text-base ${
+                className={`flex-1 min-w-0 bg-slate-900 border rounded-lg px-3 py-2 outline-none text-base ${
                   iSubmitted ? 'opacity-60' :
                   value && !valid ? 'border-rose-500/50 focus:border-rose-500' :
                   value && valid ? 'border-emerald-500/50 focus:border-emerald-500' :

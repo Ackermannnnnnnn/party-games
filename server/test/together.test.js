@@ -89,30 +89,32 @@ test('Blind Test à voix haute : la solution, puis le verdict des autres', () =>
   g.cleanup();
 });
 
-test('Mimes : la carte est cachée aux coéquipiers et à la télé, partie complète', () => {
+test('Mimes : la carte est cachée aux coéquipiers et à la télé, les adversaires valident, chacun joue à chaque manche', () => {
   const { room, ids, sent } = makeRoom(7);
-  room.addScreen('tele'); room.startGame(MimesGame, { teams: 2, cards: 20 });
+  room.addScreen('tele'); room.startGame(MimesGame, { teams: 2 });
   const g = room.gameInstance;
   g.handleAction(ids[0], 'begin');
-  let guard = 0; const actors = new Set();
+  let guard = 0; const actors = g.options.modes.map(() => new Set()); let found = 0;
   while (g.phase !== 'GAME_OVER') {
     assert.ok(guard++ < 500);
-    if (g.phase === 'ROUND_END') { g.handleAction(ids[0], 'next'); continue; }
-    const a = g.actorId; actors.add(a);
+    if (g.phase === 'ROUND_END') { g.handleAction(ids[3], 'next'); continue; } // n'importe qui, pas seulement l'hôte
+    const a = g.actorId; actors[g.roundIdx].add(a);
+    const mate = ids.find((x) => x !== a && g.team.get(x) === g.team.get(a)); const foe = ids.find((x) => g.team.get(x) !== g.team.get(a));
+    g.handleAction(mate, 'go'); assert.equal(g.phase, 'READY');
     g.handleAction(a, 'go');
-    const word = g.card.w;
-    assert.ok(!JSON.stringify(lastScreen(sent)).includes(`"card":{"w":"${word}"`));
+    assert.equal(lastScreen(sent).private.card, undefined);
     for (const id of ids) assert.equal(!!g.getPrivateStateFor(id).card, id === a || g.team.get(id) !== g.team.get(a));
     const no = g.cardNo;
-    g.handleAction(a, 'found', { no }); g.handleAction(a, 'found', { no }); // double appui : une seule carte
-    assert.equal(g.won.length, 1);
-    if (g.phase === 'TURN') g.handleAction(ids.find((x) => g.team.get(x) !== g.team.get(a)), 'fault', { no: g.cardNo });
-    if (g.phase === 'TURN') g.handleAction(a, 'found', { no: g.cardNo });
-    if (g.phase === 'TURN') g._endTurn();
+    g.handleAction(mate, 'found', { no }); assert.equal(g.list.length, 0, 'un coéquipier ne valide pas');
+    g.handleAction(foe, 'found', { no }); g.handleAction(a, 'found', { no }); // double appui : une seule carte
+    assert.equal(g.list.length, 1); found += 1;
+    g.handleAction(foe, 'fault', { no: g.cardNo }); assert.equal(g.list[1].fault, true);
+    g._endTurn();
   }
-  assert.equal(g.totals().reduce((x, y) => x + y, 0), 60);
-  assert.equal(actors.size, 7);
-  assert.ok(g.winningTeams().length);
+  assert.ok(actors.every((s) => s.size === 7), 'tout le monde a joué à chaque manche');
+  assert.equal(g.totals().reduce((x, y) => x + y, 0), found);
+  // correction après coup
+  const l = g.lastTurn; const before = g.totals()[l.team]; g.handleAction(ids[1], 'fix', { i: 0 }); assert.equal(g.totals()[l.team], before - 1);
 });
 
 test("Mimes : départ de celui qui fait deviner, puis d'une équipe entière", () => {
@@ -122,6 +124,39 @@ test("Mimes : départ de celui qui fait deviner, puis d'une équipe entière", (
   room.players.delete(gone); g.onPlayerLeft(gone); assert.equal(g.phase, 'READY');
   const last = ids.find((x) => g.team.get(x) === t); room.players.delete(last); g.onPlayerLeft(last);
   assert.equal(g.phase, 'GAME_OVER');
+});
+
+test('Réunis : tout le monde fait avancer la partie, un double appui ne saute pas une étape', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_700_000_000_000 });
+  const { room, ids } = makeRoom(4);
+  assert.equal(room.canLead(ids[2]), false);
+  room.setTogether(true); assert.equal(room.canLead(ids[2]), true); assert.equal(room.canLead('inconnu'), false);
+  room.startGame(GAMES.quidenous, { mode: 'qui' }); const g = room.gameInstance;
+  for (const id of ids) room.act(id, 'vote', { v: ids[0] });
+  assert.equal(g.phase, 'RESULT');
+  t.mock.timers.tick(2000);
+  room.act(ids[2], 'next'); assert.equal(g.phase, 'VOTE');
+  room.act(ids[3], 'next'); assert.equal(g.phase, 'VOTE', 'deux personnes appuient en même temps');
+  t.mock.timers.tick(1000); room.act(ids[3], 'next'); assert.equal(g.phase, 'RESULT');
+  g.cleanup();
+  assert.equal(room.graceMs(120_000), 45 * 60_000); room.setTogether(false); assert.equal(room.graceMs(120_000), 120_000);
+});
+
+test('Joueurs sans téléphone : on leur prête un téléphone, et seulement dans les jeux prévus pour', () => {
+  const { room, ids } = makeRoom(3); room.setTogether(true);
+  const adam = room.addGuest('Adam'); assert.ok(adam);
+  assert.deepEqual([room.players.size, room.toPublicState().players.length, room.toPublicState().guests.length], [3, 3, 1]);
+  room.startGame(GAMES.quiz, {}); assert.equal(room.players.has(adam.id), false); room.gameInstance.cleanup(); room.endGame({});
+  room.startGame(MimesGame, {}); const g = room.gameInstance; assert.equal(room.players.has(adam.id), true);
+  g.handleAction(ids[0], 'begin'); g.actorId = adam.id; g.turnTeam = g.team.get(adam.id);
+  assert.deepEqual(g.starters().sort(), [...ids].sort());
+  const lender = ids.find((x) => g.team.get(x) !== g.turnTeam);
+  room.act(lender, 'go'); assert.equal(g.screenId, lender); assert.ok(g.getPrivateStateFor(lender).card);
+  // il arrive avec son téléphone : il reprend sa place dans son équipe
+  const back = room.claimGuest(' adam ', 'sockAdam'); assert.equal(back.id, adam.id); assert.equal(back.guest, false); assert.equal(room.guests.size, 0);
+  assert.equal(g._noPhone(adam.id), false); g.cleanup(); room.endGame({}); assert.equal(room.players.has(adam.id), true);
+  // il ne reste que des joueurs sans téléphone : la salle est vide
+  room.addGuest('Zoé'); room.startGame(MimesGame, {}); room.gameInstance.cleanup(); for (const id of [...ids, adam.id]) room.removePlayer(id); assert.equal(room.players.size, 0); assert.equal(room.hostId, null);
 });
 
 test('Sur le front : chacun son tour, correction, écran sans le mot', () => {

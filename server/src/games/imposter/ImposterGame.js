@@ -388,6 +388,8 @@ export class ImposterGame extends BaseGame {
     this.room.emitGameState();
   }
 
+  onPresence() { if (this.phase === PHASES.REVEAL) this._checkAllReady(); else this._checkVoteComplete(); }
+
   _checkAllReady() {
     const waiting = this._activeIds().filter((id) => this.room.players.get(id)?.connected && !this.readyIds.has(id));
     if (waiting.length === 0) {
@@ -400,7 +402,7 @@ export class ImposterGame extends BaseGame {
   _onSpoke(playerId) {
     if (this.phase !== PHASES.DESCRIBE || this.options.clueMode !== 'oral') return;
     const current = this.speakingOrder[this.currentSpeakerIdx];
-    if (playerId !== current && playerId !== this.room.hostId) return this._error(playerId, 'NOT_YOUR_TURN', "Ce n'est pas ton tour.");
+    if (playerId !== current && !this.room.canLead(playerId)) return this._error(playerId, 'NOT_YOUR_TURN', "Ce n'est pas ton tour.");
     const list = this.descriptions.get(current) || [];
     list.push(SPOKEN);
     this.descriptions.set(current, list);
@@ -408,7 +410,7 @@ export class ImposterGame extends BaseGame {
   }
 
   _onResetScores(playerId) {
-    if (playerId !== this.room.hostId) return this._error(playerId, 'NOT_HOST');
+    if (!this.room.canLead(playerId)) return this._error(playerId, 'NOT_HOST');
     for (const id of this.scores.keys()) this.scores.set(id, 0);
     this.room.emitGameState();
   }
@@ -463,20 +465,20 @@ export class ImposterGame extends BaseGame {
   }
 
   _onSkipSpeaker(playerId) {
-    if (playerId !== this.room.hostId) return this._error(playerId, 'NOT_HOST');
+    if (!this.room.canLead(playerId)) return this._error(playerId, 'NOT_HOST');
     if (this.phase !== PHASES.DESCRIBE) return this._error(playerId, 'BAD_PHASE');
     this._markSkipped(this.speakingOrder[this.currentSpeakerIdx]);
     this._advanceSpeaker();
   }
 
   _onNextSpeakingRound(playerId) {
-    if (playerId !== this.room.hostId) return this._error(playerId, 'NOT_HOST');
+    if (!this.room.canLead(playerId)) return this._error(playerId, 'NOT_HOST');
     if (this.phase !== PHASES.ROUND_END) return this._error(playerId, 'BAD_PHASE');
     this._startSpeakingRound();
   }
 
   _onStartVote(playerId) {
-    if (playerId !== this.room.hostId) return this._error(playerId, 'NOT_HOST');
+    if (!this.room.canLead(playerId)) return this._error(playerId, 'NOT_HOST');
     if (this.phase !== PHASES.ROUND_END) return this._error(playerId, 'BAD_PHASE');
     this._startVotePhase();
   }
@@ -671,7 +673,7 @@ export class ImposterGame extends BaseGame {
 
   /** Nouvelle partie directement depuis l'écran de résultats (nouveaux mots, nouveaux rôles). */
   _onNextMatch(playerId) {
-    if (playerId !== this.room.hostId) return this._error(playerId, 'NOT_HOST');
+    if (!this.room.canLead(playerId)) return this._error(playerId, 'NOT_HOST');
     if (this.phase !== PHASES.RESULTS) return this._error(playerId, 'BAD_PHASE');
     if (!this._startNewMatch()) {
       return this._error(playerId, 'NOT_ENOUGH_PLAYERS', `Il faut au moins ${ImposterGame.minPlayers} joueurs connectés.`);
@@ -679,7 +681,7 @@ export class ImposterGame extends BaseGame {
   }
 
   _onEndGame(playerId) {
-    if (playerId !== this.room.hostId) return this._error(playerId, 'NOT_HOST');
+    if (!this.room.canLead(playerId)) return this._error(playerId, 'NOT_HOST');
     this.cleanup();
     this.room.endGame({
       game: 'imposter',

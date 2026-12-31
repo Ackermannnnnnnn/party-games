@@ -23,7 +23,7 @@ export default function FrontGame() {
   }, [speaker]);
   useEffect(() => { if (speaker && (p?.phase === 'RECAP' || p?.phase === 'GAME_OVER')) playBonus(); }, [p?.phase]);
   if (!p) return null;
-  if (p.phase === 'TURN' && mine) return createPortal(<Forehead {...t} />, document.body);
+  if (p.phase === 'TURN' && p.screenId === playerId) return createPortal(<Forehead {...t} />, document.body);
   const View = { READY: Ready, TURN: Watch, RECAP: Recap, GAME_OVER: Over }[p.phase];
   return <div className="card !p-4 sm:!p-6 space-y-5 text-center">{View && <View {...t} />}</div>;
 }
@@ -32,6 +32,7 @@ function Ready({ p, playerId, person, isHost, tv }) {
   const mine = p.holderId === playerId;
   const who = person(p.holderId);
   const go = async () => { await askTilt(); act('go'); };
+  const lend = !mine && p.starters.includes(playerId); // il n'a pas de téléphone sous la main
   return (
     <>
       <div className="flex flex-col items-center gap-3"><Avatar id={who.avatar} size="xl" /><p className="font-display text-4xl text-slate-50">{mine ? 'À toi de deviner' : `${who.pseudo} va deviner`}</p></div>
@@ -45,7 +46,8 @@ function Ready({ p, playerId, person, isHost, tv }) {
           <button type="button" className="btn btn-token w-full !text-2xl !py-6" onClick={go}>C'est parti</button>
         </>
       ) : <p className={`${tv ? 'text-2xl' : ''} text-slate-300`}>Vous lui ferez deviner le mot affiché sur son front : parlez, mimez, tout est permis sauf le mot.</p>}
-      <HostLink show={isHost && !mine} onClick={() => act('skip')}>Passer ce joueur</HostLink>
+      {lend && <button type="button" className="btn btn-token w-full !text-lg !py-5" onClick={go}>Lancer ici et prêter mon téléphone à {who.pseudo}</button>}
+      <HostLink show={isHost && !tv} onClick={() => act('skip')}>{mine ? 'Passer mon tour' : `${who.pseudo} n'est pas là : au suivant`}</HostLink>
     </>
   );
 }
@@ -126,12 +128,12 @@ function Recap({ p, playerId, person, isHost, tv }) {
       <ul className="flex flex-wrap justify-center gap-2">
         {p.done.map((d, i) => (
           <li key={i}>
-            <button type="button" disabled={mine || tv || d.ok === null} onClick={() => act('fix', { i })} title="Corriger" style={{ minHeight: 0 }}
+            <button type="button" disabled={tv || d.ok === null} onClick={() => act('fix', { i })} title="Corriger" style={{ minHeight: 0 }}
               className={`rounded-full px-3 py-1.5 ${tv ? 'text-xl' : 'text-sm'} ${d.ok ? 'bg-emerald-500/25 text-emerald-100' : 'bg-white/[0.06] text-slate-300'}`}>{d.ok ? '✓' : d.ok === null ? '⏱' : '✗'} {d.w}</button>
           </li>
         ))}
       </ul>
-      {!mine && !tv && p.done.some((d) => d.ok !== null) && <p className="text-xs text-slate-400">Une erreur ? Touche le mot pour corriger.</p>}
+      {!tv && p.done.some((d) => d.ok !== null) && <p className="text-xs text-slate-400">Une erreur ? Touche le mot pour corriger.</p>}
       <Ranking rows={p.ranking} playerId={playerId} />
       {(isHost || mine) && <button type="button" className="btn btn-token w-full" onClick={() => act('next')}>{p.nextId ? `Au tour de ${person(p.nextId).pseudo}` : 'Voir le classement'}</button>}
     </>

@@ -1,0 +1,294 @@
+/**
+ * Comment les gens jouent à chaque jeu quand ils sont dans la même pièce.
+ * Un pilote regarde l'état du jeu et dit qui s'apprête à faire quoi, et en combien de temps (secondes) :
+ *   kind 'play'  réfléchir, parler, mimer, voter : c'est le jeu
+ *   kind 'admin' appuyer pour que ça continue : c'est de l'attente
+ */
+const R = Math.random;
+const pick = (a) => a[Math.floor(R() * a.length)];
+const here = (g) => g.playerIds.filter((id) => g.room.players.get(id)?.connected !== false);
+const all = (g) => [...g.playerIds];
+const set = (a) => new Set(a);
+/** Qui peut faire avancer : l'hôte, ou tout le monde si le serveur l'accepte. */
+const lead = (g) => (typeof g.room.canLead === 'function' ? all(g).filter((id) => g.room.canLead(id)) : [g.room.hostId]);
+const next = (g, type, t = [3, 7], key, payload) => ({ any: lead(g), type, t, kind: 'admin', key, payload });
+
+export const drivers = {};
+
+// ───────── Mimes et mots ─────────
+/** Secondes pour trouver une carte, ou null si l'équipe n'y arrivera pas. Calé sur les vraies parties du 30/12. */
+const HARD = set(['gens', 'ecran', 'lieux', 'objets', 'manger']);
+function cardTime(card, mode, rnd) {
+  const hard = HARD.has(card.c);
+  if (mode === 'decrire') return R() < (hard ? 0.12 : 0.06) ? null : rnd(4, hard ? 13 : 10);
+  if (mode === 'mot') return R() < (hard ? 0.4 : 0.35) ? null : rnd(4, 16);
+  return R() < (hard ? 0.62 : 0.2) ? null : rnd(7, hard ? 30 : 22);
+}
+drivers.mimes = (g, x) => {
+  const m = x.memo; const e = (m.extra ||= { trouvees: 0, passees: 0, tours: 0 });
+  const others = (id) => all(g).filter((p) => p !== id);
+  if (g.phase === 'TEAMS') return { live: false, acts: [next(g, 'begin', [15, 30])] };
+  if (g.phase === 'READY') return { acts: [{ any: x.version === 'avant' ? [g.actorId] : g.starters?.() || [g.actorId], type: 'go', t: [3, 7], kind: 'admin', key: `go${e.tours}` }] };
+  if (g.phase === 'TURN') {
+    if (m.no !== g.cardNo) { m.no = g.cardNo; m.t = cardTime(g.card, g.options.modes[g.roundIdx], x.rnd); }
+    if (m.turnOf !== g.endsAt) { m.turnOf = g.endsAt; e.tours += 1; }
+    const give = m.t === null;
+    // celui qui mime a les mains prises : il s'arrête pour appuyer
+    const mode = g.options.modes[g.roundIdx];
+    const byActor = x.version === 'avant';
+    const lag = byActor ? (mode === 'mime' ? [2, 4] : [0.7, 1.5]) : [0.5, 1.2];
+    const base = give ? x.rnd(10, 16) : m.t;
+    const who = byActor ? [g.actorId] : g.judges();
+    return { live: true, busy: set(g._members(g.turnTeam).concat(byActor ? [] : who)), acts: [{ any: who, type: give ? 'pass' : 'found', t: [base + lag[0], base + lag[1]], busy: byActor, key: `c${g.cardNo}`, run: (id) => { e[give ? 'passees' : 'trouvees'] += 1; g.handleAction(id, give ? 'pass' : 'found', { no: g.cardNo }); } }] };
+  }
+  if (g.phase === 'ROUND_END') return { acts: [next(g, 'next', [5, 10], `re${g.roundIdx}`)] };
+  if (g.phase === 'GAME_OVER') return { over: true };
+  return { acts: [] };
+};
+drivers.mimes.options = (n) => ({ teams: 2 });
+
+// ───────── Sur le front ─────────
+drivers.front = (g, x) => {
+  const e = (x.memo.extra ||= { trouvees: 0 });
+  if (g.phase === 'READY') return { acts: [{ any: x.version === 'avant' ? [g.holderId] : g.starters?.() || [g.holderId], type: 'go', t: [3, 7], kind: 'admin' }] };
+  if (g.phase === 'TURN') return { live: true, busy: set(all(g)), acts: [{ pid: g.holderId, type: 'mark', t: [4, 9], key: `f${g.cardNo}`, run: (id) => { const ok = R() < 0.75; if (ok) e.trouvees += 1; g.handleAction(id, 'mark', { ok, no: g.cardNo }); } }] };
+  if (g.phase === 'RECAP') return { acts: [{ any: [...new Set([g.holderId, ...lead(g)])], type: 'next', t: [4, 9], kind: 'admin' }] };
+  return { over: g.phase === 'GAME_OVER' };
+};
+
+// ───────── Action ou vérité ─────────
+drivers.verite = (g, x) => {
+  const can = (id) => [...new Set([id, ...lead(g)])];
+  if (g.phase === 'SPIN') return { live: true, busy: set(all(g)) };
+  if (g.phase === 'CHOOSE') return { live: true, busy: set(all(g)), acts: [{ pid: g.playerId, type: 'choose', t: [2, 6], payload: { kind: pick(['verite', 'action']) }, key: `ch${g.turn}` }] };
+  if (g.phase === 'PROMPT') return { live: true, busy: set(all(g)), acts: [{ any: can(g.playerId), type: 'done', t: [15, 45], payload: { ok: R() < 0.85 }, key: `pr${g.turn}` }] };
+  return { over: g.phase === 'GAME_OVER' };
+};
+
+// ───────── Qui suis-je ? en équipes ─────────
+/** Les paires parlent en continu. Une carte inconnue du devineur ne sera jamais trouvée. */
+const UNKNOWN = (card, v) => { const p = card.char ? (v === 'avant' ? 0.4 : 0.08) : v === 'avant' ? 0.22 : 0.06; return R() < p; };
+drivers.quisuisje = (g, x) => {
+  const m = x.memo; const e = (m.extra ||= { trouvees: 0, arretees: 0 });
+  if (g.phase === 'TEAMS') return { acts: [next(g, 'begin', [15, 30])] };
+  if (g.phase === 'PREP') return { live: false, busy: set([g.masterId]), acts: [{ pid: g.masterId, type: 'ready', t: [15, 45], kind: 'admin', key: `p${g.round}` }] };
+  if (g.phase === 'RESULT') return { acts: [next(g, 'next', [5, 10], `n${g.round}`)] };
+  if (g.phase === 'GAME_OVER') return { over: true };
+  if (g.phase !== 'PLAY') return {};
+  if (x.version !== 'avant') return drivers.quisuisjeV2(g, x);
+  if (m.round !== g.round) { m.round = g.round; m.start = x.now(); m.need = g.teams.map((t) => (UNKNOWN(t.card, 'avant') ? Infinity : x.rnd(60, 170) * 1000)); m.done = g.teams.map(() => 0); m.last = x.now(); m.turn = g.turn; }
+  const dt = x.now() - m.last; m.last = x.now();
+  // la main vient de changer sans que personne n'ait fini de parler : c'est le chrono
+  if (m.turn !== g.turn) { m.turn = g.turn; if (!m.tapped) x.cut(); m.tapped = false; }
+  if (g.turn !== null) m.done[g.turn] += dt;
+  const acts = [];
+  g.teams.forEach((t, i) => {
+    const mates = t.ids.filter((id) => id !== t.guesserId);
+    if (m.done[i] >= m.need[i] && g.turn === i) acts.push({ any: mates, type: 'answer', t: [2, 5], key: `ok${g.round}${i}`, run: (id) => { e.trouvees += 1; m.tapped = true; g.handleAction(id, 'answer', { t: i, n: t.q, v: 'found' }); } });
+  });
+  if (x.now() - m.start > 240_000) acts.push({ any: lead(g), type: 'stop', t: [5, 20], key: `st${g.round}`, run: (id) => { e.arretees += 1; g.handleAction(id, 'stop'); } });
+  return { live: true, busy: set(g.teams[g.turn]?.ids || all(g)), acts };
+};
+drivers.quisuisje.options = () => ({});
+/** Réunis, version refaite : les équipes parlent chacune à leur tour, les indices font avancer, un seul appui à la fin. */
+drivers.quisuisjeV2 = (g, x) => {
+  const m = x.memo; const e = m.extra;
+  if (m.round !== g.round) { m.round = g.round; m.last = x.now(); m.done = g.teams.map(() => 0); m.unknown = g.teams.map((t) => UNKNOWN(t.card, 'apres')); m.need = g.teams.map(() => x.rnd(45, 130) * 1000); }
+  const dt = x.now() - m.last; m.last = x.now();
+  // la catégorie est donnée d'entrée ; chaque indice accélère la recherche
+  const speed = [1.25, 2, 3.2, 6][g.hint];
+  const acts = [];
+  g.teams.forEach((t, i) => {
+    if (!m.unknown[i] || g.hint >= 3) m.done[i] += (dt / g.teams.length) * speed;
+    if (m.done[i] >= m.need[i]) acts.push({ any: all(g).filter((id) => id !== t.guesserId), type: 'answer', t: [1.5, 4], key: `ok${g.round}${i}`, run: (id) => { e.trouvees += 1; g.handleAction(id, 'answer', { t: i, v: 'found' }); } });
+  });
+  return { live: true, busy: set(all(g).filter((id) => id !== g.masterId)), acts };
+};
+
+// ───────── Qui de nous ? · Le Bluff · Dés · Dessin ─────────
+drivers.quidenous = (g) => {
+  if (g.phase === 'VOTE') return { live: true, busy: set(all(g)), acts: here(g).filter((id) => !g.votes.has(id)).map((id) => ({ pid: id, type: 'vote', t: [3, 11], key: `v${g.n ?? g.i ?? ''}${id}`, run: (p) => { const q = g.getPublicState(); g.handleAction(p, 'vote', { v: q.question.t === 'qui' ? pick(q.targets) : pick(['a', 'b']) }); } })) };
+  if (g.phase === 'RESULT') return talk(g, 'next', [6, 14], `r${g.getPublicState().n}`);
+  return { over: g.phase === 'GAME_OVER' };
+};
+/** On commente le résultat (c'est du jeu), puis quelqu'un appuie. */
+const seen = new WeakMap();
+function talk(g, type, t, key, payload) {
+  const s = seen.get(g) || {}; if (s.key !== key) { s.key = key; s.at = Date.now(); s.len = (t[0] + R() * (t[1] - t[0])) * 1000; seen.set(g, s); }
+  const chatting = Date.now() - s.at < s.len;
+  return { live: chatting, busy: chatting ? set(all(g)) : set([]), acts: chatting ? [] : [next(g, type, [2, 6], `${key}!`, payload)] };
+}
+drivers.bluff = (g) => {
+  const p = g.getPublicState();
+  if (g.phase === 'WRITE') return { live: true, busy: set(all(g)), acts: here(g).filter((id) => !p.doneIds.includes(id)).map((id) => ({ pid: id, type: 'lie', t: [18, 42], key: `w${p.round}${id}`, payload: { text: `Un truc ${Math.floor(R() * 1e6)}` } })) };
+  if (g.phase === 'VOTE') return { live: true, busy: set(all(g)), acts: here(g).filter((id) => !p.doneIds.includes(id)).map((id) => ({ pid: id, type: 'vote', t: [5, 14], key: `v${p.round}${id}`, run: (q) => { const mine = g.getPrivateStateFor(q).mine; const c = p.choices.map((_, i) => i).filter((i) => i !== mine); g.handleAction(q, 'vote', { i: pick(c) }); } })) };
+  if (g.phase === 'REVEAL') return talk(g, 'next', [9, 18], `r${p.round}`);
+  return { over: g.phase === 'GAME_OVER' };
+};
+drivers.des = (g) => {
+  const p = g.getPublicState();
+  if (g.phase === 'BID') {
+    const key = `b${p.round}${p.turnId}${p.bid?.count}${p.bid?.face}`;
+    const ch = p.bid && (p.bid.count > p.total / 3 + 1 || R() < 0.08);
+    return { live: true, busy: set(all(g)), acts: [{ pid: p.turnId, type: 'x', t: [4, 11], key, run: (id) => { const f = [2, 3, 4, 5, 6].filter((q) => p.mins[q - 1] <= p.total); if ((ch || !f.length) && p.bid) g.handleAction(id, 'liar', {}); else { const face = pick(f); g.handleAction(id, 'bid', { count: p.mins[face - 1], face }); } } }] };
+  }
+  if (g.phase === 'REVEAL') return talk(g, 'next', [5, 9], `r${p.round}`);
+  return { over: g.phase === 'GAME_OVER' };
+};
+drivers.dessin = (g, x) => {
+  const m = x.memo; const p = g.getPublicState();
+  if (g.phase === 'CHOOSE') return { live: true, busy: set([g.drawerId]), acts: [{ pid: g.drawerId, type: 'choose', t: [3, 8], payload: { i: 0 }, key: `c${p.turn}` }] };
+  if (g.phase === 'DRAW') {
+    if (m.k !== p.turn) { m.k = p.turn; m.ok = R() < 0.85; m.at = x.now() + x.rnd(12, 60) * 1000; m.touch = 0; }
+    const d = x.people.find((q) => q.id === g.drawerId); if (d) d.touch = x.now(); // il dessine
+    return { live: true, busy: set(all(g)), acts: m.ok && x.now() > m.at ? [{ pid: g.drawerId, type: 'award', t: [1, 3], key: `a${p.turn}`, run: (id) => g.handleAction(id, 'award', { id: pick(here(g).filter((q) => q !== id)) }) }] : [] };
+  }
+  if (g.phase === 'REVEAL') return { live: true, busy: set(all(g)) };
+  return { over: g.phase === 'GAME_OVER' };
+};
+
+// ───────── Imposteur ─────────
+drivers.imposter = (g, x) => {
+  const m = x.memo; const p = g.getPublicState(); const e = (m.extra ||= { manches: 0 });
+  if (g.phase === 'REVEAL') return { live: true, busy: set(all(g)), acts: here(g).filter((id) => !p.readyIds.includes(id) && g.speakingOrder.includes(id)).map((id) => ({ pid: id, type: 'ready', t: [4, 9], key: `r${p.round}${id}` })) };
+  if (g.phase === 'DESCRIBE') {
+    const id = p.currentSpeakerId; const n = Object.values(p.descriptions).flat().length; const k = `d${p.round}-${p.speakingRound}-${n}`;
+    if (m.k !== k) { m.k = k; m.until = x.now() + x.rnd(5, 13) * 1000; m.forget = R() < 0.35; }
+    const talking = x.now() < m.until;
+    // il a parlé ; il (ou l'hôte) doit encore appuyer, et on oublie souvent
+    return { live: talking, busy: talking ? set(all(g)) : set([]), acts: talking ? [] : [{ any: [...new Set([id, ...lead(g)])], type: 'spoke', t: m.forget ? [5, 11] : [0.8, 2.5], kind: 'admin', key: `${k}!` }] };
+  }
+  if (g.phase === 'ROUND_END') return talk(g, 'startVote', [15, 40], `e${p.round}-${p.speakingRound}`);
+  if (g.phase === 'VOTE') return { live: true, busy: set(all(g)), acts: here(g).filter((id) => p.voterIds.includes(id) && !p.votedIds.includes(id)).map((id) => ({ pid: id, type: 'castVote', t: [5, 18], key: `v${p.round}${id}`, payload: { targetId: pick(p.voterIds.filter((q) => q !== id)) } })) };
+  if (g.phase === 'MR_WHITE_GUESS') return { live: true, acts: [{ pid: p.mrWhiteId, type: 'mrWhiteGuess', t: [8, 20], payload: { guess: 'x' } }] };
+  if (g.phase === 'RESULTS') { if (p.round >= 3) return { over: true }; const r = talk(g, 'nextMatch', [10, 20], `f${p.round}`); if (m.f !== p.round) { m.f = p.round; e.manches += 1; } return r; }
+  return {};
+};
+
+// ───────── Quiz · Petit Bac ─────────
+drivers.quiz = (g) => {
+  const p = g.getPublicState();
+  if (g.phase === 'QUESTION') return { live: true, busy: set(all(g)), acts: here(g).filter((id) => p.expectedIds.includes(id) && !p.answeredIds.includes(id)).map((id) => ({ pid: id, type: 'answer', t: [4, 15], payload: { idx: Math.floor(R() * p.answers.length) }, key: `q${p.currentIdx}${id}` })) };
+  return { live: g.phase !== 'PODIUM', busy: set(all(g)), over: g.phase === 'PODIUM' };
+};
+drivers.petitbac = (g, x) => {
+  const p = g.getPublicState(); const m = x.memo;
+  if (g.phase === 'ROUND_INTRO') return { live: true, busy: set(all(g)) };
+  if (g.phase === 'WRITING') {
+    for (const q of x.people) if (!q.gone && !q.locked) q.touch = x.now(); // tout le monde tape
+    if (m.r !== p.round) { m.r = p.round; m.at = x.now() + x.rnd(45, 85) * 1000; }
+    const w = here(g).filter((id) => !p.submittedIds.includes(id) && g.scores.has(id));
+    return { live: true, busy: set(all(g)), acts: x.now() < m.at ? [] : w.map((id) => ({ pid: id, type: 's', t: [1, 25], key: `s${p.round}${id}`, run: (q) => { for (const c of p.categories) g.handleAction(q, 'submitAnswer', { category: c.id, value: `${p.currentLetter}mot${Math.floor(R() * 99)}` }); g.handleAction(q, 'submitAll', {}); } })) };
+  }
+  if (g.phase === 'VALIDATING') return talk(g, 'forceScoring', [18, 40], `v${p.round}`);
+  if (g.phase === 'SCORING') return p.round >= p.totalRounds && !p.canContinue ? talk(g, 'nextRound', [6, 12], `s${p.round}`) : talk(g, 'nextRound', [6, 12], `s${p.round}`);
+  return { over: g.phase === 'PODIUM' };
+};
+
+// ───────── Bombe · Cémantix ─────────
+drivers.bombparty = (g, x) => {
+  const p = g.getPublicState();
+  if (g.phase === 'COUNTDOWN') return { live: true };
+  if (g.phase === 'PLAYING') return { live: true, busy: set(g._aliveIds()), acts: [{ pid: p.holderId, type: 'said', t: R() < 0.8 ? [1.5, 7] : [8, 20], key: `s${p.turnStartedAt}${p.holderId}` }] };
+  return { over: g.phase === 'GAME_OVER' };
+};
+drivers.cemantix = (g, x) => {
+  const m = x.memo;
+  if (g.phase === 'PLAYING') {
+    m.t0 ||= x.now(); m.len ||= x.rnd(300, 700) * 1000;
+    for (const q of x.people) if (!q.gone) { q.touch = x.now(); q.locked = 0; }
+    if (x.now() - m.t0 > m.len) return { over: true };
+    return { live: true, busy: set(all(g)) };
+  }
+  return { over: true };
+};
+
+// ───────── Codenames ─────────
+drivers.codenames = (g, x) => {
+  const p = g.getPublicState(); const m = x.memo;
+  if (g.phase === 'TEAMS') { if (!p.teamsReady) { g.handleAction(g.room.hostId, 'randomTeams', {}); } return { acts: [next(g, 'startRound', [15, 30])] }; }
+  if (g.phase === 'GAME_OVER') return { over: true };
+  const t = p.turn; const team = p.players.filter((q) => q.team === t.team);
+  if (t.stage === 'CLUE') return { live: true, busy: set([p.spies[t.team]]), acts: [{ pid: p.spies[t.team], type: 'giveClue', t: [20, 60], payload: { count: 1 + Math.floor(R() * 3) }, key: `c${p.history.length}` }] };
+  const agents = team.filter((q) => q.role === 'agent').map((q) => q.id); const left = p.board.filter((c) => !c.revealed).length; const last = p.history.at(-1); const done = last.guesses.length >= last.count;
+  return { live: true, busy: set(agents), acts: [{ any: agents, type: done ? 'endTurn' : 'reveal', t: done ? [2, 6] : [8, 28], key: `g${left}`, run: (id) => { if (done) return g.handleAction(id, 'endTurn', {}); const good = R() < 0.75; const c = g.board.map((b, i) => ({ b, i })).filter(({ b }) => !b.revealed && (good ? b.color === t.team : b.color !== 'assassin')); return g.handleAction(id, 'reveal', { index: pick(c).i }); } }] };
+};
+
+// ───────── Blind Test (buzzer, à voix haute) ─────────
+drivers.blindtest = (g, x) => {
+  const p = g.getPublicState(); const m = x.memo;
+  if (g.phase === 'PODIUM') return { over: true };
+  if (g.phase === 'LOADING') return { live: false };
+  if (g.phase !== 'ROUND') return { live: true, busy: set(all(g)) };
+  if (!p.buzz) {
+    if (m.i !== p.roundIdx) { m.i = p.roundIdx; m.know = R() < 0.7; m.at = x.now() + x.rnd(4, 16) * 1000; }
+    return { live: true, busy: set(all(g)), acts: m.know && x.now() > m.at ? [{ any: here(g).filter((id) => !p.lockedOut.includes(id)), type: 'buzz', t: [0.5, 2], key: `b${p.roundIdx}-${p.lockedOut.length}` }] : [] };
+  }
+  if (!p.buzz.card) return { live: true, busy: set(all(g)), acts: [{ pid: p.buzz.playerId, type: 'said', t: [2, 6], key: `s${p.roundIdx}` }] };
+  return { live: false, acts: [{ any: here(g).filter((id) => id !== p.buzz.playerId), type: 'judge', t: [1.5, 5], payload: { ok: R() < 0.85 }, kind: 'admin', key: `j${p.roundIdx}` }] };
+};
+drivers.blindtest.options = () => ({ answerMode: 'buzzer', nbRounds: 10 });
+
+// ───────── Liar's Bar ─────────
+drivers.liarsbar = (g) => {
+  const p = g.getPublicState();
+  if (g.phase === 'GAME_OVER') return { over: true };
+  if (g.phase !== 'TURN') return { live: true, busy: set(all(g)) };
+  const id = p.currentId; const hand = g.hands.get(id) || [];
+  return { live: true, busy: set(all(g)), acts: [{ pid: id, type: 'x', t: [4, 13], key: `t${p.round}${id}${p.lastPlay?.at}`, run: (q) => { if (p.lastPlay && (p.mustAccuse || R() < 0.3)) g.handleAction(q, 'liar', {}); else g.handleAction(q, 'play', { cardIds: hand.slice(0, 1 + Math.floor(R() * Math.min(2, hand.length))).map((c) => c.id) }); } }] };
+};
+
+// ───────── Qui est-ce ? (chacun pour soi, à voix haute) ─────────
+drivers.whoisit = (g, x) => {
+  const p = g.getPublicState(); const m = x.memo; const e = (m.extra ||= { questions: 0 });
+  if (g.phase === 'GAME_OVER') return { over: true };
+  if (g.phase === 'WAIT_ANSWER') return { live: true, busy: set(all(g)), acts: [{ any: here(g).filter((id) => g._canAnswer(id)), type: 'answer', t: [1.5, 5], payload: { answer: pick(['yes', 'no']) }, key: `a${e.questions}` }] };
+  if (g.phase === 'PLAY') {
+    const id = p.turnId; const k = `t${e.questions}${id}`; m.count ||= {}; m.count[id] ||= 0; m.need ||= {}; m.need[id] ||= Math.round(x.rnd(7, 16));
+    return { live: true, busy: set(all(g)), acts: [{ pid: id, type: 'ask', t: [5, 14], key: k, run: (q) => { e.questions += 1; m.count[id] += 1; if (m.count[id] >= m.need[id]) g.handleAction(q, 'guess', { charId: g.secrets.get(id) }); else g.handleAction(q, 'ask', { oral: true }); } }, ...(lead(g).includes(id) ? [] : [{ any: lead(g), type: 'skip', t: [35, 60], kind: 'admin', key: `${k}s` }])] };
+  }
+  return { live: g.phase === 'RESULT' };
+};
+drivers.whoisit.options = () => ({ mode: 'postit', wrongGuess: 'skip' });
+
+// ───────── Téléphone dessiné ─────────
+drivers.telephone = (g, x) => {
+  const p = g.getPublicState(); const e = (x.memo.extra ||= { appuisAlbum: 0 });
+  if (g.phase === 'ALBUM') {
+    if (p.finished) return { over: true };
+    const k = `al${p.albumIdx}-${p.entries.length}`; e.k = undefined;
+    const r = talk(g, 'albumNext', [2.5, 6], k); if (r.acts.length) r.acts[0].any = here(g); return r;
+  }
+  const t = { WRITE: [12, 40], DRAW: [30, 75], GUESS: [8, 25] }[g.phase];
+  for (const q of x.people) if (!q.gone && !q.locked && !p.doneIds.includes(q.id)) q.touch = x.now();
+  const todo = here(g).filter((id) => p.requiredIds.includes(id) && !p.doneIds.includes(id));
+  return { live: true, busy: set(todo), acts: todo.map((id) => ({ pid: id, type: 's', t, key: `s${p.step}${id}`, run: (q) => (g.phase === 'DRAW' ? g.handleAction(q, 'submitDrawing', { step: p.step, strokes: [{ t: 's', c: '#000', w: 6, p: [10, 10, 50, 50, 90, 20] }] }) : g.handleAction(q, 'submitText', { step: p.step, text: 'un chat sur un vélo' })) })) };
+};
+
+// ───────── Loup-Garou ─────────
+drivers.werewolf = (g, x) => {
+  const p = g.getPublicState(); const m = x.memo; const alive = [...g.alive]; const role = (r) => alive.filter((id) => g.assignments.get(id) === r);
+  const any = (ids) => pick(alive.filter((q) => !ids.includes(q)));
+  if (g.phase === 'GAME_OVER') return { over: true };
+  if (g.phase === 'DEAL') return { live: true, busy: set(all(g)), acts: here(g).filter((id) => !p.readyIds.includes(id)).map((id) => ({ pid: id, type: 'ready', t: [5, 12], key: `r${id}` })) };
+  if (g.phase === 'NIGHT') {
+    const k = `n${p.night}${p.step}`; const act = (ids, type, pay, t = [5, 14]) => ({ live: true, busy: set(ids), acts: ids.filter((id) => here(g).includes(id)).map((id) => ({ pid: id, type, t, key: k + id, run: (q) => g.handleAction(q, type, pay(q)) })) });
+    if (m.night !== k) { m.night = k; m.acted = new Set(); }
+    const todo = (ids) => ids.filter((id) => !m.acted.has(id)); const once = (f) => (q) => { m.acted.add(q); return f(q); };
+    if (p.step === 'WOLVES') { const w = alive.filter((id) => ['loup', 'loup_blanc'].includes(g.assignments.get(id))); m.victim = m.vk === k ? m.victim : any(w); m.vk = k; return act(todo(w), 'wolfVote', once(() => ({ targetId: m.victim }))); }
+    if (p.step === 'SEER') return act(todo(role('voyante')), 'seer', once((q) => ({ targetId: any([q]) })));
+    if (p.step === 'WITCH') return act(todo(role('sorciere')), 'witch', once(() => ({ heal: false, killId: null })));
+    if (p.step === 'GUARD') return act(todo(role('garde')), 'guard', once((q) => ({ targetId: any([g.guardLast]) })));
+    return { live: false };
+  }
+  if (g.phase === 'HUNTER') return { live: true, acts: [{ pid: g.hunterId, type: 'hunter', t: [5, 14], payload: { targetId: any([g.hunterId]) } }] };
+  if (g.phase === 'SUCCESSION') return { live: true, acts: [{ pid: g.successionFrom, type: 'succession', t: [5, 12], payload: { targetId: any([g.successionFrom]) } }] };
+  if (g.phase === 'MAYOR_ELECTION') return { live: true, busy: set(alive), acts: here(g).filter((id) => alive.includes(id) && !g.mayorVotes.has(id)).map((id) => ({ pid: id, type: 'mayorVote', t: [10, 30], payload: { targetId: any([]) }, key: `m${id}` })) };
+  if (g.phase === 'DEBATE' || g.phase === 'RUNOFF') {
+    const k = `d${p.night}${g.phase}`; if (m.d !== k) { m.d = k; m.at = x.now() + x.rnd(60, 130) * 1000; }
+    return { live: true, busy: set(alive), acts: x.now() < m.at ? [] : here(g).filter((id) => alive.includes(id) && !g.votes.has(id) && g._canVote(id)).map((id) => ({ pid: id, type: 'vote', t: [3, 14], key: k + id, run: (q) => { const c = (g.candidates || alive).filter((z) => z !== q); g.handleAction(q, 'vote', { targetId: pick(c) }); } })) };
+  }
+  if (g.phase === 'TIEBREAK') return { live: true, acts: [{ pid: g.mayorId, type: 'tiebreak', t: [4, 12], payload: { targetId: pick(g.candidates) } }] };
+  return { live: true, busy: set(all(g)) };
+};
+drivers.werewolf.options = (n) => ({ wolves: n >= 7 ? 2 : 1, roles: ['voyante', 'sorciere', 'chasseur'].slice(0, n - 3) });

@@ -4,6 +4,7 @@ import { socket } from '../../lib/socket.js';
 import { useGameStore } from '../../store/gameStore.js';
 import { roughSync, serverNow, syncClock } from '../blindtest/audio.js';
 import Avatar from '../../components/Avatar.jsx';
+import { canLead } from '../../lib/lead.js';
 
 /** Briques communes aux jeux faits pour se jouer réunis. */
 
@@ -13,9 +14,9 @@ export function useTable() {
   useEffect(() => { syncClock(); }, []);
   useEffect(() => { roughSync(p?.serverNow); }, [p?.serverNow]);
   const person = (id) => p?.players.find((x) => x.id === id) || { pseudo: '?' };
-  const isHost = playerId === room?.hostId;
+  const isHost = canLead(room, playerId);
   // Un seul appareil fait les bruitages : la télé, sinon l'hôte
-  const speaker = tv || (isHost && !room?.screens);
+  const speaker = tv || (playerId === room?.hostId && !room?.screens);
   return { p, priv: gameState?.private || {}, playerId, room, tv, isHost, person, speaker };
 }
 
@@ -62,9 +63,9 @@ export function Choices({ label, value, items, onChange, disabled }) {
   );
 }
 
-export function Categories({ list, value, onChange, disabled }) {
+export function Categories({ label, list, value, onChange, disabled }) {
   const toggle = (id) => onChange(value.includes(id) ? value.filter((x) => x !== id) : [...value, id]);
-  return <Choices label={value.length ? 'Catégories' : 'Catégories (aucune choisie : toutes)'} value={value} items={list} onChange={toggle} disabled={disabled} />;
+  return <Choices label={label || (value.length ? 'Catégories' : 'Catégories (aucune choisie : toutes)')} value={value} items={list} onChange={toggle} disabled={disabled} />;
 }
 
 /** Cartes écrites par l'hôte : gardées sur son appareil, envoyées au lancement de la partie. */

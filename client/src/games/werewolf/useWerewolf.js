@@ -1,4 +1,5 @@
 import { useGameStore } from '../../store/gameStore.js';
+import { canLead } from '../../lib/lead.js';
 
 /** État du Loup-Garou + petits calculs partagés par tous les écrans. */
 export function useWerewolf() {
@@ -9,7 +10,8 @@ export function useWerewolf() {
   const byId = Object.fromEntries(s.players.map((p) => [p.id, p]));
   const me = byId[playerId];
   const name = (id) => byId[id]?.pseudo || '?';
-  const isHost = playerId === room?.hostId;
+  const isHost = canLead(room, playerId);
+  const realHost = playerId === room?.hostId;
   const alive = !!priv.alive;
   const ghost = priv.ghost || null;
   const isWolfRole = priv.role === 'loup_garou' || priv.role === 'loup_blanc';
@@ -30,7 +32,7 @@ export function useWerewolf() {
   if (s.raven) addTag(s.raven, '🪶');
   if (s.phase === 'GAME_OVER') for (const id of s.lovers || []) addTag(id, '❤️');
 
-  return { s, priv, playerId, me, byId, name, isHost, alive, ghost, isWolfRole, known, tags, spectator: !!priv.spectator };
+  return { s, priv, playerId, me, byId, name, isHost, realHost, together: !!room?.together, alive, ghost, isWolfRole, known, tags, spectator: !!priv.spectator };
 }
 
 /** Voix pondérées (le maire compte double). */

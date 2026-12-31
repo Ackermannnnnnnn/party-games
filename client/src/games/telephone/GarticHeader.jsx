@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { useGameStore } from '../../store/gameStore.js';
 import { api } from '../../hooks/useSocket.js';
 import Avatar from '../../components/Avatar.jsx';
+import { canLead } from '../../lib/lead.js';
 
 const STEP_ICONS = { WRITE: '✍️', DRAW: '🎨', GUESS: '🔍' };
 const stepType = (i) => (i === 0 ? 'WRITE' : i % 2 === 1 ? 'DRAW' : 'GUESS');
@@ -112,7 +113,7 @@ export function PlayersStrip() {
 export default function GarticHeader({ title, subtitle }) {
   const { gameState, room, playerId } = useGameStore();
   const pub = gameState?.public || {};
-  const isHost = playerId === room.hostId;
+  const isHost = canLead(room, playerId);
   const doneCount = (pub.requiredIds || []).filter((id) => (pub.doneIds || []).includes(id)).length;
 
   return (

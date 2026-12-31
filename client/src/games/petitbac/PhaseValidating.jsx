@@ -2,11 +2,12 @@ import { useGameStore } from '../../store/gameStore.js';
 import { api } from '../../hooks/useSocket.js';
 import Timer from '../../components/Timer.jsx';
 import { motion } from 'framer-motion';
+import { canLead } from '../../lib/lead.js';
 
 export default function PhaseValidating() {
   const { gameState, room, playerId } = useGameStore();
   const p = gameState?.public || {};
-  const isHost = playerId === room.hostId;
+  const isHost = canLead(room, playerId);
   const categories = p.categories || [];
   const players = room.players;
   const allAnswers = p.allAnswers || {};

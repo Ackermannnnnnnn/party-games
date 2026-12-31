@@ -1,12 +1,12 @@
 /** Mêmes règles que le serveur (QuiSuisJeGame) : un test vérifie qu'elles restent identiques. */
-export const formatFor = (format, n) => (format === 'fixe' || format === 'tournant' ? format : n % 2 ? 'tournant' : 'fixe');
-export const roundsFor = (format, n, laps) => (formatFor(format, n) === 'fixe' ? 2 + 2 * laps : (n % 2 ? n : n - 1) * laps);
+export const formatFor = (format) => (format === 'tournant' ? 'tournant' : 'fixe');
+export const roundsFor = (format, n, laps) => (formatFor(format) === 'fixe' ? 2 + 2 * laps : (n % 2 ? n : n - 1) * laps);
 
 export function explain(format, n) {
   const odd = n % 2 === 1;
-  if (formatFor(format, n) === 'fixe') {
+  if (formatFor(format) === 'fixe') {
     return odd
-      ? 'Les mêmes équipes toute la partie. Dans l\'équipe de trois, un joueur devine, les deux autres répondent, et on tourne.'
+      ? 'Tout le monde joue tout le temps. Dans l\'équipe de trois, un joueur devine, les deux autres répondent, et on tourne.'
       : `${n / 2} équipes de deux, les mêmes toute la partie. Dans chaque équipe, on devine chacun son tour.`;
   }
   return odd

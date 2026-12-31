@@ -3,6 +3,7 @@ import { useGameStore } from '../../store/gameStore.js';
 import { api } from '../../hooks/useSocket.js';
 import Avatar from '../../components/Avatar.jsx';
 import { Scoreboard } from './ImposterGame.jsx';
+import { canLead } from '../../lib/lead.js';
 
 const ROLES = {
   civil:    { label: 'Civil',     icon: '✅', cls: 'bg-emerald-500/20 text-emerald-200' },
@@ -33,7 +34,7 @@ export default function PhaseResults() {
   const r = pub.result;
   if (!r) return null;
 
-  const isHost = playerId === room.hostId;
+  const isHost = canLead(room, playerId);
   const roles = r.roles || [];
   const byId = (id) => roles.find((x) => x.id === id);
   const name = (id) => byId(id)?.pseudo || '?';

@@ -1,10 +1,18 @@
 import { logger } from '../utils/logger.js';
 import { Party } from './Party.js';
+import { Player } from './Player.js';
 import { TV_ID, togetherOptions } from './together.js';
 import { awardMatch } from '../profiles/profiles.js';
 
 export const MAX_PLAYERS = 20;
 export const MAX_CHAT_HISTORY = 50;
+export const MAX_GUESTS = 10;
+
+/** Actions qui font avancer la partie : réunis, deux personnes appuient souvent en même temps. */
+const LEAD_ACTIONS = new Set(['next', 'nextRound', 'nextMatch', 'nextSpeakingRound', 'startVote', 'forceScoring', 'skip', 'skipSpeaker', 'stop', 'begin', 'startRound', 'finish', 'restart', 'newBoard', 'albumNext', 'spoke']);
+const LEAD_GAP_MS = 900;   // quelqu'un d'autre vient de faire avancer la partie
+const PHASE_GAP_MS = 350;  // l'écran n'a pas encore changé sur ce téléphone
+const LEFT_TOGETHER_MS = 45 * 60_000; // réunis : un téléphone en veille n'est pas un départ
 
 export class Room {
   /**
@@ -31,10 +39,59 @@ export class Room {
     this.recentQuizQuestionIds = [];
     this.party = null;          // mode soirée (voir Party.js)
     this.together = false;      // tout le monde est dans la même pièce (voir together.js)
+    this.guests = new Map();    // joueurs sans téléphone (id -> Player), hors partie
     this.screens = new Set();   // sockets des écrans (télé, PC) qui affichent la partie
   }
 
   setTogether(on) { this.together = !!on; this.emitRoomState(); }
+
+  /** Qui peut faire avancer la partie : l'hôte, ou n'importe quel joueur quand tout le monde est dans la pièce. */
+  canLead(playerId) { return playerId === this.hostId || (this.together && this.players.has(playerId)); }
+
+  /** Temps pendant lequel on garde la place d'un joueur déconnecté. */
+  graceMs(normal) { return this.together ? Math.max(normal, LEFT_TOGETHER_MS) : normal; }
+
+  /** Action d'un joueur dans la partie en cours. */
+  act(playerId, type, payload) {
+    if (this.together && LEAD_ACTIONS.has(type)) {
+      const now = Date.now();
+      const other = this._led && this._led.by !== playerId && now - this._led.at < LEAD_GAP_MS;
+      if (other || now - (this.gameInstance._phaseAt || 0) < PHASE_GAP_MS) return undefined;
+      this._led = { by: playerId, at: now };
+    }
+    return this.gameInstance.handleAction(playerId, type, payload);
+  }
+
+  // ───────── Joueurs sans téléphone ─────────
+  /** Ils ne jouent qu'aux jeux où l'on peut se prêter un téléphone (GameClass.guests). */
+  addGuest(pseudo, avatar = null) {
+    if (this.guests.size >= MAX_GUESTS) return null;
+    const p = new Player({ pseudo, avatar, socketId: null });
+    p.guest = true;
+    this.guests.set(p.id, p);
+    if (this.gameInstance?.constructor.guests) this.addPlayer(p);
+    this.emitRoomState();
+    return p;
+  }
+
+  removeGuest(id) {
+    if (!this.guests.delete(id)) return;
+    if (this.players.delete(id)) this.gameInstance?.onPlayerLeft?.(id);
+    this.emitRoomState();
+  }
+
+  /** Un joueur ajouté sans téléphone arrive finalement avec le sien : il reprend sa place. */
+  claimGuest(pseudo, socketId) {
+    const norm = pseudo.trim().toLowerCase();
+    const p = [...this.guests.values()].find((x) => x.pseudo.trim().toLowerCase() === norm);
+    if (!p) return null;
+    this.guests.delete(p.id);
+    p.guest = false; p.socketId = socketId; p.connected = true;
+    if (!this.players.has(p.id)) this.addPlayer(p);
+    return p;
+  }
+
+  humans() { return [...this.players.values()].filter((p) => !p.guest); }
 
   /** Un écran affiche la room : ce n'est pas un joueur, il ne reçoit aucun secret. */
   addScreen(socketId) {
@@ -107,7 +164,8 @@ export class Room {
   removePlayer(playerId) {
     const wasHost = this.hostId === playerId;
     this.players.delete(playerId);
-    if (this.players.size === 0) {
+    if (this.humans().length === 0) {
+      this.players.clear();
       this.hostId = null;
       this.emptySince = Date.now();
     }
@@ -123,7 +181,7 @@ export class Room {
    * Renvoie le nouvel hôte, ou null s'il n'y a personne.
    */
   transferHost(exceptId = null) {
-    const candidates = [...this.players.values()].filter((p) => p.id !== exceptId);
+    const candidates = this.humans().filter((p) => p.id !== exceptId);
     const next = candidates.find((p) => p.connected) || candidates[0] || null;
     this.hostId = next ? next.id : null;
     if (next) {
@@ -186,7 +244,7 @@ export class Room {
 
   emitToPlayer(playerId, event, data) {
     const p = this.players.get(playerId);
-    if (p && p.connected) this.io.to(p.socketId).emit(event, data);
+    if (p && p.connected && p.socketId) this.io.to(p.socketId).emit(event, data);
   }
 
   // ───────── State publics ─────────
@@ -197,7 +255,8 @@ export class Room {
       gameId: this.gameId,
       selectedGameId: this.selectedGameId,
       gameOptions: this.gameOptions, // synchronisé entre tous les joueurs
-      players: [...this.players.values()].map(p => p.toPublic()),
+      players: this.humans().map(p => p.toPublic()),
+      guests: [...this.guests.values()].map(p => p.toPublic()),
       party: this.party ? this.party.toPublic() : null,
       together: this.together,
       screens: this.screens.size,
@@ -219,7 +278,7 @@ export class Room {
       return;
     }
     for (const player of this.players.values()) {
-      if (!player.connected) continue;
+      if (!player.connected || player.guest) continue;
       try {
         const privateState = this.gameInstance.getPrivateStateFor(player.id);
         this.emitToPlayer(player.id, 'game:state', { public: publicState, private: privateState });
@@ -264,6 +323,7 @@ export class Room {
 
   // ───────── Game lifecycle ─────────
   startGame(GameClass, options) {
+    for (const g of this.guests.values()) { if (GameClass.guests) this.players.set(g.id, g); else this.players.delete(g.id); }
     try {
       this.gameInstance = new GameClass(this, togetherOptions(GameClass.id, options, this.together));
       this.gameId = this.gameInstance.id;
@@ -271,6 +331,7 @@ export class Room {
     } catch (e) {
       logger.error({ room: this.code, err: e?.stack || String(e) }, 'Game failed to start');
       try { this.gameInstance?.cleanup?.(); } catch {}
+      for (const id of this.guests.keys()) this.players.delete(id);
       this.gameInstance = null;
       this.gameId = null;
       this.broadcast('error', { code: 'START_FAILED', message: "Le jeu n'a pas pu démarrer. Réessaie !" });
@@ -345,6 +406,7 @@ export class Room {
 
   endGame(summary) {
     try { this.gameInstance?.clearAllTimers?.(); } catch {}
+    for (const id of this.guests.keys()) this.players.delete(id);
     this.broadcast('game:end', summary);
     this.gameInstance = null;
     this.gameId = null;

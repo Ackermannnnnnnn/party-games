@@ -1,16 +1,20 @@
 import { BaseGame } from '../../core/BaseGame.js';
 import { customCards } from '../kit/TableGame.js';
 import { freshOrder, markSeen } from '../kit/fresh.js';
-import { cardsFor, cleanCategories, listCategories } from './words.js';
+import { cardsForMode } from './playable.js';
+import { cleanCategories, listCategories } from './words.js';
 
 /**
- * Mimes et mots : des équipes, un paquet de cartes, trois manches.
- *   1. on décrit avec des phrases   2. un seul mot   3. on mime, sans parler
- * De nouvelles cartes à chaque manche, ou les mêmes si l'hôte le choisit (`same`).
+ * Mimes et mots : des équipes, trois manches (décrire, un seul mot, mimer).
  *
- * TEAMS → READY (le joueur prend son téléphone) → TURN (chrono) → READY … → ROUND_END → READY … → GAME_OVER
- * La carte n'est visible que de celui qui fait deviner et des équipes adverses (qui surveillent),
- * jamais de ses coéquipiers ni de l'écran de télé.
+ * Pensé pour se jouer debout, dans le salon :
+ *   - celui qui fait deviner regarde le mot et joue, il n'a rien à toucher : ce sont les adversaires, qui voient
+ *     la carte sur leur téléphone, qui appuient sur « Trouvé », « Passer » ou « Faute »
+ *   - tout le monde joue une fois par manche : la durée est connue d'avance
+ *   - on peut se prêter un téléphone : la carte s'affiche sur celui qui a lancé le tour
+ *
+ * TEAMS → READY → TURN (chrono) → READY … → ROUND_END → READY … → GAME_OVER
+ * Réglage `same` : les mêmes cartes reviennent à chaque manche, une manche dure alors jusqu'à la fin du paquet.
  */
 const MODES = {
   decrire: { id: 'decrire', label: 'Décrire', icon: '🗣️', rule: 'Fais deviner avec des phrases, sans dire le mot ni un mot de la même famille.' },
@@ -18,21 +22,21 @@ const MODES = {
   mime: { id: 'mime', label: 'Mimer', icon: '🤐', rule: 'Mime sans parler et sans faire de bruit.' },
 };
 const TURN_SECS = [30, 45, 60, 90];
-const DECKS = [20, 30, 40, 50];
+const MIME_BONUS_SEC = 15;           // mimer prend plus de temps que parler
+const DECKS = [10, 15, 20, 30];
 const COLORS = ['rouge', 'bleu', 'vert', 'jaune'];
-const DEFAULTS = { teams: 2, turnSec: 45, cards: 30, modes: ['decrire', 'mot', 'mime'], same: false, categories: [] };
-
-/** Cartes par manche : moins que demandé plutôt que de répéter un mot, sans descendre sous 10. */
-export function cardsPerRound(cards, pool, rounds, same) { return Math.min(cards, pool, same ? cards : Math.max(10, Math.floor(pool / rounds))); }
+const DEFAULTS = { teams: 2, turnSec: 45, modes: ['decrire', 'mot', 'mime'], same: false, cards: 15, categories: [] };
 
 export class MimesGame extends BaseGame {
   static id = 'mimes';
   static label = 'Mimes et mots';
   static minPlayers = 4;
   static maxPlayers = 20;
+  static guests = true;
+  static inPerson = true;
 
   static getOptionsManifest() {
-    return { defaults: DEFAULTS, turnSecs: TURN_SECS, decks: DECKS, modes: Object.values(MODES), categories: listCategories() };
+    return { defaults: DEFAULTS, turnSecs: TURN_SECS, mimeBonus: MIME_BONUS_SEC, decks: DECKS, modes: Object.values(MODES), categories: listCategories() };
   }
 
   static sanitize(raw) {
@@ -40,8 +44,8 @@ export class MimesGame extends BaseGame {
     const modes = Object.keys(MODES).filter((m) => Array.isArray(o.modes) && o.modes.includes(m));
     return {
       teams: Math.max(2, Math.min(4, parseInt(o.teams, 10) || 2)),
-      turnSec: TURN_SECS.includes(Number(o.turnSec)) ? Number(o.turnSec) : 45,
-      cards: DECKS.includes(Number(o.cards)) ? Number(o.cards) : 30,
+      turnSec: TURN_SECS.includes(Number(o.turnSec)) ? Number(o.turnSec) : DEFAULTS.turnSec,
+      cards: DECKS.includes(Number(o.cards)) ? Number(o.cards) : DEFAULTS.cards,
       modes: modes.length ? modes : DEFAULTS.modes,
       same: o.same === true,
       categories: cleanCategories(o.categories),
@@ -54,27 +58,31 @@ export class MimesGame extends BaseGame {
     this.mine = customCards(options?.custom);
     this.onlyMine = options?.customOnly === true && this.mine.length >= 10;
     this.team = new Map();       // playerId → n° d'équipe
+    this.names = new Map();
     this._reset();
   }
 
   _reset() {
-    this.decks = []; this.pile = []; // une liste de cartes par manche
-    this.reserve = [];           // cartes neuves, pour remplacer celles qui ont été passées
+    this.deck = []; this.pile = [];
     this.roundIdx = 0;
+    this.turnNo = 0; this.turnsTotal = 0; // tours de la manche
     this.turnTeam = 0;
     this.nextIn = [];            // par équipe : rang du prochain joueur
-    this.actorId = null;
+    this.actorId = null; this.screenId = null;
     this.card = null; this.cardNo = 0;
     this.endsAt = null;
-    this.won = [];               // cartes trouvées pendant le tour
     this.scores = [];            // [équipe][manche]
-    this.lastTurn = null;
+    this.lastTurn = null;        // { team, roundIdx, actorId, list: [{ w, ok }] }
+    this.list = [];
   }
 
   // ───────── Équipes ─────────
   _members(t) { return this.playerIds.filter((id) => this.team.get(id) === t); }
   _teamCount() { return Math.min(this.options.teams, Math.max(2, Math.floor(this.playerIds.length / 2))); }
   _ready() { return Array.from({ length: this.teamsN }, (_, t) => this._members(t).length).every((n) => n >= 2); }
+  _here(id) { return this.room.players.get(id)?.connected !== false; }
+  /** Son téléphone ne peut pas servir : pas de téléphone, ou en veille. */
+  _noPhone(id) { const p = this.room.players.get(id); return !p || p.guest || p.connected === false; }
 
   start() {
     this.clearAllTimers();
@@ -92,22 +100,31 @@ export class MimesGame extends BaseGame {
     return best;
   }
 
+  get mode() { return this.options.modes[this.roundIdx]; }
+  get turnMs() { return (this.options.turnSec + (this.mode === 'mime' ? MIME_BONUS_SEC : 0)) * 1000; }
+
   // ───────── Déroulement ─────────
   _begin() {
-    // les cartes écrites par l'hôte passent en premier, puis le paquet est complété
-    const own = this.mine.map((w) => ({ w, c: 'perso', icon: '✍️' }));
-    const order = freshOrder(this.room, this.onlyMine ? [] : cardsFor(this.options.categories), own);
-    const { modes, cards, same } = this.options;
-    const per = cardsPerRound(cards, order.length, modes.length, same);
-    const picked = this.shuffle(order.slice(0, same ? per : per * modes.length));
-    this.reserve = same ? [] : order.slice(per * modes.length);
-    // trop peu de cartes pour toutes les manches : on repart du début du paquet
-    this.decks = modes.map((_, r) => (same ? picked : Array.from({ length: per }, (_, k) => picked[(r * per + k) % picked.length])));
     this.scores = Array.from({ length: this.teamsN }, () => this.options.modes.map(() => 0));
     this.nextIn = Array(this.teamsN).fill(0);
     this.roundIdx = 0;
     this.turnTeam = Math.floor(Math.random() * this.teamsN);
-    this.pile = this.shuffle(this.decks[0]);
+    if (this.options.same) this.deck = this._cards('decrire').slice(0, this.options.cards);
+    this._startRound();
+  }
+
+  _cards(mode) {
+    const own = this.mine.map((w) => ({ w, c: 'perso', icon: '✍️' }));
+    // les mêmes cartes servent aussi à mimer : on prend des cartes qui se miment
+    const base = this.onlyMine ? [] : cardsForMode(this.options.same && this.options.modes.includes('mime') ? 'mime' : mode, this.options.categories);
+    return freshOrder(this.room, base, own, { spread: !this.options.same });
+  }
+
+  _startRound() {
+    this.turnNo = 0;
+    // chacun joue une fois par manche ; l'équipe la moins nombreuse fait rejouer quelqu'un
+    this.turnsTotal = this.options.same ? 0 : Math.max(...Array.from({ length: this.teamsN }, (_, t) => this._members(t).length)) * this.teamsN;
+    this.pile = this.options.same ? this.shuffle(this.deck) : this._cards(this.mode);
     this._toReady();
   }
 
@@ -121,67 +138,72 @@ export class MimesGame extends BaseGame {
 
   _toReady() {
     this.clearAllTimers();
-    this.card = null; this.endsAt = null;
+    this.card = null; this.endsAt = null; this.screenId = null;
     if (!this._members(this.turnTeam).length) this._advanceTeam();
     const m = this._members(this.turnTeam);
     if (!m.length) return this._over();
-    const here = m.filter((id) => this.room.players.get(id)?.connected !== false);
-    const list = here.length ? here : m;
-    this.actorId = list[this.nextIn[this.turnTeam] % list.length];
+    this.actorId = m[this.nextIn[this.turnTeam] % m.length];
     this.setPhase('READY');
   }
 
-  _go() {
+  /** Qui peut lancer le tour : celui qui joue, ou, s'il n'a pas de téléphone sous la main, n'importe qui lui prête le sien. */
+  starters() { return this._noPhone(this.actorId) ? this.playerIds.filter((id) => !this._noPhone(id)) : [this.actorId]; }
+
+  /** Qui voit la carte et juge : les adversaires, et le téléphone qui affiche la carte. */
+  judges() {
+    const out = this.playerIds.filter((id) => this.team.get(id) !== this.turnTeam && !this.room.players.get(id)?.guest);
+    if (this.screenId && !out.includes(this.screenId)) out.push(this.screenId);
+    return out;
+  }
+
+  _go(pid) {
     this.nextIn[this.turnTeam] += 1;
-    this.won = [];
+    this.turnNo += 1;
+    this.screenId = pid;
+    this.list = [];
     this._draw();
-    this.endsAt = Date.now() + this.options.turnSec * 1000;
-    this.setTimer(this.options.turnSec * 1000, () => this._endTurn());
+    this.endsAt = Date.now() + this.turnMs;
+    this.setTimer(this.turnMs, () => this._endTurn());
     this.setPhase('TURN');
   }
 
-  _draw() { this.card = this.pile.shift() || null; this.cardNo += 1; if (this.card) markSeen(this.room, this.card.w); }
+  _draw() {
+    if (!this.pile.length && !this.options.same) this.pile = this._cards(this.mode);
+    this.card = this.pile.shift() || null;
+    this.cardNo += 1;
+    if (this.card) markSeen(this.room, this.card.w);
+  }
 
-  _found() {
-    this.won.push(this.card);
-    this.scores[this.turnTeam][this.roundIdx] += 1;
+  _mark(ok, fault = false) {
+    this.list.push({ w: this.card.w, ok, fault });
+    if (ok) this.scores[this.turnTeam][this.roundIdx] += 1;
+    else if (this.options.same) this.pile.push(this.card); // le paquet doit être fini : elle revient plus tard
+    this.room.broadcast('game:event', { type: ok ? 'found' : fault ? 'fault' : 'pass' });
     this._draw();
     if (!this.card) return this._endTurn();
     this.room.emitGameState();
   }
 
-  /** Carte vue mais pas trouvée : l'autre équipe la connaît déjà, on la remplace par une neuve. */
-  _instead(card) { return this.reserve.shift() || card; }
-
-  /** Carte passée ou faute. */
-  _back(fault) {
-    this.pile.push(this._instead(this.card));
-    this._draw();
-    if (fault) this.room.broadcast('game:event', { type: 'fault' });
-    this.room.emitGameState();
-  }
-
   _endTurn() {
     this.clearAllTimers();
-    if (this.card) { this.pile.push(this._instead(this.card)); this.pile = this.shuffle(this.pile); this.card = null; }
-    this.endsAt = null;
-    this.lastTurn = { team: this.turnTeam, actorId: this.actorId, words: this.won.map((c) => c.w) };
+    if (this.card) {
+      this.list.push({ w: this.card.w, ok: false, last: true });
+      if (this.options.same) this.pile = this.shuffle([...this.pile, this.card]);
+      this.card = null;
+    }
+    this.endsAt = null; this.screenId = null;
+    this.lastTurn = { team: this.turnTeam, roundIdx: this.roundIdx, actorId: this.actorId, list: this.list };
+    this.room.broadcast('game:event', { type: 'stop' });
     this._advanceTeam();
-    if (this.pile.length) return this._toReady();
+    if (this.options.same ? this.pile.length : this.turnNo < this.turnsTotal) return this._toReady();
     this.actorId = null;
     if (this.roundIdx + 1 >= this.options.modes.length) return this._over();
     this.setPhase('ROUND_END');
   }
 
-  _nextRound() {
-    this.roundIdx += 1;
-    this.pile = this.shuffle(this.decks[this.roundIdx]);
-    this._toReady();
-  }
-
   _over() {
     this.clearAllTimers();
-    this.card = null; this.endsAt = null; this.actorId = null;
+    this.card = null; this.endsAt = null; this.actorId = null; this.screenId = null;
     this.setPhase('GAME_OVER');
   }
 
@@ -189,47 +211,62 @@ export class MimesGame extends BaseGame {
   winningTeams() { const t = this.totals(); const max = Math.max(...t, 0); return max ? t.map((v, i) => (v === max ? i : -1)).filter((i) => i >= 0) : []; }
 
   // ───────── Arrivées / départs ─────────
-  onPlayerJoinedMidGame(id) { this.team.set(id, this._smallestTeam()); this.room.emitGameState(); }
+  onPlayerJoinedMidGame(id) { if (!this.team.has(id)) this.team.set(id, this._smallestTeam()); this.room.emitGameState(); }
 
   onPlayerLeft(id) {
     this.team.delete(id);
     if (['READY', 'TURN'].includes(this.phase)) {
       const alive = Array.from({ length: this.teamsN }, (_, t) => this._members(t).length).filter((n) => n >= 1).length;
-      if (alive < 2) return this._over();
+      if (alive < 2 || this.playerIds.length < 3) return this._over();
+      // une équipe réduite à une personne : quelqu'un de l'équipe la plus nombreuse la rejoint
+      for (let t = 0; t < this.teamsN; t++) {
+        if (this._members(t).length !== 1) continue;
+        const big = [...Array(this.teamsN).keys()].sort((a, b) => this._members(b).length - this._members(a).length)[0];
+        const move = this._members(big).filter((x) => x !== this.actorId);
+        if (this._members(big).length >= 3 && move.length) this.team.set(move.at(-1), t);
+      }
       if (id === this.actorId) return this.phase === 'TURN' ? this._endTurn() : this._toReady();
+      if (id === this.screenId) this.screenId = null;
     }
     this.room.emitGameState();
   }
 
   // ───────── Actions ─────────
   handleAction(pid, type, payload) {
-    const isHost = pid === this.room.hostId;
-    const isActor = pid === this.actorId;
+    const lead = this.room.canLead(pid);
+    const judge = () => this.phase === 'TURN' && payload?.no === this.cardNo && this.judges().includes(pid); // no : évite les doubles appuis
     switch (type) {
       case 'joinTeam': {
-        const t = parseInt(payload?.team, 10);
+        const t = parseInt(payload?.team, 10); const who = payload?.id && this.room.players.get(payload.id)?.guest ? payload.id : pid;
         if (this.phase !== 'TEAMS' || !(t >= 0 && t < this.teamsN)) return undefined;
-        this.team.set(pid, t);
+        this.team.set(who, t);
         return this.room.emitGameState();
       }
-      case 'shuffle': if (isHost && this.phase === 'TEAMS') { this._shuffleTeams(); this.room.emitGameState(); } return undefined;
+      case 'shuffle': if (lead && this.phase === 'TEAMS') { this._shuffleTeams(); this.room.emitGameState(); } return undefined;
       case 'begin':
-        if (!isHost || this.phase !== 'TEAMS') return undefined;
+        if (!lead || this.phase !== 'TEAMS') return undefined;
         if (!this._ready()) return this.room.emitToPlayer(pid, 'error', { code: 'TEAMS', message: 'Il faut au moins deux joueurs par équipe.' });
         return this._begin();
-      case 'go': if (this.phase === 'READY' && isActor) this._go(); return undefined;
-      // cardNo évite qu'un double appui valide deux cartes
-      case 'found': if (this.phase === 'TURN' && isActor && payload?.no === this.cardNo) this._found(); return undefined;
-      case 'pass': if (this.phase === 'TURN' && isActor && payload?.no === this.cardNo) this._back(false); return undefined;
-      case 'fault': if (this.phase === 'TURN' && this.team.get(pid) !== this.turnTeam && payload?.no === this.cardNo) this._back(true); return undefined;
-      case 'skip':
-        if (!isHost) return undefined;
-        if (this.phase === 'READY') { this.nextIn[this.turnTeam] += 1; this._advanceTeam(); return this._toReady(); }
+      case 'go': if (this.phase === 'READY' && this.starters().includes(pid)) this._go(pid); return undefined;
+      case 'found': if (judge()) this._mark(true); return undefined;
+      case 'pass': if (judge()) this._mark(false); return undefined;
+      case 'fault': if (judge()) this._mark(false, true); return undefined;
+      case 'fix': { // carte mal comptée : on corrige après le tour
+        const l = this.lastTurn; const e = !['TEAMS', 'TURN'].includes(this.phase) && l?.list[payload?.i];
+        if (!e) return undefined;
+        e.ok = !e.ok;
+        this.scores[l.team][l.roundIdx] += e.ok ? 1 : -1;
+        return this.room.emitGameState();
+      }
+      case 'skip': // un autre joueur de l'équipe prend la place
+        if (!lead) return undefined;
+        if (this.phase === 'READY') { this.nextIn[this.turnTeam] += 1; return this._toReady(); }
         if (this.phase === 'TURN') return this._endTurn();
         return undefined;
-      case 'next': if (isHost && this.phase === 'ROUND_END') this._nextRound(); return undefined;
-      case 'restart': if (isHost && this.phase === 'GAME_OVER') this.start(); return undefined;
-      case 'endGame': if (!isHost) return undefined; this.cleanup(); return this.room.endGame({ game: 'mimes' });
+      case 'next': if (lead && this.phase === 'ROUND_END') { this.roundIdx += 1; this._startRound(); } return undefined;
+      case 'finish': if (lead && ['READY', 'ROUND_END'].includes(this.phase)) this._over(); return undefined;
+      case 'restart': if (lead && this.phase === 'GAME_OVER') this.start(); return undefined;
+      case 'endGame': if (!lead) return undefined; this.cleanup(); return this.room.endGame({ game: 'mimes' });
       default: return undefined;
     }
   }
@@ -242,15 +279,16 @@ export class MimesGame extends BaseGame {
       serverNow: Date.now(),
       modes: this.options.modes.map((m) => MODES[m]),
       roundIdx: this.roundIdx,
-      players: this.playerIds.map((id) => { const p = this.room.players.get(id); return { id, pseudo: p.pseudo, avatar: p.avatar, connected: p.connected, team: this.team.get(id) ?? null }; }),
+      turnNo: this.turnNo, turnsTotal: this.turnsTotal, turnMs: this.turnMs,
+      players: this.playerIds.map((id) => { const p = this.room.players.get(id); return { id, pseudo: p.pseudo, avatar: p.avatar, connected: p.connected, guest: !!p.guest, team: this.team.get(id) ?? null }; }),
       teams: Array.from({ length: this.teamsN }, (_, t) => ({ color: COLORS[t], rounds: this.scores[t] || [], total: (this.scores[t] || []).reduce((a, b) => a + b, 0) })),
       ready: this._ready(),
       turnTeam: this.turnTeam,
-      actorId: this.actorId,
+      actorId: this.actorId, screenId: this.screenId,
+      starters: this.phase === 'READY' ? this.starters() : [],
       endsAt: this.endsAt,
-      left: this.pile.length + (this.card ? 1 : 0),
-      total: this.decks[this.roundIdx]?.length || 0,
-      found: this.phase === 'TURN' ? this.won.map((c) => c.w) : [],
+      left: this.options.same ? this.pile.length + (this.card ? 1 : 0) : null,
+      found: this.phase === 'TURN' ? this.list.filter((c) => c.ok).map((c) => c.w) : [],
       cardNo: this.cardNo,
       lastTurn: this.lastTurn,
       winners: this.phase === 'GAME_OVER' ? this.winningTeams() : null,
@@ -259,7 +297,7 @@ export class MimesGame extends BaseGame {
 
   getPrivateStateFor(pid) {
     const team = this.team.get(pid) ?? null;
-    const sees = this.phase === 'TURN' && (pid === this.actorId || (team !== null && team !== this.turnTeam));
-    return { team, card: sees ? this.card : null };
+    const judge = this.phase === 'TURN' && team !== null && this.judges().includes(pid);
+    return { team, judge, card: judge || (this.phase === 'TURN' && pid === this.actorId) ? this.card : null };
   }
 }

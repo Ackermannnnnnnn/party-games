@@ -5,6 +5,7 @@ import { api } from '../../hooks/useSocket.js';
 import { playBonus, playSuccess } from '../../hooks/useSounds.js';
 import Avatar from '../../components/Avatar.jsx';
 import { formatTemp, scoreIcon, tempColor } from './scale.js';
+import { canLead } from '../../lib/lead.js';
 
 function ProgressBar({ progress, compact = false }) {
   if (progress == null) return <span className="text-slate-600 text-xs">—</span>;
@@ -161,7 +162,7 @@ export default function CemantixGame() {
   const { gameState, room, playerId } = useGameStore();
   const state = gameState?.public;
   const priv = gameState?.private || {};
-  const isHost = playerId === room.hostId;
+  const isHost = canLead(room, playerId);
   const [text, setText] = useState('');
   const inputRef = useRef(null);
   const lastFeedbackAt = useRef(null);

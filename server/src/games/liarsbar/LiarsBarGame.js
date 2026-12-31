@@ -302,7 +302,7 @@ export class LiarsBarGame extends BaseGame {
 
   // ───────── Actions ─────────
   handleAction(playerId, type, payload) {
-    const isHost = playerId === this.room.hostId;
+    const isHost = this.room.canLead(playerId);
     switch (type) {
       case 'play': {
         if (this.phase !== PH.TURN || this.currentId !== playerId) return this._error(playerId, 'NOT_YOUR_TURN', "Ce n'est pas ton tour.");

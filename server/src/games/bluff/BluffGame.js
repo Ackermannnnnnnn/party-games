@@ -102,6 +102,7 @@ export class BluffGame extends TableGame {
   }
 
   onPlayerLeft() { this._check(); }
+  onPresence() { this._check(); }
 
   handleAction(pid, type, payload) {
     if (this.common(pid, type)) return;

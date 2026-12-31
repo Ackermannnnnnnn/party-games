@@ -87,9 +87,24 @@ export class CodenamesGame extends BaseGame {
     this.room.emitGameState();
   }
 
+  /** Après un départ : un agent remplace le maître-espion, une équipe nombreuse prête quelqu'un. Faux si c'est impossible. */
+  _repairTeams() {
+    for (const t of TEAMS) {
+      const size = (x) => this._agentsOf(x).length + (this._spyOf(x) ? 1 : 0);
+      if (size(t) < 2 && size(other(t)) >= 3) { const id = this._agentsOf(other(t)).at(-1); if (id) this.members.set(id, { team: t, role: 'agent' }); }
+      if (!this._spyOf(t) && this._agentsOf(t).length >= 2) this.members.get(this._agentsOf(t)[0]).role = 'spy';
+    }
+    return this._teamsReady();
+  }
+
   onPlayerLeft(playerId) {
-    // Les rôles restent : si un maître-espion part, un coéquipier peut reprendre sa place
     this.points?.delete(playerId);
+    this.members.delete(playerId);
+    if (this.phase === PHASES.PLAYING && !this._repairTeams()) {
+      this.clearAllTimers();
+      this.room.broadcast('room:notice', { code: 'TEAMS', message: 'Il manque du monde dans une équipe : refaites les équipes.' });
+      return this.setPhase(PHASES.TEAMS);
+    }
     if (this.phase === PHASES.PLAYING && this.turn) {
       const team = this.turn.team;
       const noAgentLeft = this.turn.stage === 'GUESS' && this._agentsOf(team).length === 0;
@@ -149,7 +164,7 @@ export class CodenamesGame extends BaseGame {
   // ───────── Actions ─────────
   handleAction(playerId, type, payload) {
     this._ensureMember(playerId);
-    const isHost = playerId === this.room.hostId;
+    const isHost = this.room.canLead(playerId);
     switch (type) {
       case 'joinTeam':        return this._onJoinTeam(playerId, payload);
       case 'randomTeams':     return isHost ? this._onRandomTeams() : this._notHost(playerId);

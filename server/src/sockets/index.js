@@ -13,6 +13,7 @@ const KICK_BAN_MS = 10 * 60 * 1000;
 /** Temps laissé à un joueur déconnecté pour revenir (écran verrouillé, réseau qui saute…). */
 const RECONNECT_GRACE_MS = Number(process.env.RECONNECT_GRACE_MS) || 2 * 60_000;
 /** Si l'hôte reste déconnecté aussi longtemps, quelqu'un d'autre devient hôte. */
+const PRESENCE_MS = 8_000;
 const HOST_HANDOVER_MS = Number(process.env.HOST_HANDOVER_MS) || 45_000;
 
 /**
@@ -230,6 +231,25 @@ export function registerSocketHandlers(io, socket) {
     room.setTogether(parsed.on);
   });
 
+  // Joueurs sans téléphone (réunis) : on se prête un téléphone quand vient leur tour
+  on('room:addGuest', (data) => {
+    const parsed = validate(socket, schemas.guestAdd, data);
+    if (!parsed) return;
+    const { room, player } = _getContext(socket);
+    if (!room || !player) return socket.emit('error', { code: 'NOT_IN_ROOM' });
+    if (!room.together || !room.canLead(player.id)) return socket.emit('error', { code: 'NOT_HOST' });
+    const norm = parsed.pseudo.toLowerCase();
+    if ([...room.players.values(), ...room.guests.values()].some((p) => p.pseudo.trim().toLowerCase() === norm)) return socket.emit('error', { code: 'PSEUDO_TAKEN', message: 'Ce prénom est déjà pris.' });
+    if (!room.addGuest(parsed.pseudo)) socket.emit('error', { code: 'ROOM_FULL', message: 'Trop de joueurs sans téléphone.' });
+  });
+
+  on('room:removeGuest', (data) => {
+    const parsed = validate(socket, schemas.guestRemove, data);
+    if (!parsed) return;
+    const { room, player } = _getContext(socket);
+    if (room && player && room.canLead(player.id)) room.removeGuest(parsed.id);
+  });
+
   // Écran (télé, PC) : affiche la room sans être un joueur
   const attachScreen = (room) => {
     _leaveScreen(socket);
@@ -307,7 +327,7 @@ export function registerSocketHandlers(io, socket) {
     const gameId = parsed.gameId || 'imposter';
     const GameClass = getGameClass(gameId);
     if (!GameClass) return socket.emit('error', { code: 'UNKNOWN_GAME' });
-    const connectedCount = [...room.players.values()].filter((p) => p.connected).length;
+    const connectedCount = room.humans().filter((p) => p.connected).length + (GameClass.guests ? room.guests.size : 0);
     if (connectedCount < GameClass.minPlayers) {
       return socket.emit('error', { code: 'NOT_ENOUGH_PLAYERS', message: `Minimum ${GameClass.minPlayers} joueurs connectés.` });
     }
@@ -319,6 +339,7 @@ export function registerSocketHandlers(io, socket) {
         return socket.emit('error', { code: 'CLIENT_OUTDATED', message: `${old.map((p) => p.pseudo).join(', ')} ${old.length > 1 ? 'ont' : 'a'} une ancienne version du jeu : recharge la page (F5) puis relance.` });
       }
     }
+    if (GameClass.inPerson && !room.together) room.setTogether(true); // ces jeux ne se jouent que dans la même pièce
     room.startGame(GameClass, parsed.options);
   });
 
@@ -329,7 +350,7 @@ export function registerSocketHandlers(io, socket) {
     if (!room || !player) return socket.emit('error', { code: 'NOT_IN_ROOM' });
     if (!room.gameInstance) return socket.emit('error', { code: 'NO_GAME' });
     try {
-      room.gameInstance.handleAction(player.id, parsed.type, parsed.payload);
+      room.act(player.id, parsed.type, parsed.payload);
     } catch (e) {
       logger.error({ room: room.code, game: room.gameId, type: parsed.type, err: e?.stack || String(e) }, 'Game action error');
       socket.emit('error', { code: 'SERVER_ERROR', message: 'Action impossible pour le moment, réessaie.' });
@@ -370,24 +391,31 @@ export function registerSocketHandlers(io, socket) {
     const since = Date.now();
     player.disconnectedAt = since;
     room.emitRoomState(); // immédiat : montre "déconnecté"
+    // s'il ne revient pas tout de suite, la partie ne l'attend plus
+    setTimeout(() => { if (!player.connected && player.disconnectedAt === since) _presence(room, player.id); }, PRESENCE_MS);
 
     // L'hôte ne revient pas vite : on passe la main pour que la partie ne bloque pas
     setTimeout(() => {
       if (!player.connected && player.disconnectedAt === since && room.hostId === player.id && room.players.get(player.id) === player) {
-        if ([...room.players.values()].some((p) => p.connected)) room.transferHost(player.id);
+        if (room.humans().some((p) => p.connected)) room.transferHost(player.id);
       }
     }, HOST_HANDOVER_MS);
 
     // Après le délai de grâce, le joueur quitte vraiment la room
-    setTimeout(() => {
-      if (!player.connected && player.disconnectedAt === since && room.players.get(player.id) === player) {
-        _removePlayer(room, player.id);
-      }
-    }, RECONNECT_GRACE_MS);
+    const check = () => {
+      if (player.connected || player.disconnectedAt !== since || room.players.get(player.id) !== player) return;
+      const wait = room.graceMs(RECONNECT_GRACE_MS) - (Date.now() - since);
+      if (wait > 0) setTimeout(check, Math.min(wait, 60_000)); else _removePlayer(room, player.id);
+    };
+    setTimeout(check, RECONNECT_GRACE_MS);
   });
 }
 
 // ───────── Helpers ─────────
+function _presence(room, playerId) {
+  try { room.gameInstance?.onPresence(playerId); } catch (e) { logger.error({ room: room.code, err: e?.stack || String(e) }, 'onPresence failed'); }
+}
+
 function _attachSocketToRoom(socket, room, player) {
   socket.data.roomCode = room.code;
   socket.data.playerId = player.id;
@@ -419,6 +447,16 @@ function _joinRoom(socket, room, parsed, avatar) {
     room.emitRoomState();
     room.emitGameStateTo(existing.id);
     logger.info({ room: room.code, pseudo: existing.pseudo }, 'Player reconnected by pseudo');
+    return;
+  }
+  // Ajouté comme joueur sans téléphone : il reprend sa place avec le sien
+  const guest = room.claimGuest(parsed.pseudo, socket.id);
+  if (guest) {
+    if (avatar) guest.avatar = avatar;
+    _attachSocketToRoom(socket, room, guest);
+    socket.emit('room:joined', { code: room.code, playerId: guest.id, reconnected: !!room.gameInstance });
+    room.emitRoomState();
+    if (room.gameInstance) room.emitGameState();
     return;
   }
   // 2) Pseudo déjà pris par quelqu'un de connecté -> refus
@@ -464,7 +502,7 @@ function _leaveRoom(socket) {
 /** Retire définitivement un joueur : l'hôte passe la main, le jeu continue sans lui. */
 function _removePlayer(room, playerId) {
   const wasHost = room.removePlayer(playerId);
-  if (room.players.size === 0) {
+  if (room.humans().length === 0) {
     try { room.gameInstance?.cleanup?.(); } catch {}
     room.gameInstance = null;
     room.gameId = null;

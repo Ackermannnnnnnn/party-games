@@ -178,6 +178,8 @@ export class QuizGame extends BaseGame {
     return this.playerIds.filter((id) => this.room.players.get(id)?.connected && this._alive(id));
   }
 
+  onPresence() { if (this.phase === PHASES.QUESTION) this._checkAllAnswered(); }
+
   _checkAllAnswered() {
     const expected = this._expected();
     if (this.phase === PHASES.QUESTION && expected.length > 0 && expected.every((id) => this.answers.has(id))) {
@@ -289,7 +291,7 @@ export class QuizGame extends BaseGame {
 
   // ───────── Actions ─────────
   handleAction(playerId, type, payload) {
-    const isHost = playerId === this.room.hostId;
+    const isHost = this.room.canLead(playerId);
     switch (type) {
       case 'answer': return this._onAnswer(playerId, payload);
       case 'joker': return this._onJoker(playerId, payload);

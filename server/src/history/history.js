@@ -54,7 +54,8 @@ function humanize(value, names, depth = 0) {
   if (depth > 8 || value == null) return value;
   if (typeof value === 'string') {
     if (value.startsWith('data:')) return '[image]';
-    return names.get(value) ?? (value.length > 400 ? `${value.slice(0, 400)}…` : value);
+    const text = names.get(value) ?? [...names].reduce((s, [id, n]) => (id.length >= 8 && s.includes(id) ? s.replaceAll(id, n || '?') : s), value);
+    return text.length > 400 ? `${text.slice(0, 400)}…` : text;
   }
   if (Array.isArray(value)) return value.slice(0, 120).map((v) => humanize(v, names, depth + 1));
   if (typeof value === 'object') {

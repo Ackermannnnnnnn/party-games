@@ -8,7 +8,7 @@ import { TableGame } from '../kit/TableGame.js';
  */
 const TURN_SECS = [0, 30, 45, 60];
 const REVEAL_MS = 14_000;
-const DEFAULTS = { dice: 5, turnSec: 45, wild: true, exact: true };
+const DEFAULTS = { dice: 0, turnSec: 45, wild: true, exact: true };
 
 /** Nombre minimum pour annoncer la valeur `face` après l'annonce `last`. */
 export function minCount(last, face, wild) {
@@ -20,6 +20,9 @@ export function minCount(last, face, wild) {
 }
 
 export const countFace = (all, face, wild) => all.filter((d) => d === face || (wild && face !== 1 && d === 1)).length;
+
+/** À beaucoup, 5 dés chacun font durer la partie une demi-heure. */
+export const autoDice = (n) => (n <= 3 ? 5 : n <= 5 ? 4 : 3);
 
 export class DesGame extends TableGame {
   static id = 'des';
@@ -33,7 +36,7 @@ export class DesGame extends TableGame {
     super(room, options);
     const o = { ...DEFAULTS, ...(options || {}) };
     this.options = {
-      dice: Math.max(2, Math.min(6, parseInt(o.dice, 10) || 5)),
+      dice: parseInt(o.dice, 10) ? Math.max(2, Math.min(6, parseInt(o.dice, 10))) : 0, // 0 : selon le nombre de joueurs
       turnSec: TURN_SECS.includes(Number(o.turnSec)) ? Number(o.turnSec) : 45,
       wild: o.wild !== false,
       exact: o.exact !== false,
@@ -48,7 +51,8 @@ export class DesGame extends TableGame {
     this._clear();
     this.order = this.shuffle(this.here()).slice(0, DesGame.maxPlayers);
     for (const id of [...this.names.keys()]) if (!this.order.includes(id)) { this.names.delete(id); this.scores.delete(id); }
-    for (const id of this.order) this.count.set(id, this.options.dice);
+    this.startDice = this.options.dice || autoDice(this.order.length);
+    for (const id of this.order) this.count.set(id, this.startDice);
     this._roll(this.order[0]);
   }
 
@@ -102,7 +106,7 @@ export class DesGame extends TableGame {
     const real = countFace(all, this.bid.face, this.options.wild);
     let loser; let gain = null;
     if (exact) {
-      if (real === this.bid.count) { loser = null; if (this.count.get(pid) < this.options.dice) { gain = pid; } } else loser = pid;
+      if (real === this.bid.count) { loser = null; if (this.count.get(pid) < this.startDice) { gain = pid; } } else loser = pid;
     } else loser = real >= this.bid.count ? pid : this.bid.id;
     if (loser) this.count.set(loser, this.count.get(loser) - 1);
     if (gain) this.count.set(gain, this.count.get(gain) + 1);

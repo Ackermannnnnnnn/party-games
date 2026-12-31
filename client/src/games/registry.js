@@ -158,10 +158,11 @@ export const GAMES = {
   },
   quisuisje: {
     id: 'quisuisje',
+    guests: true,
     label: 'Qui suis-je ?',
     icon: '🏷️',
-    description: 'En équipes : une carte sur le front, tu poses les questions et ton coéquipier ne répond que par oui ou non.',
-    together: 'La carte s\'affiche sur le téléphone posé sur ton front, les questions se posent à voix haute.',
+    description: 'En équipes : tout le monde voit ta carte sauf toi, et ton coéquipier ne répond que par oui ou non.',
+    together: 'On parle, on n\'appuie qu\'une fois : quand quelqu\'un a trouvé. Des indices tombent si ça bloque.',
     minPlayers: 4,
     Component: QuiSuisJeGame,
     OptionsComp: QuiSuisJeOptions,
@@ -178,9 +179,11 @@ export const GAMES = {
   },
   mimes: {
     id: 'mimes',
+    guests: true,
     label: 'Mimes et mots',
     icon: '🙆',
     description: 'En équipes et contre la montre : décrire, puis un seul mot, puis mimer.',
+    together: 'Celui qui mime garde les mains libres : les adversaires valident sur leur téléphone.',
     minPlayers: 4,
     inPerson: true,
     Component: MimesGame,
@@ -188,6 +191,7 @@ export const GAMES = {
   },
   front: {
     id: 'front',
+    guests: true,
     label: 'Sur le front',
     icon: '🤳',
     description: 'Le téléphone sur le front, les autres te font deviner le mot affiché.',
@@ -198,6 +202,7 @@ export const GAMES = {
   },
   verite: {
     id: 'verite',
+    guests: true,
     label: 'Action ou vérité',
     icon: '🍾',
     description: 'Le hasard désigne un joueur : action ou vérité ? Trois ambiances, de la famille à la gêne.',

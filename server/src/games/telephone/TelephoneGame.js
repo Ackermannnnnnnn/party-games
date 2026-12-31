@@ -209,6 +209,8 @@ export class TelephoneGame extends BaseGame {
     else this._startStep();
   }
 
+  onPresence() { this._checkAllDone(); }
+
   _checkAllDone() {
     if (this.phase === PHASES.ALBUM) return;
     const required = this._requiredIds();
@@ -253,7 +255,7 @@ export class TelephoneGame extends BaseGame {
   handleAction(playerId, type, payload) {
     const hostOnly = ['forceNext', 'albumNext', 'albumGoto', 'restart', 'endGame'];
     if (hostOnly.includes(type)) {
-      if (playerId !== this.room.hostId) return this._error(playerId, 'NOT_HOST', "Seul l'hôte peut faire ça.");
+      if (!this.room.canLead(playerId)) return this._error(playerId, 'NOT_HOST', "Seul l'hôte peut faire ça.");
     } else if (this.isSpectator(playerId)) {
       return this._error(playerId, 'SPECTATOR', 'Tu es spectateur, attends la prochaine partie.');
     }

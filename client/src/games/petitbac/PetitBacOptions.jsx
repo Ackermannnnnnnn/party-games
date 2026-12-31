@@ -202,7 +202,7 @@ export default function PetitBacOptions({ playerCount, onStart }) {
                   onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addCustom(); } }}
                   placeholder="Ex: Personnage de manga, Boisson…"
                   maxLength={30}
-                  className="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm outline-none focus:border-brand"
+                  className="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm outline-none focus:border-brand"
                 />
                 <button onClick={addCustom} disabled={!newCustom.trim()} className="btn btn-ghost text-sm px-3 py-2 disabled:opacity-50">
                   + Ajouter

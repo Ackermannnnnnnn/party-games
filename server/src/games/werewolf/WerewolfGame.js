@@ -554,6 +554,12 @@ export class WerewolfGame extends BaseGame {
     this._setTimed('EXECUTION', MS.EXECUTION, () => this._aftermath(() => this._beginNight()));
   }
 
+  onPresence() {
+    if (this.phase === 'DEAL') this._checkAllReady();
+    else if (this.phase === 'DEBATE' || this.phase === 'RUNOFF') this._checkAllVoted();
+    this.room.emitGameState();
+  }
+
   _checkAllVoted() {
     const voters = [...this.alive].filter((id) => this._canVote(id) && this.room.players.get(id)?.connected !== false);
     const all = voters.length > 0 && voters.every((id) => this.votes.has(id));
@@ -596,7 +602,7 @@ export class WerewolfGame extends BaseGame {
 
   // ───────── Actions ─────────
   handleAction(playerId, type, payload = {}) {
-    const isHost = playerId === this.room.hostId;
+    const isHost = this.room.canLead(playerId);
     switch (type) {
       case 'ready':       return this._onReady(playerId);
       case 'cupid':       return this._onCupid(playerId, payload);
@@ -615,7 +621,7 @@ export class WerewolfGame extends BaseGame {
       case 'mayorVote':   return this._onMayorVote(playerId, payload);
       case 'vote':        return this._onVote(playerId, payload);
       case 'tiebreak':    return this._onTiebreak(playerId, payload);
-      case 'skip':        return isHost ? this._onSkip() : this._notHost(playerId);
+      case 'skip':        return isHost && (playerId === this.room.hostId || !['DEBATE', 'RUNOFF'].includes(this.phase)) ? this._onSkip() : this._notHost(playerId);
       case 'restart':     return isHost ? (this.phase === 'GAME_OVER' && this.start()) : this._notHost(playerId);
       case 'endGame':
         if (!isHost) return this._notHost(playerId);

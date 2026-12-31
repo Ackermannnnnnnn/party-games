@@ -4,6 +4,7 @@ import { useSounds } from '../../hooks/useSounds.js';
 import { api } from '../../hooks/useSocket.js';
 import { motion, AnimatePresence } from 'framer-motion';
 import Avatar from '../../components/Avatar.jsx';
+import { canLead } from '../../lib/lead.js';
 
 const REVEAL_DELAY_MS = 1400;
 const INITIAL_DELAY_MS = 1000;
@@ -12,7 +13,7 @@ export default function PhasePodium() {
   const { gameState, room, playerId } = useGameStore();
   const { play } = useSounds();
   const p = gameState?.public || {};
-  const isHost = playerId === room.hostId;
+  const isHost = canLead(room, playerId);
   const [showRecap, setShowRecap] = useState(false);
   const isHardcore = !!p.options?.hardcoreMode;
   const isBR = !!p.options?.battleRoyaleMode;

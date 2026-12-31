@@ -98,6 +98,7 @@ export function Night({ ctx }) {
   );
   if (!mine) {
     if (ghost) return <GhostNight ctx={ctx} />;
+    if (ctx.together && alive && !priv.screen && !priv.spectator) return <Decoy ctx={ctx} />;
     return <Sleep s={s} />;
   }
   switch (step) {
@@ -113,6 +114,22 @@ export function Night({ ctx }) {
     case 'PIPER': return <Piper ctx={ctx} />;
     default: return <Sleep s={s} />;
   }
+}
+
+/** Réunis : si seuls les loups touchaient leur écran, on les verrait. Tout le monde a donc la même chose à faire. */
+function Decoy({ ctx }) {
+  const { s, playerId, name } = ctx; // rien de secret ici : le voisin peut voir l'écran
+  const [sel, toggle] = useStepSelection(s);
+  return (
+    <div className="space-y-3">
+      <div className="text-center mb-2">
+        <p className="lg-title text-xl sm:text-2xl">🌙 Le village dort</p>
+        <p className="text-sm text-slate-300 mt-1 max-w-md mx-auto">Touche ceux que tu soupçonnes. Tout le monde le fait en même temps : personne ne peut voir qui joue vraiment cette nuit.</p>
+      </div>
+      <Village players={s.players} meId={playerId} known={{}} tags={{}} canPick={(p) => p.alive && p.id !== playerId} picked={sel} onPick={toggle}
+        center={<Campfire icon="🌙" label={sel[0] ? `Tu soupçonnes ${name(sel[0])}` : 'Qui te paraît louche ?'} />} />
+    </div>
+  );
 }
 
 function useStepSelection(s, max = 1) {

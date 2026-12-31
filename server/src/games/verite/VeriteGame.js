@@ -17,6 +17,7 @@ export class VeriteGame extends BaseGame {
   static label = 'Action ou vérité';
   static minPlayers = 2;
   static maxPlayers = 20;
+  static guests = true;
 
   static getOptionsManifest() { return { defaults: DEFAULTS, levels: LEVELS, turns: TURNS }; }
 
@@ -111,7 +112,7 @@ export class VeriteGame extends BaseGame {
   }
 
   handleAction(pid, type, payload) {
-    const isHost = pid === this.room.hostId;
+    const isHost = this.room.canLead(pid);
     const mine = pid === this.playerId;
     switch (type) {
       case 'choose': {

@@ -5,6 +5,7 @@ import { api } from '../../hooks/useSocket.js';
 import Avatar, { AvatarFace } from '../../components/Avatar.jsx';
 import { getAvatar } from '../../data/avatars.js';
 import { MODES, ANSWER_LABEL, ANSWER_STYLE } from './data.js';
+import { canLead } from '../../lib/lead.js';
 
 const charName = (id) => getAvatar(id)?.label || id;
 const send = (type, payload) => api.gameAction(type, payload);
@@ -16,7 +17,7 @@ export default function WhoIsItGame() {
   const p = gameState?.public;
   const priv = gameState?.private || {};
   if (!p) return null;
-  const isHost = playerId === room?.hostId;
+  const isHost = canLead(room, playerId);
   const ctx = { p, priv, playerId, isHost, person: (id) => p.players.find((x) => x.id === id) || { pseudo: '?' } };
   const mode = MODES.find((m) => m.id === p.mode);
 

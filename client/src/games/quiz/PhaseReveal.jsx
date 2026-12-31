@@ -4,13 +4,14 @@ import { api } from '../../hooks/useSocket.js';
 import Avatar from '../../components/Avatar.jsx';
 import { SHAPES, TimeBar } from './QuizGame.jsx';
 import { QuestionHeader } from './PhaseQuestion.jsx';
+import { canLead } from '../../lib/lead.js';
 
 export default function PhaseReveal() {
   const { gameState, room, playerId } = useGameStore();
   const p = gameState?.public || {};
   const r = p.reveal || {};
   const hardcore = !!p.options?.hardcoreMode;
-  const isHost = playerId === room.hostId;
+  const isHost = canLead(room, playerId);
   const mine = r.perPlayer?.[playerId];
   const total = Math.max(1, (r.counts || []).reduce((a, b) => a + b, 0));
   const pickers = (i) => Object.entries(r.perPlayer || {}).filter(([, v]) => v.answered && v.value === i).map(([id]) => (p.leaderboard || []).find((x) => x.playerId === id)).filter(Boolean);

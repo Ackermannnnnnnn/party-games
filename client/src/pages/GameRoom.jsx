@@ -10,6 +10,7 @@ import Avatar from '../components/Avatar.jsx';
 import InvitePanel from '../components/InvitePanel.jsx';
 import { FILTERS } from '../games/library.js';
 import TogetherCard from '../components/TogetherCard.jsx';
+import { useWakeLock } from '../hooks/useWakeLock.js';
 import MatchProgress from '../components/MatchProgress.jsx';
 import { PartyBar, PartyBoard, PartyBuilder } from '../components/Party.jsx';
 
@@ -18,11 +19,16 @@ export default function GameRoom() {
   const { room, playerId, gameState, resetRoom, connected } = useGameStore();
   const [inviting, setInviting] = useState(false);
   const [mobileTab, setMobileTab] = useState('game');
+  // un téléphone qui se verrouille perd la partie : on garde l'écran allumé
+  useWakeLock(!!room && (!!gameState || !!room.together));
 
   if (!room) return <JoinFromLink />;
 
   const isHost = playerId === room.hostId;
   const inGame = !!gameState;
+  // dans la même pièce, pas besoin de chat : toute la place est pour le jeu
+  const compact = inGame && !!room.together;
+  const tab = compact ? 'game' : mobileTab;
   const ActiveGame = inGame ? getGame(room.gameId)?.Component : null;
 
   const leave = () => {
@@ -37,7 +43,7 @@ export default function GameRoom() {
   return (
     <div className="mt-2 sm:mt-4 lg:grid lg:grid-cols-[1fr_300px] lg:gap-4">
       {/* Bandeau de la room : code à partager, joueurs, quitter */}
-      <div className="card !py-3 !px-3 sm:!px-4 flex items-center gap-2 sm:gap-3 mb-3 lg:mb-4 lg:col-span-2">
+      <div className={`${compact ? 'px-1 lg:card lg:!py-3' : 'card !py-3 !px-3'} sm:!px-4 flex items-center gap-2 sm:gap-3 mb-3 lg:mb-4 lg:col-span-2`}>
         <button onClick={() => setInviting(true)} className="ticket group" style={{ minHeight: 0 }} title="Inviter : QR code et lien">
           <span className="ticket-code text-xl sm:text-2xl">{room.code}</span>
           <span className="rounded-lg bg-black/10 px-2 py-1 text-xs font-semibold group-hover:bg-black/15 transition">
@@ -78,7 +84,7 @@ export default function GameRoom() {
       <MatchProgress />
 
       {/* Tabs mobile */}
-      <div className="flex gap-1 p-1 mb-3 rounded-xl bg-white/[0.04] ring-1 ring-white/[0.06] lg:hidden" role="tablist">
+      <div className={`${compact ? 'hidden' : 'flex'} gap-1 p-1 mb-3 rounded-xl bg-white/[0.04] ring-1 ring-white/[0.06] lg:hidden`} role="tablist">
         <TabBtn active={mobileTab === 'game'} onClick={() => setMobileTab('game')}>
           {inGame ? 'Partie' : 'Salle d\'attente'}
         </TabBtn>
@@ -88,7 +94,7 @@ export default function GameRoom() {
       </div>
 
       {/* Zone principale */}
-      <div className={`space-y-3 sm:space-y-4 ${mobileTab === 'game' ? '' : 'hidden'} lg:block`}>
+      <div className={`space-y-3 sm:space-y-4 ${tab === 'game' ? '' : 'hidden'} lg:block`}>
         {!inGame && <Lobby room={room} isHost={isHost} />}
         {inGame && ActiveGame && <ActiveGame />}
         {inGame && !ActiveGame && (
@@ -99,7 +105,7 @@ export default function GameRoom() {
       </div>
 
       {/* Sidebar */}
-      <aside className={`space-y-3 sm:space-y-4 ${mobileTab === 'chat' ? '' : 'hidden'} lg:block lg:max-h-[calc(100vh-180px)] lg:flex lg:flex-col lg:sticky lg:top-20`}>
+      <aside className={`space-y-3 sm:space-y-4 ${tab === 'chat' ? '' : 'hidden'} lg:block lg:max-h-[calc(100vh-180px)] lg:flex lg:flex-col lg:sticky lg:top-20`}>
         <div className="card !p-4">
           <h3 className="panel-title mb-3">Joueurs <span className="text-slate-500 font-sans font-medium text-sm">{room.players.length}</span></h3>
           <PlayerList />
@@ -153,6 +159,7 @@ function TabBtn({ active, onClick, children }) {
 function Lobby({ room, isHost }) {
   const [building, setBuilding] = useState(false);
   const [filter, setFilter] = useState('tous');
+  useEffect(() => { setFilter(room.together ? 'reunis' : 'tous'); }, [room.together]);
   const party = room.party;
   const selectedId = room.selectedGameId || 'imposter';
   const selected = getGame(selectedId);
@@ -160,12 +167,14 @@ function Lobby({ room, isHost }) {
 
   const shown = GAME_LIST.filter((g) => filter === 'tous' || g.tags.includes(filter));
   const surprise = () => {
-    const ok = shown.filter((g) => g.id !== selectedId && room.players.length >= g.minPlayers);
+    const ok = shown.filter((g) => g.id !== selectedId && seats(g) >= g.minPlayers);
     const pick = ok[Math.floor(Math.random() * ok.length)];
     if (pick) api.setGame(pick.id);
   };
 
-  const enoughPlayers = selected ? room.players.length >= selected.minPlayers : false;
+  const guests = room.together ? room.guests || [] : [];
+  const seats = (g) => room.players.length + (g?.guests ? guests.length : 0);
+  const enoughPlayers = selected ? seats(selected) >= selected.minPlayers : false;
 
   // Soirée terminée, ou jeu en cours déjà joué : seul le tableau de la soirée compte
   if (party && (party.finished || party.steps[party.index].status === 'done')) return <PartyBoard party={party} isHost={isHost} />;
@@ -196,7 +205,7 @@ function Lobby({ room, isHost }) {
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
           {shown.map((g) => {
             const active = g.id === selectedId;
-            const tooFew = room.players.length < g.minPlayers;
+            const tooFew = seats(g) < g.minPlayers;
             return (
               <button
                 key={g.id}
@@ -237,6 +246,9 @@ function Lobby({ room, isHost }) {
               {room.together && selected.together && <p className="mt-1.5 text-sm text-token">{selected.together}</p>}
             </div>
           </div>
+          {guests.length > 0 && !selected.guests && (
+            <p className="mb-4 rounded-xl bg-amber-500/10 ring-1 ring-amber-400/30 px-3 py-2 text-sm text-amber-100">Ce jeu demande un téléphone par personne : {guests.map((g) => g.pseudo).join(', ')} ne {guests.length > 1 ? 'joueront' : 'jouera'} pas.</p>
+          )}
           <details key={selected.id} className="mb-4 rounded-xl bg-white/[0.03] ring-1 ring-white/[0.06] px-3 py-2.5">
             <summary className="cursor-pointer text-sm font-semibold text-slate-200">Comment jouer <span className="font-normal text-slate-400">· {selected.time}</span></summary>
             <ul className="mt-2 space-y-1.5 list-disc pl-5 text-sm text-slate-300">{selected.rules.map((r) => <li key={r}>{r}</li>)}</ul>
@@ -244,7 +256,8 @@ function Lobby({ room, isHost }) {
           {OptionsComp && (
             <OptionsComp
               isHost={isHost}
-              playerCount={room.players.length}
+              playerCount={seats(selected)}
+              together={!!room.together}
               onStart={(opts) => api.startGame(selected.id, opts)}
             />
           )}

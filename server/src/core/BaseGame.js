@@ -15,6 +15,8 @@ export class BaseGame {
   static minPlayers = 2;
   static maxPlayers = 12;
   static label = 'Base Game';
+  /** Accepte des joueurs sans téléphone (on se prête celui d'un autre). */
+  static guests = false;
 
   constructor(room, options = {}) {
     this.room = room;
@@ -30,10 +32,13 @@ export class BaseGame {
   handleAction(_playerId, _type, _payload) { throw new Error('handleAction() not implemented'); }
   getPublicState() { return { phase: this.phase }; }
   getPrivateStateFor(_playerId) { return {}; }
+  /** Un téléphone vient de se déconnecter ou de revenir : ne pas attendre sa réponse. */
+  onPresence(_playerId) {}
 
   // ───────── Helpers FSM ─────────
   setPhase(newPhase) {
     const prev = this.phase;
+    if (prev !== newPhase) this._phaseAt = Date.now();
     this.phase = newPhase;
     if (!this._matchStartedAt && FINAL_PHASES[this.id] !== newPhase) this._matchStartedAt = Date.now();
     this.room.emitGameState();

@@ -159,6 +159,8 @@ export const api = {
   startParty: (games) => socket.emit('party:start', { games }),
   nextParty:  () => socket.emit('party:next'),
   setTogether: (on) => socket.emit('room:setTogether', { on }),
+  addGuest: (pseudo) => socket.emit('room:addGuest', { pseudo }),
+  removeGuest: (id) => socket.emit('room:removeGuest', { id }),
   stopParty:  () => socket.emit('party:stop'),
   kickPlayer: (playerId) => socket.emit('room:kick', { playerId }),
 };

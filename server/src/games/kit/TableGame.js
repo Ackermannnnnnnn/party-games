@@ -27,7 +27,8 @@ export class TableGame extends BaseGame {
 
   /** Joueurs connectés. */
   here() { return this.playerIds.filter((id) => this.room.players.get(id)?.connected !== false); }
-  isHost(pid) { return pid === this.room.hostId; }
+  /** L'hôte, ou tout le monde quand on est réunis. */
+  isHost(pid) { return this.room.canLead(pid); }
   add(id, pts) { if (this.scores.has(id)) this.scores.set(id, this.scores.get(id) + pts); }
   person(id) { return { id, ...(this.names.get(id) || { pseudo: '?', avatar: null }) }; }
   people() { return [...this.names.keys()].map((id) => ({ ...this.person(id), here: this.room.players.get(id)?.connected ?? false })); }

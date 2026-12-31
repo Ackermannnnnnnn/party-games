@@ -1,6 +1,7 @@
 import { useGameStore } from '../../store/gameStore.js';
 import { api } from '../../hooks/useSocket.js';
 import { motion } from 'framer-motion';
+import { canLead } from '../../lib/lead.js';
 
 const REASON_LABELS = {
   empty: 'vide',
@@ -12,7 +13,7 @@ const REASON_LABELS = {
 export default function PhaseScoring() {
   const { gameState, room, playerId } = useGameStore();
   const p = gameState?.public || {};
-  const isHost = playerId === room.hostId;
+  const isHost = canLead(room, playerId);
   const r = p.result;
   if (!r) return null;
   const categories = p.categories || [];

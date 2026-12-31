@@ -6,6 +6,7 @@ import { playBonus, playExplosion, playFail, playSuccess, playTurnChime } from '
 import Avatar from '../../components/Avatar.jsx';
 import Arena, { Hearts } from './Arena.jsx';
 import WordInput from './WordInput.jsx';
+import { canLead } from '../../lib/lead.js';
 
 /** Compte à rebours 3, 2, 1 avant le début. */
 function Countdown({ endsAt, oral }) {
@@ -109,7 +110,7 @@ export default function BombPartyGame() {
   const { gameState, room, playerId } = useGameStore();
   const state = gameState?.public;
   const isSpectator = !!gameState?.private?.spectator;
-  const isHost = playerId === room.hostId;
+  const isHost = canLead(room, playerId);
   const [flash, setFlash] = useState(null);
   const [boom, setBoom] = useState(null);
   const lastSeq = useRef(null);

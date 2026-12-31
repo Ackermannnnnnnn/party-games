@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { historyStore } from '../src/history/history.js';
-import { MimesGame, cardsPerRound } from '../src/games/mimes/MimesGame.js';
+import { MimesGame } from '../src/games/mimes/MimesGame.js';
 import { FrontGame } from '../src/games/front/FrontGame.js';
 import { DessinGame } from '../src/games/dessin/DessinGame.js';
 import { QuiSuisJeGame } from '../src/games/quisuisje/QuiSuisJeGame.js';
@@ -11,45 +11,40 @@ import { makeRoom } from './helpers.js';
 
 historyStore.add = () => {};
 
-/** Joue une partie de Mimes et rend les mots trouvés, manche par manche. */
+/** Joue une partie de Mimes (6 cartes par tour) et rend tous les mots montrés, manche par manche. */
 function playMimes(g, host) {
   const rounds = g.options.modes.map(() => []);
   if (g.phase === 'TEAMS') g.handleAction(host, 'begin');
-  let guard = 0;
+  let guard = 0; let n = 0;
   while (g.phase !== 'GAME_OVER') {
     assert.ok(guard++ < 2000);
     if (g.phase === 'ROUND_END') g.handleAction(host, 'next');
-    else if (g.phase === 'READY') g.handleAction(g.actorId, 'go');
-    else if (guard % 7 === 0) g.handleAction(g.actorId, 'pass', { no: g.cardNo });
-    else { rounds[g.roundIdx].push(g.card.w); g.handleAction(g.actorId, 'found', { no: g.cardNo }); }
+    else if (g.phase === 'READY') { g.handleAction(g.actorId, 'go'); n = 0; }
+    else if (!g.options.same && n++ >= 6) g._endTurn();
+    else { rounds[g.roundIdx].push(g.card.w); g.handleAction(g.actorId, guard % 7 === 0 && !g.options.same ? 'pass' : 'found', { no: g.cardNo }); }
   }
   return rounds;
 }
 const distinct = (list) => assert.equal(new Set(list).size, list.length);
 
-test('Mimes : aucun mot de la manche 1 ne revient aux manches 2 et 3, ni quand on rejoue', () => {
+test('Mimes : aucun mot ne revient aux manches suivantes, ni quand on rejoue, ni dans un autre jeu', () => {
   const { room, ids } = makeRoom(4);
-  room.startGame(MimesGame, { cards: 30 }); const g = room.gameInstance;
+  room.startGame(MimesGame, {}); const g = room.gameInstance;
   const first = playMimes(g, ids[0]);
-  assert.deepEqual(first.map((r) => r.length), [30, 30, 30]); distinct(first.flat());
+  assert.deepEqual(first.map((r) => r.length), [24, 24, 24]); distinct(first.flat()); // 4 joueurs × 6 cartes
   g.handleAction(ids[0], 'restart');
   const second = playMimes(g, ids[0]); distinct([...first.flat(), ...second.flat()]);
   g.cleanup(); room.gameInstance = null;
-  // retour au salon, puis un autre jeu avec les mêmes mots
   room.startGame(FrontGame, { laps: 1 }); const f = room.gameInstance; const words = [];
   for (let k = 0; k < 40; k++) { f._draw(); words.push(f.card.w); }
   distinct([...first.flat(), ...second.flat(), ...words]); f.cleanup();
 });
 
-test('Mimes : les mêmes cartes si l\'hôte le choisit, et moins de cartes plutôt que des répétitions', () => {
+test('Mimes : les mêmes cartes si l\'hôte le choisit', () => {
   const { room, ids } = makeRoom(4);
-  room.startGame(MimesGame, { cards: 20, same: true }); let g = room.gameInstance;
+  room.startGame(MimesGame, { cards: 20, same: true }); const g = room.gameInstance;
   const [a, b, c] = playMimes(g, ids[0]).map((r) => [...r].sort()); assert.deepEqual(a, b); assert.deepEqual(b, c); assert.equal(a.length, 20); distinct(a);
-  g.cleanup(); room.gameInstance = null;
-  const own = Array.from({ length: 48 }, (_, i) => `Carte ${i}`).join('\n');
-  room.startGame(MimesGame, { cards: 50, custom: own, customOnly: true }); g = room.gameInstance;
-  const r = playMimes(g, ids[0]); assert.deepEqual(r.map((x) => x.length), [16, 16, 16]); distinct(r.flat()); g.cleanup();
-  assert.deepEqual([cardsPerRound(30, 443, 3, false), cardsPerRound(30, 45, 3, false), cardsPerRound(30, 45, 3, true), cardsPerRound(30, 12, 3, false), cardsPerRound(20, 200, 1, false)], [30, 15, 30, 10, 20]);
+  g.cleanup();
 });
 
 test('Dessin, Qui suis-je et Action ou vérité : pas de répétition d\'une partie à l\'autre', () => {
@@ -77,21 +72,18 @@ test('mémoire des cartes : jamais vues, puis les plus anciennes', () => {
   assert.equal(freshOrder({}, cards, [{ w: 'M1' }]).length, 10);
 });
 
-test('Mimes : une carte passée, ratée ou restée en main ne va jamais à l\'autre équipe', () => {
-  const { room, ids } = makeRoom(4);
-  room.startGame(MimesGame, { cards: 30 }); const g = room.gameInstance; g.handleAction(ids[0], 'begin');
-  const shown = []; let turns = 0;
-  while (turns < 24) {
+test('Mimes : une carte passée, ratée ou restée en main ne revient jamais', () => {
+  const { room, ids } = makeRoom(6);
+  room.startGame(MimesGame, {}); const g = room.gameInstance; g.handleAction(ids[0], 'begin');
+  const shown = []; let guard = 0;
+  while (g.phase !== 'GAME_OVER' && guard++ < 200) {
     if (g.phase === 'ROUND_END') { g.handleAction(ids[0], 'next'); continue; }
-    if (g.phase === 'GAME_OVER') break;
-    g.handleAction(g.actorId, 'go'); const left = g.pile.length + 1; shown.push(g.card.w);
-    g.handleAction(g.actorId, 'pass', { no: g.cardNo }); shown.push(g.card.w); assert.equal(g.pile.length + 1, left, 'le paquet garde sa taille');
-    g.handleAction(ids.find((x) => g.team.get(x) !== g.turnTeam), 'fault', { no: g.cardNo }); shown.push(g.card.w);
-    g.handleAction(g.actorId, 'found', { no: g.cardNo }); if (g.card) shown.push(g.card.w);
-    if (g.phase === 'TURN') g._endTurn();
-    turns += 1;
+    g.handleAction(g.actorId, 'go'); shown.push(g.card.w);
+    const foe = ids.find((x) => g.team.get(x) !== g.turnTeam);
+    for (const type of ['pass', 'fault', 'found']) { g.handleAction(foe, type, { no: g.cardNo }); shown.push(g.card.w); }
+    g._endTurn();
   }
-  assert.ok(shown.length > 80); distinct(shown); g.cleanup();
+  assert.equal(shown.length, 6 * 3 * 4); distinct(shown); g.cleanup();
 });
 
 test('plus de 1400 cartes à mimer', async () => {

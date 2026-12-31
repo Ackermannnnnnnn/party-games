@@ -10,6 +10,7 @@ import { freshOrder, markSeen } from '../kit/fresh.js';
  */
 const TURN_SECS = [45, 60, 90, 120];
 const LEAD_MS = 3500; // le temps de poser le téléphone sur le front
+const RECAP_MS = 20_000;
 const DEFAULTS = { turnSec: 60, laps: 1, categories: [] };
 
 export class FrontGame extends BaseGame {
@@ -17,6 +18,8 @@ export class FrontGame extends BaseGame {
   static label = 'Sur le front';
   static minPlayers = 2;
   static maxPlayers = 20;
+  static guests = true;
+  static inPerson = true;
 
   static getOptionsManifest() { return { defaults: DEFAULTS, turnSecs: TURN_SECS, categories: listCategories() }; }
 
@@ -41,6 +44,13 @@ export class FrontGame extends BaseGame {
     this.queue = []; this.names = new Map(); this.scores = new Map();
     this.pile = []; this.holderId = null; this.card = null; this.cardNo = 0;
     this.startsAt = null; this.endsAt = null; this.list = [];
+    this.screenId = null; // téléphone posé sur le front (prêté si le joueur n'en a pas)
+  }
+
+  /** Son téléphone, ou celui qu'on lui prête s'il n'en a pas (ou s'il est en veille). */
+  starters() {
+    const usable = (id) => { const p = this.room.players.get(id); return !!p && !p.guest && p.connected !== false; };
+    return usable(this.holderId) ? [this.holderId] : this.playerIds.filter(usable);
   }
 
   start() {
@@ -76,7 +86,8 @@ export class FrontGame extends BaseGame {
 
   _draw() { if (!this.pile.length) this._refill(); this.card = this.pile.shift(); this.cardNo += 1; markSeen(this.room, this.card.w); }
 
-  _go() {
+  _go(pid) {
+    this.screenId = pid;
     this._draw();
     this.startsAt = Date.now() + LEAD_MS;
     this.endsAt = this.startsAt + this.options.turnSec * 1000;
@@ -95,7 +106,9 @@ export class FrontGame extends BaseGame {
   _endTurn() {
     this.clearAllTimers();
     if (this.card) this.list.push({ w: this.card.w, ok: null });
-    this.card = null; this.endsAt = null;
+    this.card = null; this.screenId = null;
+    this.endsAt = Date.now() + RECAP_MS;
+    this.setTimer(RECAP_MS, () => this._next());
     this.setPhase('RECAP');
   }
 
@@ -111,15 +124,15 @@ export class FrontGame extends BaseGame {
   }
 
   handleAction(pid, type, payload) {
-    const isHost = pid === this.room.hostId;
+    const isHost = this.room.canLead(pid);
     switch (type) {
-      case 'go': if (this.phase === 'READY' && pid === this.holderId) this._go(); return undefined;
+      case 'go': if (this.phase === 'READY' && this.starters().includes(pid)) this._go(pid); return undefined;
       case 'mark':
         if (this.phase !== 'TURN' || payload?.no !== this.cardNo || Date.now() < this.startsAt) return undefined;
         return this._mark(!!payload?.ok);
       case 'fix': { // carte mal comptée : on corrige pendant le récap
         const e = this.phase === 'RECAP' && this.list[payload?.i];
-        if (!e || e.ok === null || pid === this.holderId) return undefined;
+        if (!e || e.ok === null || (pid === this.holderId && !this.room.together)) return undefined;
         e.ok = !e.ok;
         this.scores.set(this.holderId, this.scores.get(this.holderId) + (e.ok ? 1 : -1));
         return this.room.emitGameState();
@@ -143,6 +156,7 @@ export class FrontGame extends BaseGame {
       serverNow: Date.now(),
       holderId: this.holderId,
       nextId: this.queue[0] || null,
+      screenId: this.screenId, starters: this.phase === 'READY' ? this.starters() : [],
       turnsLeft: this.queue.length,
       startsAt: this.startsAt,
       endsAt: this.endsAt,

@@ -48,18 +48,18 @@ export const LIBRARY = {
     'Abaisse les visages qui ne correspondent pas.',
     'Attention avant de proposer un nom : l\'erreur coûte un tour, ou la partie.'] },
   quisuisje: { tags: ['reunis', 'distance', 'equipe'], time: '15 à 20 min', rules: [
-    'Dans chaque duo, un joueur a une carte sur le front : tout le monde la voit, sauf lui.',
-    'Il pose ses questions, son coéquipier ne répond que par oui ou non. Un « oui » fait rejouer, un « non » donne la main à l\'autre équipe.',
-    'Le premier qui trouve sa carte fait gagner la manche à son duo, puis on échange les rôles.',
-    'À 5 : soit un maître du jeu choisit les cartes et change à chaque manche, soit on joue à 2 contre 3.'] },
+    'Dans chaque équipe, un joueur doit trouver qui il est : tout le monde voit sa carte, sauf lui.',
+    'Il pose ses questions, son équipe ne répond que par oui ou non. Oui : il rejoue. Non : c\'est à l\'autre équipe.',
+    'Des indices tombent avec le temps. Le premier qui trouve fait gagner son équipe, puis on échange les rôles.',
+    'À 5 : 2 contre 3, tout le monde joue. Ou un maître du jeu, différent à chaque manche, choisit les cartes.'] },
   prophunt: { tags: ['distance', 'duo', 'equipe'], time: '10 à 15 min', rules: [
     'Les cachés se transforment en objets du décor, les chasseurs ont le temps de fermer les yeux.',
     'Les chasseurs tirent sur ce qui leur paraît louche. Tirer sur un vrai objet leur fait mal.',
     'Les cachés gagnent si l\'un d\'eux tient jusqu\'à la fin.'] },
   mimes: { tags: ['reunis', 'equipe', 'mots'], time: '20 min', rules: [
-    'Fais deviner un maximum de cartes à ton équipe avant la fin du chrono.',
-    'Manche 1 : on décrit. Manche 2 : un seul mot. Manche 3 : on mime. Les cartes changent à chaque manche, sauf si l\'hôte choisit de garder les mêmes.',
-    'L\'équipe adverse voit ta carte et peut signaler une faute.'] },
+    'Chacun joue une fois par manche : fais deviner un maximum de cartes à ton équipe avant la fin du chrono.',
+    'Manche 1 : on décrit. Manche 2 : un seul mot. Manche 3 : on mime.',
+    'Tu ne touches à rien : l\'équipe adverse voit ta carte et appuie sur « Trouvé », « Il passe » ou « Faute ».'] },
   front: { tags: ['reunis', 'duo', 'mots'], time: '10 min', rules: [
     'Pose le téléphone sur ton front : les autres te font deviner le mot affiché.',
     'Trouvé : penche l\'écran vers le sol. Trop dur : vers le plafond.',

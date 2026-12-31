@@ -4,6 +4,7 @@ import { useGameStore } from '../../store/gameStore.js';
 import { api } from '../../hooks/useSocket.js';
 import { playBonus, playExplosion, playFail, playSuccess, playTurnChime } from '../../hooks/useSounds.js';
 import Avatar from '../../components/Avatar.jsx';
+import { canLead } from '../../lib/lead.js';
 
 const TEAM = {
   red:  { name: 'Rouges', short: 'Rouge', text: 'text-rose-300', bg: 'bg-rose-500', soft: 'bg-rose-500/15 border-rose-400/40', ring: 'ring-rose-400', dot: '🔴' },
@@ -284,7 +285,7 @@ export default function CodenamesGame() {
   const { gameState, room, playerId } = useGameStore();
   const state = gameState?.public;
   const priv = gameState?.private || {};
-  const isHost = playerId === room.hostId;
+  const isHost = canLead(room, playerId);
   const seenReveals = useRef(null);
 
   const me = state?.players.find((p) => p.id === playerId);
