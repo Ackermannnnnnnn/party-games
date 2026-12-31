@@ -10,12 +10,13 @@ import { createAdminRouter } from './admin/router.js';
 import { loadContent } from './admin/stores.js';
 import { storageState } from './utils/github.js';
 import { getPhoto } from './utils/photos.js';
+import { allowedOrigins, liveAddress } from './utils/address.js';
 import { liveState, liveImage } from './admin/liveAvatars.js';
 import { liveSounds, soundFile } from './admin/sounds.js';
 import { profileStore, KEY_RE, ACHIEVEMENTS, SKIN_LEVELS, TITLES } from './profiles/profiles.js';
 
 const PORT = process.env.PORT || 3001;
-const CORS_ORIGIN = process.env.CORS_ORIGIN || 'https://partygrid.click';
+const CORS_ORIGIN = allowedOrigins();
 
 const app = express();
 app.use(cors({ origin: CORS_ORIGIN }));
@@ -26,6 +27,9 @@ app.use((req, res, next) => (req.path === '/admin/avatars/save' || req.path === 
 app.get('/health', (_req, res) => {
   res.json({ ok: true, rooms: roomManager.size(), uptime: process.uptime(), storage: storageState() });
 });
+
+// Adresse officielle du jeu, si elle marche : l'ancienne y emmène alors les joueurs
+app.get('/address', async (_req, res) => { res.json({ home: await liveAddress() }); });
 
 // Photos de profil des joueurs (adressées par empreinte : contenu immuable)
 app.get('/photos/:hash', (req, res) => {

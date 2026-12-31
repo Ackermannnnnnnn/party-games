@@ -11,6 +11,8 @@ import VolumeToggle from './components/VolumeToggle.jsx';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useState } from 'react';
 import { watchUpdates, reloadForUpdate } from './lib/version.js';
+import { followNewAddress } from './lib/arrive.js';
+import { SERVER_URL } from './lib/socket.js';
 
 const REDIRECT_LABELS = {
   HOST_LEFT:        "L'hôte a quitté la room.",
@@ -47,6 +49,8 @@ export default function App() {
   useEffect(() => {
     if (update && !gameState) reloadForUpdate();
   }, [update, gameState]);
+
+  useEffect(() => followNewAddress(SERVER_URL, () => { const s = useGameStore.getState(); return !!s.room || !!s.gameState || !!localStorage.getItem('roomCode'); }), []);
 
   // Watcher : si le serveur déclenche un retour au menu, on navigate
   useEffect(() => {

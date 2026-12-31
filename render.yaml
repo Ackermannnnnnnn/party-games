@@ -17,7 +17,7 @@ services:
       - key: NODE_ENV
         value: production
       - key: CORS_ORIGIN
-        sync: false             # à remplir manuellement avec l'URL du client après déploiement
+        sync: false             # URL du client chez Render ; onjoue.click est déjà autorisé par le code
       - key: GITHUB_TOKEN
         sync: false             # jeton GitHub (Contents: read/write) : cadrage des avatars depuis /admin
 
@@ -28,6 +28,8 @@ services:
     rootDir: client
     buildCommand: npm install && npm run build
     staticPublishPath: ./dist
+    domains:                    # adresse officielle ; Render ajoute aussi www. et le https tout seul
+      - onjoue.click
     envVars:
       - key: VITE_SERVER_URL
         sync: false             # à remplir avec l'URL du serveur après déploiement

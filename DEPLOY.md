@@ -128,12 +128,17 @@ L'avantage : tu loues une vraie machine Linux, tu fais ce que tu veux, jamais de
 
 ## Domaine perso (optionnel)
 
-Si tu veux `partygames.tonsite.fr` au lieu de `party-games-client-xxxx.onrender.com` :
+Adresse officielle : **https://onjoue.click** (nom loué à l'année chez Porkbun).
 
-1. Achète un domaine (Gandi, OVH, Namecheap... ~10 €/an)
-2. Sur Render → ton service client → **Custom Domain** → ajoute ton domaine
-3. Render te donne un CNAME, tu l'ajoutes chez ton registrar
-4. Patiente 1h, c'est en ligne
+1. Render → `party-games-client` → **Settings → Custom Domains** : `onjoue.click` doit y être (il est déclaré dans `render.yaml`), sinon l'ajouter.
+2. Porkbun → **DNS** du domaine : supprimer les lignes qui pointent vers `pixie.porkbun.com`, puis ajouter
+   - `ALIAS`, host vide → l'adresse `…onrender.com` du client
+   - `CNAME`, host `www` → la même
+3. Render → **Verify**. Le https arrive tout seul.
+
+L'ancienne adresse `…onrender.com` continue de marcher. Dès que la nouvelle affiche le jeu, elle y emmène les joueurs avec leur pseudo, leur avatar, leur XP et leurs réglages (`client/src/lib/arrive.js`), jamais pendant une partie. Si le nom n'est plus payé, elle reprend le relais.
+
+Pour changer de nom : `HOME_URL` (serveur), `VITE_HOME_URL` (client) et `domains` dans `render.yaml`.
 
 ---
 
