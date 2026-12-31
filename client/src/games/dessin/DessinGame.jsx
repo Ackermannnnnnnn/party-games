@@ -7,7 +7,7 @@ import Avatar from '../../components/Avatar.jsx';
 import DrawingCanvas from '../telephone/DrawingCanvas.jsx';
 import DrawingView from '../telephone/DrawingView.jsx';
 import { useTouchLayout } from '../telephone/useTouchLayout.js';
-import { Chrono, EndButtons, HostLink, Ranking, useTable, joinNames } from '../kit/kit.jsx';
+import { Chrono, EndButtons, HostLink, Ranking, useSeconds, useTable, joinNames } from '../kit/kit.jsx';
 import { LiveView, useDrawing } from './LiveDrawing.jsx';
 
 const act = (type, payload) => api.gameAction(type, payload);
@@ -68,7 +68,8 @@ function Draw({ p, priv, drawing, person }) {
     else act('set', { key: p.key, ops: next });
   };
   const live = (op) => act('live', { op });
-  const guessers = p.players.filter((x) => x.here && x.id !== p.drawerId);
+  const early = useSeconds(p.stealAt) > 0;
+  const guessers = p.players.filter((x) => x.here && x.id !== p.drawerId && (!p.lineup || !early || p.lineup.of[x.id] === p.lineup.of[p.drawerId]));
   const header = (
     <div className="flex items-center gap-3 w-full">
       <Chrono endsAt={p.endsAt} />
@@ -113,6 +114,10 @@ function Guess({ p, priv, playerId, person, drawing, tv, isHost }) {
   useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight; }, [p.feed.length]);
   const found = p.foundIds.includes(playerId);
   const who = person(p.drawerId);
+  // en équipes : les autres attendent la moitié du temps pour voler le mot
+  const wait = useSeconds(p.stealAt);
+  const foe = !!p.lineup && p.lineup.of[playerId] !== p.lineup.of[p.drawerId] && !priv.watching;
+  const blocked = foe && wait > 0;
   const feed = (
     <ul ref={box} className={`space-y-1 overflow-y-auto scrollable ${tv ? 'text-lg' : 'text-sm max-h-28'}`}>
       {p.foundIds.map((id) => <li key={id} className="text-emerald-300 font-semibold">✓ {person(id).pseudo} a trouvé</li>)}
@@ -131,7 +136,7 @@ function Guess({ p, priv, playerId, person, drawing, tv, isHost }) {
         <div className="space-y-5 text-center">
           <p><Chrono endsAt={p.endsAt} big /></p>
           <div className="flex flex-col items-center gap-2"><Avatar id={who.avatar} size="lg" /><p className="text-2xl"><strong>{who.pseudo}</strong> dessine</p></div>
-          {p.options.oral ? <p className="text-2xl text-token font-semibold">Criez la réponse !</p> : <div className="text-left">{feed}</div>}</div>
+          {p.options.oral ? <p className="text-2xl text-token font-semibold">{p.lineup && wait > 0 ? `Son équipe cherche. Les autres pourront voler le mot dans ${wait} s` : 'Criez la réponse !'}</p> : <div className="text-left">{feed}</div>}</div>
       </div>
     );
   }
@@ -140,7 +145,16 @@ function Guess({ p, priv, playerId, person, drawing, tv, isHost }) {
       {head}
       <LiveView drawing={drawing} />
       {found ? <p className="text-center text-lg font-semibold text-emerald-300">Trouvé : {priv.word}</p> : p.mask && <Mask mask={p.mask} />}
-      {p.options.oral ? <p className="text-center text-lg text-token font-semibold">Crie la réponse !</p> : !found && (
+      {blocked ? <p className="text-center text-slate-300">Vous pourrez voler le mot dans <strong className="text-token tabular-nums">{wait} s</strong></p> : p.options.oral && priv.watching ? (isHost && (
+        <div className="space-y-2">
+          <p className="text-center text-slate-300">Quelqu'un a crié le mot ? Touche son nom.</p>
+          <div className="flex flex-wrap justify-center gap-2">
+            {p.players.filter((x) => x.here && x.id !== p.drawerId && (!p.lineup || !(wait > 0) || p.lineup.of[x.id] === p.lineup.of[p.drawerId])).map((g) => (
+              <button key={g.id} type="button" onClick={() => act('award', { id: g.id })} className="flex items-center gap-1.5 rounded-full bg-emerald-600 text-white pl-1 pr-3 py-1 font-semibold"><Avatar id={g.avatar} size="xs" />{g.pseudo}</button>
+            ))}
+          </div>
+        </div>
+      )) : p.options.oral ? <p className="text-center text-lg text-token font-semibold">{foe ? 'Volez le mot : criez la réponse !' : 'Crie la réponse !'}</p> : !found && (
         <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (text.trim()) act('guess', { text }); setText(''); }}>
           <input value={text} onChange={(e) => setText(e.target.value.slice(0, 50))} placeholder="Ta réponse" aria-label="Ta réponse" autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="send"
             className="flex-1 min-w-0 rounded-xl bg-slate-900 border border-slate-700 px-4 py-3 text-lg outline-none" />
@@ -174,7 +188,7 @@ function Over({ p, playerId, isHost, person, tv }) {
   const top = p.ranking.filter((r) => r.score > 0 && r.score === p.ranking[0].score);
   return (
     <div className="card !p-4 sm:!p-6 space-y-6 text-center">
-      <p className="font-display text-5xl text-slate-50">{top.length ? `${joinNames(top.map((r) => r.pseudo))} ${top.length > 1 ? 'gagnent' : 'gagne'} !` : 'Partie terminée'}</p>
+      <p className="font-display text-5xl text-slate-50">{p.lineup ? 'Les points de chacun' : top.length ? `${joinNames(top.map((r) => r.pseudo))} ${top.length > 1 ? 'gagnent' : 'gagne'} !` : 'Partie terminée'}</p>
       <Ranking rows={p.ranking} playerId={playerId} />
       <EndButtons isHost={isHost} />
       {p.gallery.length > 0 && (

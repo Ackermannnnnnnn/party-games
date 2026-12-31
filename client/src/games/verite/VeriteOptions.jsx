@@ -18,7 +18,7 @@ export default function VeriteOptions({ playerCount, together, onStart }) {
       <More {...p} />
       <p className="text-xs text-slate-400">Vérité : 1 point. Action : 2 points. On peut toujours refuser{o.refusal ? `, mais ça coûte ${o.refusal} point${o.refusal > 1 ? 's' : ''}` : ', sans point'}.</p>
       <CustomCards cards={cards} isHost={isHost} min={1} help="Une carte par ligne. Commence par « A: » pour une action, par « V: » pour une vérité. Écris {x} pour tirer un joueur au hasard." placeholder={'V: Quel est ton pire souvenir avec {x} ?\nA: Imite le rire de {x}.'} />
-      <Start isHost={isHost} disabled={playerCount < 2} onClick={() => onStart({ ...o, ...cards.payload })}>Lancer la partie</Start>
+      <Start isHost={isHost} disabled={playerCount < 2} onClick={() => onStart({ ...o, ...cards.payload })}>Continuer</Start>
     </div>
   );
 }

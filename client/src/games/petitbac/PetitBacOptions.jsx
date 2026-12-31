@@ -219,10 +219,10 @@ export default function PetitBacOptions({ playerCount, together, onStart }) {
       {isHost && (
         <button
           onClick={() => onStart(opts)}
-          disabled={playerCount < 3 || !enoughCats}
+          disabled={playerCount < 2 || !enoughCats}
           className="btn btn-token w-full text-base sm:text-lg disabled:opacity-50"
         >
-          📝 Lancer le Petit Bac
+          Continuer
         </button>
       )}
       {!enoughCats && <p className="text-rose-300 text-sm text-center">Sélectionne au moins 3 catégories.</p>}

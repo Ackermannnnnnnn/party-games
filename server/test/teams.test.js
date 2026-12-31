@@ -1,0 +1,175 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { historyStore } from '../src/history/history.js';
+import { GAMES } from '../src/games/registry.js';
+import { http } from '../src/games/blindtest/deezer.js';
+import { choicesFor, deal, planFor, ruleFor, scoreBoard, sizesNow, sizesOf } from '../src/core/teams.js';
+import { Player } from '../src/core/Player.js';
+import { suggestComposition } from '../src/games/werewolf/roles.js';
+import { makeRoom } from './helpers.js';
+
+const saved = []; historyStore.add = (r) => saved.push(r);
+http.fetch = async () => { throw new Error('hors ligne'); };
+const open = (id, n, { together = true, plan, opts = {}, watch = [] } = {}) => {
+  const r = makeRoom(n); r.room.together = together; if (plan !== undefined) r.room.teamPlans[id] = plan;
+  for (const i of watch) r.room.setWatching(r.ids[i], true);
+  r.room.openBriefing(GAMES[id], opts); return r;
+};
+const play = (id, n, o) => { const r = open(id, n, o); r.room.startGame(GAMES[id], o?.opts || {}); return { ...r, g: r.room.gameInstance }; };
+const sizes = (g) => sizesNow(g.lineup.of, g.lineup.n).sort();
+
+test('Équipes : tailles, choix possibles, tirage équilibré, score ramené à la même taille', () => {
+  assert.deepEqual(sizesOf(7, 3), [3, 2, 2]);
+  const solo = { solo: true, min: 2, max: 5, minSize: 2 };
+  assert.deepEqual([2, 4, 5, 6, 9, 10].map((n) => choicesFor(solo, n)), [[0], [0, 2], [0, 2], [0, 2, 3], [0, 2, 3, 4], [0, 2, 3, 4, 5]]);
+  assert.deepEqual([planFor(solo, 10, 5), planFor(solo, 6, 5), planFor(solo, 3, 2), planFor({ ...solo, solo: false }, 3, 2)], [5, 3, 0, null]);
+  for (let n = 4; n <= 14; n++) for (const c of choicesFor(solo, n)) if (c) { const s = sizesNow(deal(Array.from({ length: n }, (_, i) => i), c), c); assert.ok(Math.max(...s) - Math.min(...s) <= 1); }
+  assert.deepEqual(scoreBoard(new Map([['a', 0], ['b', 0], ['c', 1], ['d', 1], ['e', 1]]), 2, () => 10).map((x) => x.score), [30, 30]);
+});
+
+test('Préparation : on choisit le nombre d\'équipes, on déplace, on mélange, et la composition reste d\'un jeu à l\'autre', () => {
+  const { room, ids } = open('quiz', 6); const st = () => room._briefingState().teams;
+  assert.deepEqual([st().n, st().choices.map((c) => c.n)], [0, [0, 2, 3]]);
+  room.brief(ids[1], 'plan', { n: 2 }); assert.equal(st().n, 2, 'réunis, tout le monde peut régler');
+  room.together = false; room.brief(ids[1], 'plan', { n: 3 }); assert.equal(st().n, 2, 'à distance, seulement l\'hôte');
+  room.brief(ids[0], 'plan', { n: 3 }); assert.deepEqual([st().n, st().ok], [3, true]);
+  const of = st().of; const mate = ids.find((id) => id !== ids[1] && of[id] === of[ids[1]]);
+  room.brief(ids[1], 'move', { t: (of[ids[1]] + 1) % 3 }); assert.equal(st().of[ids[1]], (of[ids[1]] + 1) % 3, 'chacun peut se déplacer');
+  assert.equal(st().ok, false, 'un joueur est resté seul');
+  room.brief(ids[1], 'move', { id: mate, t: 0 }); assert.equal(st().of[mate], of[mate], 'mais pas déplacer les autres');
+  room.brief(ids[0], 'move', { id: mate, t: (of[mate] + 1) % 3 }); room.brief(ids[0], 'shuffle'); assert.equal(st().ok, true);
+  room.brief(ids[0], 'ready'); assert.deepEqual(room._briefingState().ready, [ids[0]]);
+  const kept = st().of; room.startGame(GAMES.quiz, {}); assert.equal(room.briefing, null);
+  assert.deepEqual(Object.fromEntries(room.gameInstance.lineup.of), kept); assert.deepEqual(sizes(room.gameInstance), [2, 2, 2]);
+  room.gameInstance.cleanup(); room.endGame({});
+  room.teamPlans.bluff = 3; room.openBriefing(GAMES.bluff, {}); assert.deepEqual(room._briefingState().teams.of, kept);
+  room.closeBriefing(); assert.equal(room.toPublicState().briefing, null);
+  assert.equal(ruleFor(GAMES.imposter, {}), null); room.openBriefing(GAMES.imposter, {}); assert.equal(room._briefingState().teams, null);
+});
+
+test('Spectateurs : ils ne jouent pas, ne reçoivent aucun secret, et peuvent entrer ou sortir en cours de partie', () => {
+  for (const id of Object.keys(GAMES)) {
+    const n = Math.max(7, GAMES[id].minPlayers + 2);
+    const { room, g, ids } = play(id, n, { watch: [0, 1], opts: id === 'werewolf' ? suggestComposition(n - 2) : {} });
+    assert.ok(g, id); const [gm, w] = ids;
+    assert.equal(g.playerIds.length, n - 2, id); assert.ok(!g.playerIds.includes(gm));
+    room.emitGameState();
+    const p = room._private(w); assert.ok(p.spectator && p.watching && !p.gm && !p.gmInfo, id);
+    assert.ok(room._private(gm).gm, id);
+    for (const type of ['answer', 'vote', 'castVote', 'guess', 'lie', 'bid', 'submitAnswer', 'submitWord', 'buzz']) room.act(w, type, { v: 'a', i: 0, idx: 0, value: 'x', targetId: ids[3] });
+    // il se met à jouer, puis un joueur s'arrête
+    room.setWatching(w, false); assert.ok(g.playerIds.includes(w), id); if (g.lineup) assert.notEqual(g.teamOf(w), null);
+    room.setWatching(ids[3], true); assert.ok(!g.playerIds.includes(ids[3]), id);
+    room.emitGameState(); g.cleanup();
+  }
+});
+
+test('Le maître du jeu qui regarde fait avancer la partie et garde la main', () => {
+  const { room, g, ids } = play('petitbac', 5, { watch: [0], opts: { validationMode: 'host' } });
+  g._startWriting(); g._endWriting(); assert.equal(g.phase, 'VALIDATING');
+  room.act(ids[0], 'hostJudge', { targetId: ids[1], category: g.activeCategories[0].id }); assert.equal(g.hostJudgments[ids[1]][g.activeCategories[0].id], true);
+  g._phaseAt = 0; room.act(ids[0], 'forceScoring'); assert.equal(g.phase, 'SCORING'); g.cleanup();
+  assert.equal(g.scores.has(ids[0]), false);
+  const q = play('quiz', 4, { watch: [0], together: false }); q.g._ask(0); q.g._reveal();
+  q.room.act(q.ids[0], 'next'); assert.equal(q.g.phase, 'QUESTION'); assert.ok(q.room._private(q.ids[0]).gmInfo[0].text);
+  q.room.giveHost(q.ids[2]); assert.equal(q.room.hostId, q.ids[2]); assert.equal(q.room._private(q.ids[0]).gmInfo, undefined);
+  q.g.cleanup();
+});
+
+test('Assez de joueurs ? Seuls ceux qui jouent comptent', () => {
+  const { room, ids } = open('imposter', 4, { watch: [0] });
+  assert.equal(room._briefingState().seated.length, 3); room.setWatching(ids[1], true); assert.equal(room._briefingState().seated.length, 2);
+  room.setWatching(ids[1], false); room.addGuest('Mamie'); room.briefing = null; room.openBriefing(GAMES.quisuisje, {}); assert.equal(room._briefingState().seated.length, 4);
+  room.removePlayer(ids[1]); assert.ok(!(ids[1] in room._briefingState().teams.of));
+});
+
+test('Points d\'équipe et historique : l\'équipe gagne, pas une personne', () => {
+  const { room, g, ids } = play('quiz', 5, { plan: 2 });
+  g._ask(0); const q = g.questions[0]; const small = [0, 1].find((t) => g.teamIds(t).length === 2);
+  for (const id of ids) if (g.teamOf(id) === small) g.handleAction(id, 'answer', { idx: q.correct });
+  g._reveal(); const pub = room._public(); assert.equal(pub.lineup.n, 2);
+  const [a, b] = [small, 1 - small].map((t) => pub.lineup.board.find((x) => x.t === t).score); assert.ok(a > 0 && b === 0);
+  g._end(); const rec = saved.at(-1); assert.match(rec.winner, /Équipe (rouge|bleue)/);
+  assert.deepEqual(rec.standings.list.filter((x) => x.win).map((x) => x.id).sort(), g.teamIds(small).sort());
+  g.cleanup();
+});
+
+test('BombParty, dés et Liar\'s Bar en équipes : les camps alternent, le dernier camp debout gagne', () => {
+  for (const n of [4, 6, 10]) for (const plan of [2, 3]) {
+    if (n < plan * 2) continue;
+    const b = play('bombparty', n, { plan, opts: { lives: 1 } }).g; b._startPlaying();
+    let guard = 0; const seen = new Set([b.holderId]);
+    while (b.phase === 'PLAYING' && guard++ < 200) { const h = b.holderId; if (guard % 3) { b._giveBombTo(b._nextAlive(h)); } else b._explode(); if (b.holderId) { assert.ok(!b.sameTeam(h, b.holderId), 'la bombe change de camp'); seen.add(b.holderId); } }
+    assert.equal(b.phase, 'GAME_OVER'); assert.ok(b.oneSideLeft(b._aliveIds())); assert.equal(b.getPublicState().ranking.length, n);
+    assert.equal(b.teamBoard().filter((x) => x.score > 1000).length, 1); b.cleanup();
+
+    const d = play('des', n, { plan, opts: { dice: 2 } }).g; guard = 0;
+    while (d.phase !== 'GAME_OVER' && guard++ < 3000) { if (d.phase === 'REVEAL') { d._resume(d.nextFirst); continue; } const was = d.turnId; d._auto(); if (d.phase === 'BID') assert.ok(!d.sameTeam(was, d.turnId)); }
+    assert.equal(d.phase, 'GAME_OVER'); assert.ok(d.oneSideLeft(d.alive())); d.cleanup();
+  }
+});
+
+test('Liar\'s Bar à 10 et en duos : va au bout, personne ne vise son coéquipier', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_700_000_000_000 });
+  for (const plan of [0, 2, 5]) {
+    const { g } = play('liarsbar', 10, { plan, opts: { devilCard: true, bullets: 3, accuseMode: 'anyone', turnSec: 15 } });
+    assert.equal(g.seats.length, 10); let guard = 0;
+    while (g.phase !== 'GAME_OVER' && guard++ < 6000) {
+      if (g.phase === 'TURN') {
+        const id = g.currentId; if (g.lastPlay && g.lineup) assert.ok(!g.sameTeam(id, g.lastPlay.by));
+        if (g.lineup && g.lastPlay) { const mate = g.seats.find((x) => x !== g.lastPlay.by && g.alive.has(x) && g.sameTeam(x, g.lastPlay.by)); if (mate) { g.handleAction(mate, 'liar'); assert.equal(g.phase, 'TURN', 'on n\'accuse pas son équipe'); } }
+        if (g.lastPlay && (g._mustAccuse(id) || Math.random() < 0.4)) g.handleAction(id, 'liar'); else g.handleAction(id, 'play', { cardIds: g.hands.get(id).slice(0, 1).map((c) => c.id) });
+      }
+      t.mock.timers.tick(4_000);
+    }
+    assert.equal(g.phase, 'GAME_OVER', `plan ${plan}`); assert.equal(g.getPublicState().ranking.length, 10); g.cleanup();
+  }
+});
+
+test('Dessin en équipes : la sienne d\'abord, les autres volent à la moitié du temps', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_700_000_000_000 });
+  const { g, room } = play('dessin', 4, { plan: 2, together: false, opts: { drawSec: 60 } });
+  const go = () => { g._choose(0); const mate = g.playerIds.find((id) => id !== g.drawerId && g.sameTeam(id, g.drawerId)); const foe = g.playerIds.find((id) => !g.sameTeam(id, g.drawerId)); return { mate, foe }; };
+  let { mate, foe } = go(); const d1 = g.drawerId;
+  g.handleAction(foe, 'guess', { text: g.word }); assert.equal(g.phase, 'DRAW', 'trop tôt pour voler');
+  g.handleAction(mate, 'guess', { text: g.word }); assert.equal(g.phase, 'REVEAL'); assert.ok(g.scores.get(d1) > 0 && g.scores.get(mate) > 0);
+  g._next(); assert.ok(!g.sameTeam(d1, g.drawerId), 'les équipes alternent');
+  ({ mate, foe } = go()); const d2 = g.drawerId; const before = g.scores.get(d2);
+  t.mock.timers.tick(30_100); g.handleAction(foe, 'guess', { text: g.word });
+  assert.equal(g.phase, 'REVEAL'); assert.equal(g.scores.get(d2), before, 'volé : rien pour le dessinateur'); assert.ok(room._public().lineup.board.length === 2);
+  g.cleanup();
+});
+
+test('Bluff, Cémantix, Blind Test, Mimes, Codenames, Qui est-ce et Prop Hunt suivent les équipes', () => {
+  const b = play('bluff', 4, { plan: 2 }); const g = b.g; const [x, y] = [g.teamIds(0), g.teamIds(1)];
+  g.handleAction(x[0], 'lie', { text: 'un piège bien ficelé' }); g._vote(); const i = g.choices.findIndex((c) => c.by.includes(x[0]));
+  g.handleAction(x[1], 'vote', { i }); assert.equal(g.votes.size, 0, 'pas le bluff de son équipe'); assert.deepEqual(g.getPrivateStateFor(x[1]).mates, [i]);
+  g.handleAction(y[0], 'vote', { i }); g._reveal(); assert.equal(g.scores.get(x[0]), 1); g.cleanup();
+
+  const c = play('cemantix', 4, { plan: 2 }); const [p, q] = [c.g.teamIds(0), c.g.teamIds(1)]; const w = c.g.top[0].word;
+  c.g.handleAction(p[0], 'guess', { word: w }); assert.equal(c.g.getPrivateStateFor(p[1]).guesses[0].word, w); assert.equal(c.g.getPrivateStateFor(q[0]).guesses.length, 0);
+  c.g.phase === 'PLAYING' && c.g.handleAction(q[0], 'guess', { word: c.g.getMasterState().gmInfo[0].text });
+  assert.deepEqual(q.map((id) => c.g.players.get(id).foundRank), [1, 1]); assert.equal(c.g.phase, 'PLAYING', 'l\'autre équipe continue'); c.g.handleAction(p[1], 'guess', { word: c.g.getMasterState().gmInfo[0].text });
+  assert.equal(c.g.phase, 'REVEAL'); assert.equal(c.g.players.get(p[0]).foundRank, 2); c.g.cleanup();
+
+  const m = play('mimes', 10, { plan: 5 }).g; assert.deepEqual([m.phase, m.teamsN], ['READY', 5]); for (const [id, t] of m.lineup.of) assert.equal(m.team.get(id), t); m.cleanup();
+  const k = play('codenames', 6, { plan: 2 }).g; assert.ok(k._teamsReady()); for (const [id, t] of k.lineup.of) assert.equal(k.members.get(id).team, t ? 'blue' : 'red'); k.cleanup();
+  const s = play('whoisit', 5, { opts: { mode: 'duel' } }).g; for (const [id, t] of s.lineup.of) assert.equal(s._sideOf(id), t ? 'B' : 'A'); s.cleanup();
+  const h = play('prophunt', 6, { plan: 2 }).g; const hunters = [...h.roles].filter(([, r]) => r === 'hunter').map(([id]) => id); assert.equal(hunters.length, 3); assert.equal(new Set(hunters.map((id) => h.teamOf(id))).size, 1); assert.equal(h.totalRounds % 2, 0); h.cleanup();
+});
+
+test('Arrivée en cours de partie : dans l\'équipe la moins nombreuse', () => {
+  const { room, g } = play('front', 5, { plan: 2 }); const small = [0, 1].find((t) => g.teamIds(t).length === 2);
+  const p = new Player({ pseudo: 'Retard', socketId: 's9' }); room.addPlayer(p); assert.equal(g.teamOf(p.id), small); assert.equal(g.scores.get(p.id), 0); g.cleanup();
+});
+
+test('Liar\'s Bar : le poseur part alors que le suivant, sans cartes, devait le juger : la partie continue', () => {
+  const { room, g, ids } = play('liarsbar', 4, { plan: 0 });
+  const [a, b, c] = g.seats; const card = g.hands.get(a)[0];
+  g.clearAllTimers(); g.phase = 'TURN'; g.currentId = b; g.hands.set(b, []); g.lastPlay = { by: a, cards: [card], at: Date.now() };
+  assert.equal(g._mustAccuse(b), true);
+  room.removePlayer(a); g.onPlayerLeft(a);
+  assert.equal(g.phase, 'TURN'); assert.notEqual(g.currentId, b); assert.ok(g.hands.get(g.currentId).length);
+  assert.ok(g.alive.has(c) && ids.length === 4);
+  g.cleanup();
+});

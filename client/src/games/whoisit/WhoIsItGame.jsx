@@ -1,3 +1,4 @@
+import { plural } from '../../lib/fr.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useGameStore } from '../../store/gameStore.js';
@@ -237,7 +238,7 @@ function Duel({ p, priv, playerId, person }) {
   useEffect(() => setPicking(false), [p.turnId, p.phase]);
   const mySide = priv.side;
   const other = mySide === 'A' ? 'B' : 'A';
-  const sideName = (s) => (p.sides[s].members.length === 1 ? person(p.sides[s].members[0]).pseudo : s === 'A' ? 'Équipe bleue' : 'Équipe rouge');
+  const sideName = (s) => (p.sides[s].members.length === 1 ? person(p.sides[s].members[0]).pseudo : s === 'A' ? 'Équipe rouge' : 'Équipe bleue');
   const myTurn = p.turnId === mySide;
   const lastQ = [...(p.log || [])].reverse().find((e) => e.t === 'q');
   return (
@@ -386,7 +387,7 @@ function Postit({ p, priv, playerId, person }) {
                 <p className="text-[11px] font-semibold text-amber-950 mt-1 max-w-[4.5rem] truncate">{c && (!mine || f) ? charName(c) : mine ? 'Toi ?' : 'Secret'}</p>
               </div>
               <p className="mt-2 flex items-center justify-center gap-1 text-sm text-slate-100 truncate"><Avatar id={pl.avatar} size="xs" />{pl.pseudo}{mine ? ' (toi)' : ''}</p>
-              <p className="text-[11px] text-slate-400">{f ? `✅ trouvé ${f.rank === 1 ? 'en premier' : `(${f.rank}ᵉ)`}` : `${p.qcount?.[pl.id] || 0} question(s)`}</p>
+              <p className="text-[11px] text-slate-400">{f ? `✅ trouvé ${f.rank === 1 ? 'en premier' : `(${f.rank}ᵉ)`}` : plural(p.qcount?.[pl.id] || 0, 'question')}</p>
             </div>
           );
         })}
@@ -423,7 +424,7 @@ function Akinator({ p, playerId, person, isHost }) {
           {r.appWon ? "🧞 L'app a trouvé !" : `🎉 ${person(r.thinker).pseudo} a battu l'app !`}
         </motion.p>
         {r.secret && <div className="flex justify-center"><Face id={r.secret} size="lg" /></div>}
-        <p className="text-slate-300">{charName(r.secret)} · {r.questions} question(s)</p>
+        <p className="text-slate-300">{charName(r.secret)} · {plural(r.questions, 'question')}</p>
         <p className="text-sm text-slate-400">App {p.akiStats.app} – {p.akiStats.players} Joueurs</p>
         {isHost && <button type="button" onClick={() => send('next')} className="btn btn-primary">Au suivant</button>}
       </div>
@@ -505,7 +506,7 @@ function GameOver({ p, playerId, person, isHost }) {
                 <Avatar id={row.avatar} size="xs" />
                 <span className="flex-1 truncate">{row.pseudo}</span>
                 <span className="text-sm text-slate-300">
-                  {p.mode === 'postit' ? (row.found ? `trouvé en ${row.questions} question(s)` : 'pas trouvé') : `${row.score} pt${row.score > 1 ? 's' : ''}`}
+                  {p.mode === 'postit' ? (row.found ? `trouvé en ${plural(row.questions, 'question')}` : 'pas trouvé') : `${row.score} pt${row.score > 1 ? 's' : ''}`}
                 </span>
                 {p.mode === 'postit' && p.result?.secrets?.[row.id] && <AvatarFace id={p.result.secrets[row.id]} className="w-7 h-7" />}
               </li>

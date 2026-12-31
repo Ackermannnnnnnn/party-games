@@ -15,7 +15,7 @@ export function TvWriting() {
       <p className="font-display text-[12rem] leading-none text-token">{p.currentLetter}</p>
       {stopper && <p className="text-2xl font-bold text-rose-300">{stopper.pseudo} a appuyé sur STOP !</p>}
       <p className="mt-4 text-2xl text-slate-200">{(p.categories || []).map((c) => `${c.icon} ${c.label}`).join('  ·  ')}</p>
-      <TvWait title="Écrivez sur vos téléphones" players={room.players} doneIds={p.submittedIds || []} />
+      <TvWait title="Écrivez sur vos téléphones" players={room.players.filter((x) => p.scores?.[x.id] !== undefined)} doneIds={p.submittedIds || []} />
     </div>
   );
 }

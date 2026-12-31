@@ -46,7 +46,7 @@ drivers.mimes = (g, x) => {
   if (g.phase === 'GAME_OVER') return { over: true };
   return { acts: [] };
 };
-drivers.mimes.options = (n) => ({ teams: 2 });
+drivers.mimes.options = () => ({});
 
 // ───────── Sur le front ─────────
 drivers.front = (g, x) => {
@@ -71,43 +71,30 @@ drivers.verite = (g, x) => {
 /** Les paires parlent en continu. Une carte inconnue du devineur ne sera jamais trouvée. */
 const UNKNOWN = (card, v) => { const p = card.char ? (v === 'avant' ? 0.4 : 0.08) : v === 'avant' ? 0.22 : 0.06; return R() < p; };
 drivers.quisuisje = (g, x) => {
-  const m = x.memo; const e = (m.extra ||= { trouvees: 0, arretees: 0 });
-  if (g.phase === 'TEAMS') return { acts: [next(g, 'begin', [15, 30])] };
-  if (g.phase === 'PREP' && !g.masterId) return { live: true, busy: set(all(g)), acts: g.teams.map((_, i) => i).filter((i) => !g.picked.has(i)).map((i) => ({ any: here(g).filter((id) => g._picks(id).includes(i)), type: 'pickDone', t: [10, 30], key: `pk${g.round}${i}` })) };
-  if (g.phase === 'PREP') return { live: false, busy: set([g.masterId]), acts: [{ pid: g.masterId, type: 'ready', t: [15, 45], kind: 'admin', key: `p${g.round}` }] };
-  if (g.phase === 'RESULT') return { acts: [next(g, 'next', [5, 10], `n${g.round}`)] };
-  if (g.phase === 'GAME_OVER') return { over: true };
+  const m = x.memo; const e = (m.extra ||= { trouvees: 0, ratees: 0, secondes: 0 });
+  const everyone = [...all(g), ...(g.gm ? [g.gm] : [])];
+  if (g.phase === 'PREP') return { live: true, busy: set(all(g)), acts: g.teams.map((_, i) => i).filter((i) => !g.picked.has(i)).map((i) => ({ any: everyone.filter((id) => g._picks(id).includes(i)), type: 'pickDone', t: [10, 30], key: `pk${g.round}${i}` })) };
+  if (g.phase === 'READY') return { busy: set(all(g)), acts: [{ any: everyone.filter((id) => g._canGo(id)), type: 'go', t: [3, 8], kind: 'admin', key: `go${g.round}${g.turn}` }] };
+  if (g.phase === 'RESULT') { if (m.res !== g.round) { m.res = g.round; for (const r of g.result.rows) { if (r.ms === null) e.ratees += 1; else { e.trouvees += 1; e.secondes += r.ms / 1000; } } } return talk(g, 'next', [6, 14], `n${g.round}`); }
+  if (g.phase === 'GAME_OVER') { e.secondes = e.trouvees ? e.secondes / e.trouvees : 0; return { over: true }; }
   if (g.phase !== 'PLAY') return {};
-  if (x.version !== 'avant') return drivers.quisuisjeV2(g, x);
-  if (m.round !== g.round) { m.round = g.round; m.start = x.now(); m.need = g.teams.map((t) => (UNKNOWN(t.card, 'avant') ? Infinity : x.rnd(60, 170) * 1000)); m.done = g.teams.map(() => 0); m.last = x.now(); m.turn = g.turn; }
+  if (m.round !== g.round) { m.round = g.round; m.last = x.now(); m.done = {}; }
   const dt = x.now() - m.last; m.last = x.now();
-  // la main vient de changer sans que personne n'ait fini de parler : c'est le chrono
-  if (m.turn !== g.turn) { m.turn = g.turn; if (!m.tapped) x.cut(); m.tapped = false; }
-  if (g.turn !== null) m.done[g.turn] += dt;
   const acts = [];
   g.teams.forEach((t, i) => {
-    const mates = t.ids.filter((id) => id !== t.guesserId);
-    if (m.done[i] >= m.need[i] && g.turn === i) acts.push({ any: mates, type: 'answer', t: [2, 5], key: `ok${g.round}${i}`, run: (id) => { e.trouvees += 1; m.tapped = true; g.handleAction(id, 'answer', { t: i, n: t.q, v: 'found' }); } });
-  });
-  if (x.now() - m.start > 240_000) acts.push({ any: lead(g), type: 'stop', t: [5, 20], key: `st${g.round}`, run: (id) => { e.arretees += 1; g.handleAction(id, 'stop'); } });
-  return { live: true, busy: set(g.teams[g.turn]?.ids || all(g)), acts };
-};
-drivers.quisuisje.options = () => ({});
-/** Réunis, version refaite : les équipes parlent chacune à leur tour, les indices font avancer, un seul appui à la fin. */
-drivers.quisuisjeV2 = (g, x) => {
-  const m = x.memo; const e = m.extra;
-  if (m.round !== g.round) { m.round = g.round; m.start = x.now(); m.last = x.now(); m.done = g.teams.map(() => 0); m.unknown = g.teams.map((t) => UNKNOWN(t.card, 'apres')); m.need = g.teams.map(() => x.rnd(45, 130) * 1000); }
-  const dt = x.now() - m.last; m.last = x.now();
-  // la catégorie est donnée d'entrée ; chaque indice accélère la recherche
-  const speed = [1.25, 2, 3.2, 6][g.hint];
-  const acts = [];
-  if (x.now() - m.start > 480_000) acts.push({ any: lead(g), type: 'stop', t: [5, 20], key: `st${g.round}` }); // sans indice ni limite : on abandonne
-  g.teams.forEach((t, i) => {
-    if (!m.unknown[i] || g.hint >= 3) m.done[i] += (dt / g.teams.length) * speed;
-    if (m.done[i] >= m.need[i]) acts.push({ any: all(g).filter((id) => id !== t.guesserId), type: 'answer', t: [1.5, 4], key: `ok${g.round}${i}`, run: (id) => { e.trouvees += 1; g.handleAction(id, 'answer', { t: i, v: 'found' }); } });
+    const k = `${i}${t.card.w}`; const d = (m.done[k] ||= { v: 0, need: x.rnd(45, 150) * 1000, unknown: UNKNOWN(t.card, 'apres') });
+    if (t.since === null) return;
+    // la catégorie est donnée d'entrée ; chaque indice accélère la recherche
+    if (!d.unknown || t.hint >= 3) d.v += dt * [1.25, 2, 3.2, 6][t.hint];
+    const who = everyone.filter((id) => id !== t.guesserId && g._answers(t, id));
+    if (d.v >= d.need) acts.push({ any: who, type: 'answer', t: [1.5, 4], key: `ok${g.round}${k}`, run: (id) => g.handleAction(id, 'answer', { t: i, n: t.q, v: 'found' }) });
+    else if (g.options.pace === 'tour') acts.push({ any: who, type: 'answer', t: [8, 22], key: `no${g.round}${i}${t.q}`, run: (id) => g.handleAction(id, 'answer', { t: i, n: t.q, v: R() < 0.4 ? 'yes' : 'no' }) });
+    else if (d.unknown && t.swaps < g.options.swaps) acts.push({ any: who, type: 'swap', t: [15, 40], key: `sw${g.round}${k}`, payload: { t: i } });
+    if (g.clock(t) > 420_000) acts.push({ any: who, type: 'giveUp', t: [5, 20], key: `ab${g.round}${i}`, run: () => g.handleAction(t.guesserId, 'giveUp', { t: i }) });
   });
   return { live: true, busy: set(all(g).filter((id) => id !== g.masterId)), acts };
 };
+drivers.quisuisje.options = () => ({});
 
 // ───────── Qui de nous ? · Le Bluff · Dés · Dessin ─────────
 drivers.quidenous = (g) => {

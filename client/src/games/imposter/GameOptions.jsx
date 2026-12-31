@@ -152,7 +152,7 @@ export default function GameOptions({ playerCount, together, onStart }) {
 
       {isHost && (
         <button type="button" onClick={() => onStart({ ...opts, imposterCount })} disabled={playerCount < 3} className="btn btn-token w-full text-lg disabled:opacity-40">
-          🕵️ Lancer la partie
+          Continuer
         </button>
       )}
     </div>

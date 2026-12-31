@@ -61,7 +61,7 @@ export default function PropHuntOptions({ playerCount, onStart }) {
 
       {isHost && (
         <button type="button" onClick={() => onStart(opts)} disabled={playerCount < 2} className="btn btn-token w-full text-lg disabled:opacity-40">
-          🫥 Lancer {playerCount < 2 ? '(2 joueurs minimum)' : ''}
+          Continuer {playerCount < 2 ? '(2 joueurs minimum)' : ''}
         </button>
       )}
     </div>

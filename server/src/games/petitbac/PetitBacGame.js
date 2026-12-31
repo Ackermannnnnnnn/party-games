@@ -42,8 +42,10 @@ function normalize(s) {
 export class PetitBacGame extends BaseGame {
   static id = 'petitbac';
   static label = 'Petit Bac';
-  static minPlayers = 3;
-  static maxPlayers = 12;
+  static minPlayers = 2;
+  static maxPlayers = 14;
+  static teams = { solo: true };
+  static masterActions = ['hostJudge', 'stopRound'];
   static live = ['nbRounds', 'timePerRoundSec', 'stopMode', 'stopSec', 'hardLetters', 'samePts', 'solo', 'fullBonus'];
 
   static getOptionsManifest() {
@@ -284,7 +286,8 @@ export class PetitBacGame extends BaseGame {
 
   // ───────── Actions joueurs ─────────
   handleAction(playerId, type, payload) {
-    if (this.isSpectator(playerId) && type !== 'endGame') {
+    // le maître du jeu qui anime sans jouer peut quand même arbitrer et enchaîner
+    if (this.isSpectator(playerId) && !(playerId === this.gm && ['endGame', 'hostJudge', 'forceScoring', 'nextRound', 'stopRound'].includes(type))) {
       return this._error(playerId, 'SPECTATOR', 'Tu rejoindras la prochaine partie.');
     }
 
@@ -350,7 +353,7 @@ export class PetitBacGame extends BaseGame {
     }
 
     this.stopperId = playerId;
-    this.submittedIds.add(playerId);
+    if (!this.isSpectator(playerId)) this.submittedIds.add(playerId);
     this.clearAllTimers();
     const remaining = Math.max(0, this.writingEndsAt - Date.now());
     const newRemaining = Math.min(remaining, this.options.stopSec * 1000);

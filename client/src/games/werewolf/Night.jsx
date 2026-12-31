@@ -63,7 +63,7 @@ export function Deal({ ctx }) {
 
 // ───────── Écran « tu dors » ─────────
 function Sleep({ s, text }) {
-  const tv = useGameStore((st) => st.tv);
+  const tv = useGameStore((st) => st.tv); const watching = useGameStore((st) => !!st.gameState?.private?.watching);
   if (tv) return <div className="flex justify-center py-10"><span className="text-[11rem] leading-none" aria-hidden="true">{STEP_ICON[s.step] || '🌙'}</span></div>;
   return (
     <div className="flex flex-col items-center justify-center text-center py-10 sm:py-16 gap-3">
@@ -72,8 +72,8 @@ function Sleep({ s, text }) {
         <span className="lg-sleep-z absolute -top-2 -right-4 text-2xl text-indigo-200" aria-hidden="true">z</span>
         <span className="lg-sleep-z absolute -top-6 right-0 text-xl text-indigo-200" style={{ animationDelay: '1s' }} aria-hidden="true">z</span>
       </div>
-      <p className="lg-title text-xl sm:text-2xl text-indigo-100">{text || 'Ferme les yeux…'}</p>
-      <p className="text-sm text-indigo-200/70 max-w-xs">Pose ton téléphone, écran vers le bas. On te réveillera si c'est ton tour.</p>
+      <p className="lg-title text-xl sm:text-2xl text-indigo-100">{text || (watching ? 'Le village dort…' : 'Ferme les yeux…')}</p>
+      {!watching && <p className="text-sm text-indigo-200/70 max-w-xs">Pose ton téléphone, écran vers le bas. On te réveillera si c'est ton tour.</p>}
       <span className="text-4xl opacity-70 mt-2" aria-hidden="true">{STEP_ICON[s.step] || '🌙'}</span>
     </div>
   );

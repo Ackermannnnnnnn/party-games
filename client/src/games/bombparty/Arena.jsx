@@ -1,3 +1,4 @@
+import { teamTint } from '../../lib/teams.js';
 import { motion, AnimatePresence } from 'framer-motion';
 import Avatar from '../../components/Avatar.jsx';
 import Bomb from './Bomb.jsx';
@@ -75,7 +76,7 @@ export default function Arena({ state, playerId, flash }) {
               <Avatar id={p.avatar} size={compact ? 'sm' : 'md'} />
               {!p.alive && <span className="absolute -top-2 -right-2 text-lg">💀</span>}
             </motion.div>
-            <span className={`mt-1 text-xs font-semibold truncate max-w-full ${isMe ? 'text-orange-300' : 'text-slate-200'}`}>
+            <span className={`mt-1 text-xs font-semibold truncate max-w-full ${teamTint(state.lineup, p.id, isMe ? 'text-orange-300' : 'text-slate-200')}`}>
               {p.pseudo}{isMe && ' (toi)'}
             </span>
             <Hearts lives={p.lives} max={state.maxLives} size={compact ? 'text-[10px]' : 'text-xs'} />

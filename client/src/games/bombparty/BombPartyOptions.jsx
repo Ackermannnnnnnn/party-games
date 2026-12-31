@@ -13,7 +13,7 @@ export default function BombPartyOptions({ playerCount, together, onStart }) {
         Trouve vite un mot qui contient la syllabe affichée (<strong>AIL</strong> → travail). Si la bombe explose entre tes mains, tu perds une vie.
         {!together && ' Plus de 500 000 mots acceptés, accents et tirets facultatifs.'}
       </p>
-      <Start isHost={isHost} disabled={playerCount < 2} onClick={() => onStart(o)}>Lancer la partie</Start>
+      <Start isHost={isHost} disabled={playerCount < 2} onClick={() => onStart(o)}>Continuer</Start>
     </div>
   );
 }

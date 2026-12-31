@@ -86,7 +86,7 @@ export default function WhoIsItOptions({ playerCount, onStart }) {
 
       {isHost && (
         <button type="button" onClick={() => onStart(opts)} disabled={playerCount < need} className="btn btn-token w-full text-lg disabled:opacity-40">
-          {mode.icon} Lancer {playerCount < need ? `(${need} joueurs minimum)` : ''}
+          Continuer {playerCount < need ? `(${need} joueurs minimum)` : ''}
         </button>
       )}
     </div>

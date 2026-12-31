@@ -14,6 +14,7 @@ const TEAM = {
   bleu: { name: 'Bleus', text: 'text-sky-300', bg: 'bg-sky-600', soft: 'bg-sky-500/10 ring-sky-400/40' },
   vert: { name: 'Verts', text: 'text-emerald-300', bg: 'bg-emerald-600', soft: 'bg-emerald-500/10 ring-emerald-400/40' },
   jaune: { name: 'Jaunes', text: 'text-amber-200', bg: 'bg-amber-600', soft: 'bg-amber-500/10 ring-amber-300/40' },
+  violet: { name: 'Violets', text: 'text-violet-300', bg: 'bg-violet-600', soft: 'bg-violet-500/10 ring-violet-400/40' },
 };
 const T = (p, i) => TEAM[p.teams[i]?.color] || TEAM.rouge;
 
@@ -52,8 +53,8 @@ function Scoreboard({ p }) {
   return (
     <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${p.teams.length}, minmax(0, 1fr))` }}>
       {p.teams.map((team, i) => (
-        <div key={team.color} className={`rounded-xl px-3 py-1.5 ring-1 flex items-center justify-between ${T(p, i).soft} ${p.turnTeam === i && ['READY', 'TURN'].includes(p.phase) ? '!ring-2' : 'opacity-75'}`}>
-          <p className={`font-semibold ${T(p, i).text}`}>{T(p, i).name}</p>
+        <div key={team.color} className={`rounded-xl py-1.5 ring-1 flex items-center ${p.teams.length > 3 ? 'flex-col sm:flex-row sm:justify-between px-1 sm:px-3' : 'justify-between px-3'} ${T(p, i).soft} ${p.turnTeam === i && ['READY', 'TURN'].includes(p.phase) ? '!ring-2' : 'opacity-75'}`}>
+          <p className={`font-semibold ${p.teams.length > 3 ? 'text-xs sm:text-base' : ''} ${T(p, i).text}`}>{T(p, i).name}</p>
           <p className="font-display text-3xl leading-none text-slate-50">{team.total}</p>
         </div>
       ))}

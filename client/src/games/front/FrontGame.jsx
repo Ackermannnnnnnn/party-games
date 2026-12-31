@@ -94,7 +94,7 @@ function Forehead({ p, priv }) {
   );
 }
 
-function Watch({ p, priv, person, tv, isHost }) {
+function Watch({ p, priv, person, tv, isHost, playerId }) {
   const who = person(p.holderId);
   const found = p.done.filter((d) => d.ok).length;
   const lead = useSeconds(p.startsAt);
@@ -105,7 +105,7 @@ function Watch({ p, priv, person, tv, isHost }) {
       {waiting ? <p className="font-display text-7xl text-token">{lead}</p> : <div><Chrono endsAt={p.endsAt} big={tv} /></div>}
       {!tv && priv.card && !waiting && (
         <>
-          <div className="rounded-2xl bg-slate-50 text-slate-900 px-4 py-8"><p className="text-sm text-slate-500">Fais-lui deviner</p><p className="font-display text-4xl leading-tight break-words">{priv.card.w}</p></div>
+          <div className="rounded-2xl bg-slate-50 text-slate-900 px-4 py-8"><p className="text-sm text-slate-500">{p.lineup && p.lineup.of[playerId] !== p.lineup.of[p.holderId] ? 'Son équipe le fait deviner' : 'Fais-lui deviner'}</p><p className="font-display text-4xl leading-tight break-words">{priv.card.w}</p></div>
           <div className="grid grid-cols-[1fr_2fr] gap-2">
             <button type="button" className="btn btn-ghost disabled:opacity-30" disabled={p.passesLeft === 0} onClick={() => act('mark', { ok: false, no: p.cardNo })}>Passer{p.passesLeft > 0 ? ` (${p.passesLeft})` : ''}</button>
             <button type="button" className="btn bg-emerald-500 hover:bg-emerald-600 text-white" onClick={() => act('mark', { ok: true, no: p.cardNo })}>Trouvé</button>
@@ -147,7 +147,7 @@ function Over({ p, playerId, isHost }) {
   const w = p.ranking.filter((r) => r.score === top?.score && r.score > 0);
   return (
     <>
-      <p className="font-display text-5xl text-slate-50">{w.length ? `${joinNames(w.map((r) => r.pseudo))} ${w.length > 1 ? 'gagnent' : 'gagne'} !` : 'Partie terminée'}</p>
+      <p className="font-display text-5xl text-slate-50">{p.lineup ? 'Les points de chacun' : w.length ? `${joinNames(w.map((r) => r.pseudo))} ${w.length > 1 ? 'gagnent' : 'gagne'} !` : 'Partie terminée'}</p>
       <Ranking rows={p.ranking} playerId={playerId} />
       <EndButtons isHost={isHost} />
     </>

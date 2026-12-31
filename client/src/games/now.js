@@ -1,0 +1,172 @@
+/**
+ * « Maintenant » : à chaque moment de la partie, une phrase qui dit ce qui se passe et ce que tu dois faire.
+ * Renvoie { t, me } (me : c'est à toi d'agir) ou null quand l'écran se suffit à lui-même.
+ *
+ * x = { p: état public, v: état privé, id: moi, together, name(id), tv, watching }
+ */
+const you = (t) => ({ t, me: true });
+const say = (t) => ({ t, me: false });
+const count = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
+const RANK = { K: 'Rois', Q: 'Dames', A: 'As' };
+const TEAM = { red: 'rouge', blue: 'bleue' };
+
+export const NOW = {
+  imposter: ({ p, v, id, name, together }) => {
+    const oral = together || p.options?.clueMode === 'oral';
+    if (p.phase === 'REVEAL') return p.readyIds?.includes(id) ? say('Mot lu. On attend les autres.') : you('Lis ton mot en secret. Ne le montre à personne.');
+    if (p.phase === 'DESCRIBE') return p.currentSpeakerId === id ? you(`Donne un indice d'un seul mot${oral ? ', à voix haute' : ''}. Pas trop clair, pas trop flou.`) : say(`${name(p.currentSpeakerId)} donne son indice. Colle-t-il à ton mot ?`);
+    if (p.phase === 'ROUND_END') return say('Tout le monde a parlé. Encore un tour d\'indices, ou on vote ?');
+    if (p.phase === 'VOTE') return v.myVote ? say('Vote enregistré. On attend les autres.') : you('Vote pour celui qui a un mot différent, selon toi.');
+    if (p.phase === 'MR_WHITE_GUESS') return v.isMrWhite ? you('Tu es démasqué ! Devine le mot des autres pour gagner quand même.') : say('Mr White est démasqué. Il peut encore gagner s\'il devine le mot.');
+    return null;
+  },
+  quiz: ({ p, id }) => {
+    if (p.phase === 'COUNTDOWN') return say('La première question arrive.');
+    if (p.phase !== 'QUESTION') return null;
+    if (p.eliminatedIds?.includes(id)) return say('Tu es éliminé. Regarde qui tiendra le plus longtemps.');
+    return p.answeredIds?.includes(id) ? say('Réponse envoyée. On attend les autres.') : you(p.options?.hardcoreMode ? 'Écris la réponse, le plus vite possible.' : 'Choisis la bonne réponse, le plus vite possible.');
+  },
+  petitbac: ({ p, v }) => {
+    if (p.phase === 'ROUND_INTRO') return say('Retiens la lettre : tous tes mots devront commencer par elle.');
+    if (p.phase === 'WRITING') return v.iSubmitted ? say('Réponses envoyées. On attend les autres.') : you(`Trouve un mot en ${p.currentLetter} pour chaque catégorie.`);
+    if (p.phase === 'VALIDATING') return p.options?.validationMode === 'host' ? say('Le maître du jeu accepte ou refuse chaque mot.') : you('Relisez ensemble. Touche les réponses que tu refuses.');
+    return null;
+  },
+  werewolf: ({ p, v, watching }) => {
+    if (p.phase === 'DEAL') return you('Regarde ta carte en secret, puis dis que tu es prêt.');
+    if (v.alive === false && p.phase !== 'GAME_OVER') return say('Tu es mort : tu regardes, mais tu ne parles plus.');
+    if (p.phase === 'NIGHT') return watching ? say('C\'est la nuit. Les rôles appelés jouent en secret.') : say('C\'est la nuit. Si ton rôle est appelé, ton téléphone te le dit.');
+    if (p.phase === 'MAYOR_ELECTION') return you('Élisez un maire : sa voix compte double en cas d\'égalité.');
+    if (p.phase === 'DEBATE') return v.myVote ? say('Tu as voté. Tu peux encore changer d\'avis.') : you('Débattez : qui est un loup ? Puis vote pour éliminer quelqu\'un.');
+    if (p.phase === 'RUNOFF') return you('Égalité ! On revote, seulement entre eux.');
+    return null;
+  },
+  telephone: ({ p, v }) => {
+    if (p.phase === 'ALBUM') return say('Regardez ce que chaque phrase est devenue.');
+    if (v.done) return say('C\'est envoyé. On attend les autres.');
+    return { WRITE: you('Écris une phrase bizarre : quelqu\'un devra la dessiner.'), DRAW: you('Dessine la phrase que tu as reçue, sans écrire de mots.'), GUESS: you('Écris ce que tu vois sur ce dessin.') }[p.phase] || null;
+  },
+  bombparty: ({ p, id, name, together }) => {
+    if (p.phase === 'COUNTDOWN') return say('La bombe arrive.');
+    if (p.phase !== 'PLAYING') return null;
+    const s = String(p.syllable || '').toUpperCase();
+    return p.holderId === id ? you(together ? `Dis un mot qui contient « ${s} », puis touche « C'est dit ».` : `Écris un mot qui contient « ${s} », vite !`) : say(`${name(p.holderId)} cherche un mot avec « ${s} ».`);
+  },
+  cemantix: ({ p, v }) => {
+    if (p.phase !== 'PLAYING') return null;
+    return v.secret ? say('Trouvé ! Les autres cherchent encore.') : you('Propose un mot. Plus c\'est chaud, plus son sens est proche du mot secret.');
+  },
+  codenames: ({ p, v, name }) => {
+    if (p.phase === 'TEAMS') return you(p.coop ? 'Choisissez qui sera maître-espion, puis lancez.' : 'Choisissez un maître-espion par équipe, puis lancez.');
+    if (p.phase !== 'PLAYING' || !p.turn) return null;
+    const mine = v.team === p.turn.team; const clue = p.turn.clue; const team = p.coop ? '' : ` de l'équipe ${TEAM[p.turn.team]}`;
+    if (p.turn.stage === 'CLUE') return mine && v.role === 'spy' ? you('Donne un mot et un nombre qui relient plusieurs de tes cartes.') : say(`${p.spies?.[p.turn.team] ? name(p.spies[p.turn.team]) : 'Le maître-espion'} cherche un indice pour ${p.coop ? 'vous' : `l'équipe ${TEAM[p.turn.team]}`}.`);
+    const hint = clue?.word ? `« ${clue.word} »` : 'l\'indice'; const n = clue?.count > 0 ? ` (${count(clue.count, 'carte')})` : '';
+    return mine && v.role === 'agent' ? you(`Touchez les cartes qui vont avec ${hint}${n}.`) : say(`Les agents${team} cherchent les cartes de ${hint}${n}.`);
+  },
+  blindtest: ({ p, v, id, name, together }) => {
+    if (p.phase === 'LOADING') return say('On prépare les extraits.');
+    if (p.phase === 'COUNTDOWN') return say('Le premier extrait arrive. Monte le son.');
+    if (p.phase !== 'ROUND') return null;
+    if (p.buzz) return p.buzz.playerId === id ? you(together ? 'Dis ta réponse à voix haute, puis affiche la solution.' : 'Donne ta réponse, vite !') : say(together ? `${name(p.buzz.playerId)} répond. A-t-il raison ? À vous de juger.` : `${name(p.buzz.playerId)} a buzzé.`);
+    if (p.options?.answerMode === 'buzzer') return v.lockedOut ? say('Tu es bloqué jusqu\'au prochain extrait.') : you('Tu reconnais ? Buzze avant les autres.');
+    if (p.options?.answerMode === 'qcm') return v.myChoice !== null && v.myChoice !== undefined ? say('Réponse envoyée.') : you('Choisis la bonne réponse, le plus vite possible.');
+    return v.found?.work || (v.found?.title && v.found?.artist) ? say('Trouvé ! On attend les autres.') : you(p.universe === 'musique' ? 'Écris le titre et l\'artiste, dans l\'ordre que tu veux.' : 'Écris ta réponse, autant de fois que tu veux.');
+  },
+  liarsbar: ({ p, id, name }) => {
+    if (p.phase === 'DEAL') return say(`Nouvelle manche : la table demande des ${RANK[p.tableCard]}.`);
+    if (p.phase === 'TURN') {
+      if (p.currentId !== id) return say(`${name(p.currentId)} joue. La table demande des ${RANK[p.tableCard]}.`);
+      if (p.mustAccuse) return you('Plus personne n\'a de cartes : tu dois juger la dernière pose.');
+      return you(p.lastPlay ? `Tu crois ${name(p.lastPlay.by)} ? Pose tes cartes. Sinon, crie « Menteur ! ».` : `Pose 1 à 3 cartes en disant que ce sont des ${RANK[p.tableCard]}.`);
+    }
+    if (p.phase === 'REVEAL') return say(p.reveal?.lie ? `${name(p.reveal.by)} mentait !` : `${name(p.reveal?.by)} disait vrai !`);
+    if (p.phase === 'ROULETTE' && p.shot) return p.shot.playerId === id ? you('C\'est à toi de tirer…') : say(`${name(p.shot.playerId)} tire au revolver…`);
+    return null;
+  },
+  whoisit: ({ p, v, name, id }) => {
+    if (p.phase === 'PICK') return p.meneurId === id || p.aki?.thinker === id ? you('Choisis un personnage, en secret.') : say(`${name(p.meneurId || p.aki?.thinker)} choisit un personnage.`);
+    if (p.phase === 'AKI') return p.aki?.thinker === id ? you('Réponds aux questions de l\'appli.') : say('L\'appli pose ses questions.');
+    if (p.phase === 'WAIT_ANSWER') return v.canAnswer ? you('Réponds par oui ou non.') : say('On attend la réponse.');
+    if (p.phase === 'PLAY') {
+      const who = p.sides ? (p.sides[p.turnId]?.members || []).map(name).join(', ') : name(p.turnId);
+      return v.canAsk ? you('Pose une question, ou propose un nom si tu es sûr.') : say(`Au tour de ${who || 'l\'autre camp'}.`);
+    }
+    return null;
+  },
+  quisuisje: ({ p, v, id, name, tv }) => {
+    const x = p.turn === null || p.turn === undefined ? null : p.teams?.[p.turn]; const guess = v.guess ?? null;
+    const oral = p.options?.oral; const me = guess === null ? null : p.teams[guess];
+    if (p.phase === 'PREP') return v.picks?.length ? you(v.picks.length > 1 ? 'Choisis la carte de chacun.' : `Choisis la carte de ${name(p.teams[v.picks[0]].guesserId)}. Garde-la secrète.`) : say('On choisit les cartes.');
+    if (p.phase === 'READY') {
+      if (x.guesserId === id) return you('C\'est à toi de deviner. Lance le chrono quand tu es prêt.');
+      if (tv) return null;
+      return x.ids.includes(id) || p.solo ? you('Tu réponds à ses questions par oui ou non, rien d\'autre.') : say('Tu vois sa carte. Ne l\'aide pas !');
+    }
+    if (p.phase !== 'PLAY') return null;
+    if (me?.state === 'play') {
+      if (p.options.pace === 'chrono' && p.turn !== guess) return say(`${name(x.guesserId)} cherche. Ton tour arrive.`);
+      if (p.options.pace === 'tour' && p.turn !== guess) return say(`Au tour de ${name(x.guesserId)}. Prépare ta question.`);
+      return me.pending ? say('On attend la réponse.') : you(`Pose une question qui se répond par oui ou non${oral ? ', à voix haute' : ''}.`);
+    }
+    const mate = p.teams.find((y) => y.since !== null && v.answer?.includes(p.teams.indexOf(y)) && (y.ids.includes(id) || p.solo));
+    if (mate && !oral && !mate.pending) return say(`${name(mate.guesserId)} prépare sa question.`);
+    if (mate) return you(oral ? `Réponds à ${name(mate.guesserId)} par oui ou non. C'est trouvé ? Appuie.` : `Réponds à ${name(mate.guesserId)} : oui ou non ?`);
+    return say(x ? `${name(x.guesserId)} cherche qui il est. Ne l'aide pas !` : 'Toutes les équipes cherchent.');
+  },
+  mimes: ({ p, v, id, name }) => {
+    if (p.phase === 'TEAMS') return you('Choisissez vos équipes.');
+    if (p.phase === 'READY') return p.actorId === id ? you('C\'est à toi de faire deviner. Lève-toi, puis lance le chrono.') : say(`${name(p.actorId)} va faire deviner son équipe.`);
+    if (p.phase === 'TURN') {
+      if (p.actorId === id) return you('Fais deviner la carte à ton équipe.');
+      const team = p.players?.find((x) => x.id === id)?.team;
+      if (team === p.turnTeam) return you('Devine ! Crie tout ce qui te passe par la tête.');
+      return v.judge ? you('Ne dis rien. Touche « Trouvé » dès que son équipe dit le mot.') : say(`${name(p.actorId)} fait deviner son équipe.`);
+    }
+    if (p.phase === 'ROUND_END') return say('Manche finie. La règle change à la suivante.');
+    return null;
+  },
+  front: ({ p, id, name, tv }) => {
+    if (p.phase === 'READY') return p.holderId === id ? you('C\'est à toi. Lance, puis pose le téléphone sur ton front.') : say(`${name(p.holderId)} va deviner.`);
+    if (p.phase === 'TURN') return p.holderId === id ? null : tv ? say(`Faites deviner le mot à ${name(p.holderId)}, sans le dire.`) : you(`Fais deviner le mot à ${name(p.holderId)}, sans le dire.`);
+    if (p.phase === 'RECAP') return say('Une carte mal comptée ? Touche-la pour corriger.');
+    return null;
+  },
+  verite: ({ p, id, name }) => {
+    if (p.phase === 'SPIN') return say('Qui sera désigné ?');
+    if (p.phase === 'CHOOSE') return p.playerId === id ? you('Action ou vérité ? Choisis.') : say(`${name(p.playerId)} choisit : action ou vérité ?`);
+    if (p.phase === 'PROMPT') return p.playerId === id ? you('Lis ta carte à voix haute, puis fais-le. Tu peux refuser.') : say(`C'est à ${name(p.playerId)}.`);
+    return null;
+  },
+  dessin: ({ p, v, id, name, together, lineup, watching }) => {
+    const mine = p.drawerId === id;
+    if (p.phase === 'CHOOSE') return mine ? you('Choisis le mot que tu vas dessiner.') : say(`${name(p.drawerId)} choisit un mot.`);
+    if (p.phase !== 'DRAW') return null;
+    if (mine) return you(together ? 'Dessine ! Quand quelqu\'un crie le mot, touche son nom.' : 'Dessine le mot, sans lettres ni chiffres.');
+    if (p.foundIds?.includes(id)) return say('Trouvé ! Garde le mot pour toi.');
+    const early = lineup && p.stealAt && p.serverNow < p.stealAt;
+    if (watching) return say(!lineup ? `${name(p.drawerId)} dessine. Les autres cherchent.` : early ? `L'équipe de ${name(p.drawerId)} cherche. Les autres pourront voler le mot à la moitié du temps.` : 'Tout le monde peut trouver le mot !');
+    if (lineup && lineup.of[id] !== lineup.of[p.drawerId]) return early ? say('Son équipe cherche d\'abord. Vous pourrez voler le mot à la moitié du temps.') : you(together ? 'Volez le mot : criez vos réponses !' : 'Vole le mot : écris ta réponse !');
+    return you(together ? 'C\'est quoi, ce dessin ? Crie tes réponses.' : 'C\'est quoi, ce dessin ? Écris tes réponses.');
+  },
+  bluff: ({ p, v }) => {
+    if (p.phase === 'WRITE') return v.myLie ? say('Ton bluff est prêt. On attend les autres.') : you('Invente une fausse réponse pour piéger les autres.');
+    if (p.phase === 'VOTE') return v.myVote !== null && v.myVote !== undefined ? say('Vote enregistré. On attend les autres.') : you('Laquelle est vraie ? Vote.');
+    return null;
+  },
+  quidenous: ({ p, v }) => (p.phase === 'VOTE' ? (v.myVote ? say('Vote enregistré. On attend les autres.') : you('Vote en secret, sans en parler.')) : p.phase === 'RESULT' ? say('Alors, d\'accord ? Expliquez-vous.') : null),
+  des: ({ p, id, name }) => {
+    if (p.phase !== 'BID') return p.phase === 'REVEAL' ? say('On compte les dés de toute la table.') : null;
+    if (p.turnId !== id) return say(`Au tour de ${name(p.turnId)}.`);
+    return you(p.bid ? 'Annonce plus que lui, ou crie « Menteur ! ».' : 'Combien de dés identiques sur toute la table ? Annonce.');
+  },
+};
+
+export function nowOf(gameId, x) {
+  const f = NOW[gameId];
+  if (!f || !x.p?.phase) return null;
+  try {
+    const r = f(x);
+    return r && x.watching && r.me ? null : r; // un spectateur n'a rien à faire
+  } catch { return null; }
+}

@@ -105,7 +105,7 @@ export default function QuizOptions({ playerCount, together, onStart }) {
 
       {isHost && (
         <button type="button" onClick={() => onStart(opts)} disabled={available === 0} className="btn btn-token w-full text-lg disabled:opacity-40">
-          🎯 Lancer le quiz {playerCount === 1 ? '(en solo)' : ''}
+          Continuer {playerCount === 1 ? '(en solo)' : ''}
         </button>
       )}
     </div>

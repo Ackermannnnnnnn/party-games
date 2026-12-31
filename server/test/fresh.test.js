@@ -53,8 +53,8 @@ test('Dessin, Qui suis-je et Action ou vérité : pas de répétition d\'une par
     room.startGame(DessinGame, { laps: 2 }); const d = room.gameInstance;
     while (d.phase !== 'GAME_OVER') { if (d.phase === 'CHOOSE') seen.push(...d.choices.map((c) => c.w)); d.handleAction(ids[0], 'skip'); if (seen.length > 900) break; }
     d.cleanup(); room.gameInstance = null;
-    room.startGame(QuiSuisJeGame, {}); const q = room.gameInstance; q.handleAction(ids[0], 'begin');
-    while (q.phase !== 'GAME_OVER') { if (q.phase === 'PLAY') { seen.push(...q.teams.map((t) => t.card.w)); q.handleAction(ids[0], 'stop'); } else q.handleAction(ids[0], 'next'); }
+    room.startGame(QuiSuisJeGame, {}); const q = room.gameInstance;
+    while (q.phase !== 'GAME_OVER') { if (q.phase === 'READY') { seen.push(q.teams[q.turn].card.w); q.handleAction(ids[0], 'skip'); } else q.handleAction(ids[0], 'next'); }
     q.cleanup(); room.gameInstance = null;
   }
   assert.ok(seen.length > 60); distinct(seen.map((w) => w.toLowerCase()));

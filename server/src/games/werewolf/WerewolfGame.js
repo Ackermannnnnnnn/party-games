@@ -176,10 +176,14 @@ export class WerewolfGame extends BaseGame {
     this._reset();
     this.gameNo += 1;
     const players = this.playerIds;
+    const impossible = () => { const { wolves: w, roles: r } = this.options; const cards = w + (r.includes('loup_blanc') ? 1 : 0); return cards + r.filter((x) => x !== 'loup_blanc').length > players.length || cards >= players.length - cards; };
+    // quelqu'un est passé spectateur ou est parti depuis le choix des rôles : on prend la composition conseillée
+    if (players.length >= WerewolfGame.minPlayers && impossible()) {
+      Object.assign(this.options, suggestComposition(players.length));
+      this.room.broadcast('room:notice', { message: `Rôles adaptés à ${players.length} joueurs.` });
+    }
     const { wolves, roles } = this.options;
-    const wolfCards = wolves + (roles.includes('loup_blanc') ? 1 : 0);
-    const others = roles.filter((r) => r !== 'loup_blanc').length;
-    if (players.length < WerewolfGame.minPlayers || wolfCards + others > players.length || wolfCards >= players.length - wolfCards) {
+    if (players.length < WerewolfGame.minPlayers || impossible()) {
       this.room.broadcast('error', { code: 'BAD_COMPOSITION', message: 'Composition impossible pour ce nombre de joueurs.' });
       this.room.endGame({ aborted: true });
       return;
@@ -963,6 +967,14 @@ export class WerewolfGame extends BaseGame {
       default:
     }
     return s;
+  }
+
+  /** Le maître du jeu qui anime connaît tous les rôles. */
+  getMasterState() {
+    if (this.phase === 'GAME_OVER') return {};
+    const by = new Map();
+    for (const id of this.seats) { const r = ROLES[this.assignments.get(id)]; if (r) by.set(r, [...(by.get(r) || []), `${this._name(id).pseudo}${this.alive.has(id) ? '' : ' (mort)'}`]); }
+    return { gmInfo: [...by].map(([r, l]) => ({ label: `${r.icon} ${r.label}`, text: l.join(', ') })) };
   }
 
   getPrivateStateFor(playerId) {

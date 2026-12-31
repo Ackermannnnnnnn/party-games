@@ -15,7 +15,8 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { logger } from '../utils/logger.js';
 import { githubEnabled, readText, commitFiles } from '../utils/github.js';
-import { standingKind, computeStandings } from '../core/standings.js';
+import { standingKind, computeStandings, teamStandings } from '../core/standings.js';
+import { TEAM_NAMES } from '../core/teams.js';
 import { CHARACTERS } from '../games/whoisit/characters.js';
 
 const DATA_BRANCH = () => process.env.HISTORY_BRANCH || 'data';
@@ -166,17 +167,17 @@ const EXTRACTORS = {
   des(g, pub) { return { winnerId: pub.ranking[0]?.id || null, ranking: pub.ranking.map((r) => ({ id: r.id, score: null })), recap: { rounds: pub.round } }; },
   quisuisje(g, pub) {
     const wins = new Set((pub.winners || []).flatMap((t) => g.fixed[t] || []));
-    const fixe = pub.format === 'fixe';
+    const fixe = pub.format === 'fixe' && !g.solo;
     return {
       ...(fixe ? { winnerIds: [...wins] } : {}),
       ranking: pub.ranking.map((r) => ({ id: r.id, score: r.score, ...(fixe ? { win: wins.has(r.id) } : {}) })),
       recap: {
-        mode: fixe ? 'Équipes fixes' : 'Duos qui tournent',
+        mode: g.solo ? 'Chacun pour soi' : fixe ? 'En équipes' : 'Duos qui tournent',
         events: g.history.flatMap((h) => {
           const name = (id) => g.person(id).pseudo;
           return [
             { round: h.round, text: `Manche ${h.round}${h.master ? ` · maître du jeu : ${name(h.master)}` : ''}` },
-            ...h.cards.map((c) => ({ text: `${name(c.by)} était « ${c.w} » (${c.q} question${c.q > 1 ? 's' : ''})`, accent: !!h.winner?.includes(c.by) })),
+            ...h.cards.map((c) => ({ text: `${name(c.by)} était « ${c.w} » · ${c.ms === null ? 'pas trouvé' : `${Math.round(c.ms / 1000)} s`}`, accent: !!h.winner?.includes(c.by) })),
           ];
         }),
       },
@@ -264,6 +265,16 @@ export function buildRecord(room, game, startedAt) {
   }
 
   const ex = safe(() => EXTRACTORS[game.id]?.(game, pub), null) || {};
+  // Partie en équipes : c'est l'équipe qui gagne
+  const board = safe(() => game.lineup && game.teamBoard(), null);
+  const teamPlaces = board?.length ? teamStandings(board) : null;
+  if (teamPlaces) {
+    const won = teamPlaces.filter((x) => x.win).map((x) => x.id);
+    const label = [...new Set(won.map((id) => game.teamOf(id)))].map((t) => `Équipe ${TEAM_NAMES[t]}`).join(' et ');
+    ex.winnerIds = won; delete ex.winnerId;
+    if (label) ex.winnerText = label;
+    ex.ranking = (ex.ranking || []).map((r) => { const t = game.teamOf(r.id); return { ...r, win: won.includes(r.id), detail: [t === null ? null : `Équipe ${TEAM_NAMES[t]}`, r.detail].filter(Boolean).join(' · ') || null }; });
+  }
   const ranking = (ex.ranking || []).filter((r) => names.has(r.id)).map((r, i) => ({
     rank: i + 1, pseudo: names.get(r.id), avatar: avatars.get(r.id) || null,
     score: r.score ?? null, detail: r.detail || null, win: r.win ?? undefined,
@@ -298,8 +309,8 @@ export function buildRecord(room, game, startedAt) {
     options: humanize(game.options || {}, names),
   };
   // Classement avec les identifiants (points de soirée, XP) : jamais écrit dans l'historique
-  const kind = standingKind(game);
-  const standings = computeStandings(kind, (ex.ranking || []).filter((r) => names.has(r.id)), ex.winnerIds || (ex.winnerId ? [ex.winnerId] : null));
+  const kind = teamPlaces ? 'score' : standingKind(game);
+  const standings = teamPlaces ? teamPlaces.filter((x) => names.has(x.id)) : computeStandings(kind, (ex.ranking || []).filter((r) => names.has(r.id)), ex.winnerIds || (ex.winnerId ? [ex.winnerId] : null));
   Object.defineProperty(record, 'standings', { value: { kind, list: standings, person: (id) => ({ pseudo: names.get(id), avatar: avatars.get(id) || null }) }, enumerable: false });
   // Garde-fou : un récap reste petit
   let json = JSON.stringify(record);

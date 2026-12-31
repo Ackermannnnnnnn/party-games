@@ -198,7 +198,7 @@ function OralBuzz({ buzz, who, mine }) {
   const { p, priv, isHost } = useMe();
   const alone = (p.expectedIds || []).filter((id) => id !== buzz.playerId).length === 0;
   const c = buzz.card;
-  const canJudge = !priv.screen && (alone || !mine);
+  const canJudge = (!priv.screen || priv.gm) && (alone || !mine);
   return (
     <div className="flex flex-col items-center gap-3 py-3 text-center">
       <Avatar id={who?.avatar} size={priv.screen ? 'xl' : 'lg'} />
@@ -213,7 +213,7 @@ function OralBuzz({ buzz, who, mine }) {
       {c && canJudge && (
         <div className="grid grid-cols-2 gap-2 w-full">
           <button type="button" onClick={() => api.gameAction('judge', { ok: true })} className="btn bg-emerald-600 hover:bg-emerald-500 text-white text-lg">✓ Bonne réponse</button>
-          <button type="button" onClick={() => api.gameAction('judge', { ok: false })} className="btn bg-rose-600 hover:bg-rose-500 text-white text-lg">✗ Raté (−50)</button>
+          <button type="button" onClick={() => api.gameAction('judge', { ok: false })} className="btn bg-rose-600 hover:bg-rose-500 text-white text-lg">✗ Raté{p.options?.malus ? ` (−${p.options.malus})` : ''}</button>
         </div>
       )}
       {c && !canJudge && <p className="text-slate-400">Les autres décident…</p>}

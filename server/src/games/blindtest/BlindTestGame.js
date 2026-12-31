@@ -110,6 +110,8 @@ export class BlindTestGame extends BaseGame {
   static label = 'Blind Test';
   static minPlayers = 1;
   static maxPlayers = 20;
+  static teams = { solo: true };
+  static masterActions = ['judge', 'said', 'replay'];
   static live = ['roundSec', 'revealSec', 'buzzSec', 'malus'];
 
   static getOptionsManifest() {
@@ -206,7 +208,7 @@ export class BlindTestGame extends BaseGame {
 
   // ───────── Déroulement ─────────
   start() {
-    if (this.options.gameMaster && this.playerIds.length < 2) {
+    if (this.options.gameMaster && !this.playerIds.some((id) => id !== this.room.hostId)) {
       this.room.broadcast('error', { code: 'NEED_PLAYERS', message: 'Avec un maître du jeu, il faut au moins un autre joueur.' });
       this.room.endGame({ aborted: true });
       return;
@@ -583,6 +585,9 @@ export class BlindTestGame extends BaseGame {
     this.room.emitGameState();
   }
 
+  /** Une mauvaise réponse bloque toute l'équipe. */
+  _lock(id) { this.lockedOut.add(id); if (this.lineup) for (const x of this.teamIds(this.teamOf(id))) this.lockedOut.add(x); }
+
   /** Le premier autre joueur qui juge l'emporte (seul à jouer : on se juge soi-même). */
   _onVerdict(playerId, ok) {
     const id = this.buzz.playerId;
@@ -621,7 +626,7 @@ export class BlindTestGame extends BaseGame {
   _buzzFailed(id) {
     if (this.phase !== PH.ROUND || !this.buzz || this.buzz.playerId !== id) return;
     if (this._buzzTimer) { clearTimeout(this._buzzTimer); this._timers.delete(this._buzzTimer); this._buzzTimer = null; }
-    this.lockedOut.add(id);
+    this._lock(id);
     this.buzz = null;
     this.room.broadcast('game:event', { type: 'buzzResult', payload: { playerId: id, ok: false } });
     const everyoneOut = this._expected().every((p) => this.lockedOut.has(p));
@@ -685,6 +690,13 @@ export class BlindTestGame extends BaseGame {
       base.history = this.history;
     }
     return base;
+  }
+
+  /** Le maître du jeu qui anime voit la réponse pendant l'extrait. */
+  getMasterState() {
+    const r = this.rounds[this.idx];
+    const card = r && this.phase === PH.ROUND ? { answer: r.entry.answer, alt: r.entry.alt, artist: r.entry.artist, song: r.entry.song, cover: r.cover, universe: r.entry.universe } : null;
+    return { isGm: !!this.options.gameMaster, gmCard: card, gmInfo: card && !this.options.gameMaster ? [{ label: 'La réponse', text: card.universe === 'musique' ? `${card.artist} · ${card.song}` : card.answer }] : null, found: {}, guesses: [], myChoice: null, lockedOut: false };
   }
 
   getPrivateStateFor(playerId) {

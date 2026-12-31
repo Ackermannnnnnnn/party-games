@@ -32,6 +32,7 @@ body {
 
 /* Titres : Bricolage Grotesque, serré et dense */
 .font-display {
+  text-wrap: balance;
   font-stretch: 88%;
   font-weight: 800;
   letter-spacing: -0.02em;
@@ -760,6 +761,12 @@ input::placeholder, textarea::placeholder { color: #6c6785; }
 .ph-btn:active { transform: scale(0.94); background: rgba(255,255,255,0.25); }
 
 /* ═════════ Écran de télé : on regarde, on ne touche pas ═════════ */
+/* spectateur sur son téléphone : il voit la partie, sans les commandes des joueurs */
+.watching form:not(.gm-form),
+.watching button.tv-hide:not(.gm-ok),
+.watching .bt-buzzer { display: none; }
+.watching .im-vote,
+.watching .qz-answer { pointer-events: none; }
 .tv-stage .tv-hide,
 .tv-stage form,
 .tv-stage input:not([type='range']) { display: none; }

@@ -55,7 +55,7 @@ export default function PhaseVote() {
       </div>
 
       <p className="text-slate-300 text-sm">
-        {mrWhiteMode
+        {gameState?.private?.watching ? 'Les joueurs votent en secret.' : mrWhiteMode
           ? <>Désigne <strong className="text-rose-300">😈 l'imposteur</strong> et <strong className="text-amber-300">🎩 Mr White</strong> (deux joueurs différents).</>
           : 'Relis les indices et touche le joueur que tu soupçonnes.'}
       </p>
@@ -96,7 +96,7 @@ export default function PhaseVote() {
                 key={p.id}
                 disabled={disabled}
                 onClick={() => api.gameAction('castVote', { targetId: p.id })}
-                className={`text-left rounded-xl p-4 border transition-all ${
+                className={`im-vote text-left rounded-xl p-4 border transition-all ${
                   disabled
                     ? 'bg-white/[0.03] border-white/5 opacity-50 cursor-not-allowed'
                     : 'bg-white/[0.05] border-white/10 hover:border-rose-300 hover:bg-rose-500/10'

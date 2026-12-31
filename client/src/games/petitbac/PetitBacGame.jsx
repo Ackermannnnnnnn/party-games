@@ -30,8 +30,9 @@ export default function PetitBacGame() {
 
   if (!gameState) return null;
 
-  const screen = !!gameState.private?.screen;
-  if (isSpectator && !screen) {
+  // le maître du jeu qui anime garde les boutons pour juger et enchaîner
+  const screen = !!gameState.private?.screen && !(gameState.private.gm && ['VALIDATING', 'SCORING'].includes(phase));
+  if (isSpectator && !gameState.private?.screen) {
     return (
       <div className="card text-center py-10 space-y-4">
         <div className="text-5xl">👀</div>

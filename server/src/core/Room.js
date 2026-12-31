@@ -3,6 +3,7 @@ import { Party } from './Party.js';
 import { Player } from './Player.js';
 import { TV_ID, togetherOptions } from './together.js';
 import { awardMatch } from '../profiles/profiles.js';
+import { choicesFor, deal, planFor, ruleFor, sizesNow, sizesOf, smallest } from './teams.js';
 
 export const MAX_PLAYERS = 20;
 export const MAX_CHAT_HISTORY = 50;
@@ -10,9 +11,19 @@ export const MAX_GUESTS = 10;
 
 /** Actions qui font avancer la partie : réunis, deux personnes appuient souvent en même temps. */
 const LEAD_ACTIONS = new Set(['next', 'nextRound', 'nextMatch', 'nextSpeakingRound', 'startVote', 'forceScoring', 'skip', 'skipSpeaker', 'stop', 'begin', 'startRound', 'finish', 'restart', 'newBoard', 'albumNext', 'spoke']);
+/** Ce que peut faire le maître du jeu quand il regarde sans jouer. */
+const MASTER_ACTIONS = new Set([...LEAD_ACTIONS, 'restart', 'endGame', 'resetScores', 'shuffle', 'changeTeams', 'randomTeams', 'albumGoto', 'skipRound', 'sync', 'fix', 'forceNext', 'edit']);
 const LEAD_GAP_MS = 900;   // quelqu'un d'autre vient de faire avancer la partie
 const PHASE_GAP_MS = 350;  // l'écran n'a pas encore changé sur ce téléphone
 const LEFT_TOGETHER_MS = 45 * 60_000; // réunis : un téléphone en veille n'est pas un départ
+
+/** Ce qu'un jeu voit de la room : seulement ceux qui jouent. Tout le reste passe à la vraie room. */
+function tableOf(room) {
+  return new Proxy(room, {
+    get(target, key) { if (key === 'players') return target.active(); const v = target[key]; return typeof v === 'function' ? v.bind(target) : v; },
+    set(target, key, v) { target[key] = v; return true; },
+  });
+}
 
 export class Room {
   /**
@@ -40,6 +51,11 @@ export class Room {
     this.party = null;          // mode soirée (voir Party.js)
     this.together = false;      // tout le monde est dans la même pièce (voir together.js)
     this.guests = new Map();    // joueurs sans téléphone (id -> Player), hors partie
+    this.watchers = new Set();  // joueurs qui regardent sans jouer (ids)
+    this.masterSees = true;     // le maître du jeu qui regarde voit les réponses et les rôles
+    this.teams = new Map();     // dernière composition des équipes (id → n° d'équipe)
+    this.teamPlans = {};        // nombre d'équipes choisi, par jeu (0 : chacun pour soi)
+    this.briefing = null;       // préparation avant la partie : { GameClass, options, ready }
     this.screens = new Set();   // sockets des écrans (télé, PC) qui affichent la partie
   }
 
@@ -60,8 +76,106 @@ export class Room {
     return changed;
   }
 
+  // ───────── Qui joue, qui regarde ─────────
+  /** Ceux qui jouent (id → Player). */
+  active() { return this.watchers.size ? new Map([...this.players].filter(([id]) => !this.watchers.has(id))) : this.players; }
+
+  /** Ceux qui seront à la table pour ce jeu. */
+  seated(GameClass) {
+    const ids = [...this.active().values()].filter((p) => !p.guest && p.connected).map((p) => p.id);
+    return GameClass?.guests ? [...ids, ...this.guests.keys()] : ids;
+  }
+
+  /** Un joueur passe spectateur, ou se remet à jouer ; possible aussi pendant une partie. */
+  setWatching(id, on) {
+    const p = this.players.get(id);
+    if (!p || p.guest || this.watchers.has(id) === on) return;
+    if (on) this.watchers.add(id); else this.watchers.delete(id);
+    this.emitRoomState();
+    if (!this.gameInstance) return;
+    try {
+      if (on) this.gameInstance.onPlayerLeft?.(id);
+      else { this.gameInstance.enroll(id); this.gameInstance.onPlayerJoinedMidGame?.(id); }
+    } catch (e) { logger.error({ room: this.code, err: e?.stack || String(e) }, 'setWatching failed'); }
+    this.emitGameState();
+  }
+
+  giveHost(id) {
+    const p = this.players.get(id);
+    if (!p || p.guest || id === this.hostId) return;
+    this.hostId = id;
+    this.broadcast('room:notice', { code: 'HOST_CHANGED', message: `👑 ${p.pseudo} est maintenant maître du jeu.` });
+    this.emitRoomState();
+    this.emitGameState();
+  }
+
+  // ───────── Préparation : règles, qui joue, équipes ─────────
+  openBriefing(GameClass, options = {}) {
+    this.briefing = { GameClass, options, ready: new Set() };
+    this._arrange();
+    this.emitRoomState();
+  }
+
+  closeBriefing() { if (!this.briefing) return; this.briefing = null; this.emitRoomState(); }
+
+  _rule(GameClass, options) { return ruleFor(GameClass, options, { together: this.together, n: this.seated(GameClass).length }); }
+
+  /** Équipes de ce jeu avec les joueurs présents. On garde la composition précédente si elle tient encore. */
+  _arrange({ fresh = false } = {}) {
+    const { GameClass, options } = this.briefing;
+    const rule = this._rule(GameClass, options); const ids = this.seated(GameClass);
+    const n = rule ? planFor(rule, ids.length, this.teamPlans[GameClass.id] ?? (rule.prefer ?? (rule.solo ? 0 : 2))) : null;
+    if (!n) return;
+    const now = new Map(ids.filter((id) => this.teams.get(id) < n).map((id) => [id, this.teams.get(id)]));
+    if (fresh || sizesNow(now, n).some((s) => s < rule.minSize)) { for (const [id, t] of deal(ids, n)) this.teams.set(id, t); return; }
+    for (const id of ids) if (!now.has(id)) { const t = smallest(now, n); now.set(id, t); this.teams.set(id, t); }
+  }
+
+  /** Les équipes telles qu'elles seront au lancement, et ce qui manque pour pouvoir jouer. */
+  _lineup(GameClass, options) {
+    const rule = this._rule(GameClass, options); const ids = this.seated(GameClass);
+    if (!rule) return null;
+    const n = planFor(rule, ids.length, this.teamPlans[GameClass.id] ?? (rule.prefer ?? (rule.solo ? 0 : 2)));
+    if (n === null) return null;
+    const of = new Map();
+    if (n) for (const id of ids) of.set(id, this.teams.get(id) < n ? this.teams.get(id) : smallest(of, n));
+    return { n, of, rule, ok: !n || sizesNow(of, n).every((s) => s >= rule.minSize) };
+  }
+
+  /** L'hôte (ou un joueur, pour lui-même) compose la partie. */
+  brief(pid, type, payload = {}) {
+    const b = this.briefing;
+    if (!b || this.gameInstance) return;
+    const lead = this.canLead(pid) && (pid === this.hostId || !this.watchers.has(pid));
+    switch (type) {
+      case 'ready': if (b.ready.has(pid)) b.ready.delete(pid); else b.ready.add(pid); break;
+      case 'plan': if (!lead) return; this.teamPlans[b.GameClass.id] = Math.max(0, Math.min(5, parseInt(payload.n, 10) || 0)); this._arrange(); break;
+      case 'shuffle': if (!lead) return; this._arrange({ fresh: true }); break;
+      case 'move': {
+        const id = payload.id || pid; const t = parseInt(payload.t, 10); const l = this._lineup(b.GameClass, b.options);
+        if (!l?.n || !l.of.has(id) || !(t >= 0 && t < l.n) || (id !== pid && !lead)) return;
+        this.teams.set(id, t);
+        break;
+      }
+      default: return;
+    }
+    this.emitRoomState();
+  }
+
+  _briefingState() {
+    const b = this.briefing;
+    if (!b) return null;
+    const ids = this.seated(b.GameClass); const l = this._lineup(b.GameClass, b.options);
+    return {
+      gameId: b.GameClass.id, seated: ids, minPlayers: b.GameClass.minPlayers, maxPlayers: b.GameClass.maxPlayers,
+      ready: [...b.ready].filter((id) => ids.includes(id)),
+      teams: l ? { n: l.n, of: Object.fromEntries(l.of), ok: l.ok, minSize: l.rule.minSize, choices: choicesFor(l.rule, ids.length).map((n) => ({ n, sizes: n ? sizesOf(ids.length, n) : [] })) } : null,
+    };
+  }
+
   /** Action d'un joueur dans la partie en cours. */
   act(playerId, type, payload) {
+    if (this.watchers.has(playerId) && !(this.canLead(playerId) && (MASTER_ACTIONS.has(type) || (playerId === this.hostId && this.gameInstance.constructor.masterActions.includes(type))))) return undefined;
     if (this.together && LEAD_ACTIONS.has(type)) {
       const now = Date.now();
       const other = this._led && this._led.by !== playerId && now - this._led.at < LEAD_GAP_MS;
@@ -138,7 +252,9 @@ export class Room {
     this.players.set(player.id, player);
     if (!this.hostId) this.hostId = player.id;
     this.emptySince = null;
+    if (this.briefing) this._arrange();
     // Si une partie est en cours, on notifie le jeu (option pour init scoring etc.)
+    this.gameInstance?.enroll?.(player.id);
     if (this.gameInstance && typeof this.gameInstance.onPlayerJoinedMidGame === 'function') {
       try {
         this.gameInstance.onPlayerJoinedMidGame(player.id);
@@ -173,6 +289,7 @@ export class Room {
   removePlayer(playerId) {
     const wasHost = this.hostId === playerId;
     this.players.delete(playerId);
+    this.watchers.delete(playerId); this.teams.delete(playerId);
     if (this.humans().length === 0) {
       this.players.clear();
       this.hostId = null;
@@ -269,6 +386,8 @@ export class Room {
       party: this.party ? this.party.toPublic() : null,
       together: this.together,
       screens: this.screens.size,
+      watchers: [...this.watchers], masterSees: this.masterSees, teamPlans: this.teamPlans,
+      briefing: this._briefingState(),
     };
   }
 
@@ -281,7 +400,7 @@ export class Room {
     if (!this.gameInstance) return;
     let publicState;
     try {
-      publicState = this.gameInstance.getPublicState();
+      publicState = this._public();
     } catch (e) {
       logger.error({ room: this.code, game: this.gameId, err: e?.stack || String(e) }, 'getPublicState failed');
       return;
@@ -289,13 +408,29 @@ export class Room {
     for (const player of this.players.values()) {
       if (!player.connected || player.guest) continue;
       try {
-        const privateState = this.gameInstance.getPrivateStateFor(player.id);
+        const privateState = this._private(player.id);
         this.emitToPlayer(player.id, 'game:state', { public: publicState, private: privateState });
       } catch (e) {
         logger.error({ room: this.code, game: this.gameId, err: e?.stack || String(e) }, 'getPrivateStateFor failed');
       }
     }
     for (const sid of this.screens) this._emitToScreen(sid, publicState);
+  }
+
+  /** État du jeu vu par tous, avec les équipes quand il y en a. */
+  _public() {
+    const g = this.gameInstance; const pub = g.getPublicState();
+    if (!g.lineup) return pub;
+    const board = g.teamBoard();
+    return { ...pub, lineup: { n: g.lineup.n, of: Object.fromEntries(g.lineup.of), board, unit: g.constructor.teamUnit || 'pts' } };
+  }
+
+  /** Ce qu'un seul joueur reçoit. Un spectateur ne voit aucun secret, sauf le maître du jeu s'il le veut. */
+  _private(id) {
+    const g = this.gameInstance;
+    if (!this.watchers.has(id)) return g.getPrivateStateFor(id);
+    const seer = id === this.hostId && this.masterSees;
+    return { ...(g.getScreenState?.() || {}), ...(seer ? { ...g.getMasterState?.(), gm: true } : {}), spectator: true, screen: true, watching: true };
   }
 
   /** Un écran voit ce que voit un spectateur, sans jamais rien de secret. */
@@ -310,7 +445,7 @@ export class Room {
 
   emitScreenSync(socketId) {
     this.io.to(socketId).emit('room:state', this.toPublicState());
-    if (this.gameInstance) this._emitToScreen(socketId, this.gameInstance.getPublicState());
+    if (this.gameInstance) this._emitToScreen(socketId, this._public());
     else this.io.to(socketId).emit('game:end', { sync: true });
   }
 
@@ -322,8 +457,8 @@ export class Room {
     if (!this.gameInstance) return;
     try {
       this.emitToPlayer(playerId, 'game:state', {
-        public: this.gameInstance.getPublicState(),
-        private: this.gameInstance.getPrivateStateFor(playerId),
+        public: this._public(),
+        private: this._private(playerId),
       });
     } catch (e) {
       logger.error({ room: this.code, err: e?.stack || String(e) }, 'emitGameStateTo failed');
@@ -332,9 +467,13 @@ export class Room {
 
   // ───────── Game lifecycle ─────────
   startGame(GameClass, options) {
+    const lineup = this._lineup(GameClass, options);
+    this.briefing = null;
     for (const g of this.guests.values()) { if (GameClass.guests) this.players.set(g.id, g); else this.players.delete(g.id); }
     try {
-      this.gameInstance = new GameClass(this, togetherOptions(GameClass.id, options, this.together));
+      this.gameInstance = new GameClass(tableOf(this), togetherOptions(GameClass.id, options, this.together));
+      this.gameInstance.teamless = lineup?.n === 0; // « chacun pour soi » a été choisi
+      if (lineup?.n && lineup.ok) this.gameInstance.lineup = { n: lineup.n, of: new Map(lineup.of) };
       this.gameId = this.gameInstance.id;
       this.gameInstance.start();
     } catch (e) {

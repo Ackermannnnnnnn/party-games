@@ -20,30 +20,31 @@ const remote = (_o, c) => !c.together;
 
 export const SETTINGS = {
   mimes: {
-    defaults: { teams: 2, turnSec: 45, modes: ['decrire', 'mot', 'mime'], same: false, cards: 15, categories: [], laps: 1, bonus: 15, passes: -1, faults: 'rien', judge: 'adverse', kind: 'tout' },
+    defaults: { turnSec: 45, modes: ['decrire', 'mot', 'mime'], same: false, cards: 15, categories: [], laps: 1, bonus: 15, passes: -1, faults: 'rien', judge: 'adverse', kind: 'tout' },
     fields: [
-      { k: 'teams', label: 'Équipes', items: num(2, 3, 4) },
       { k: 'turnSec', label: 'Temps par tour', items: sec(30, 45, 60, 90, 120), live: true },
       { k: 'same', label: 'D\'une manche à l\'autre', items: [[false, 'Nouvelles cartes'], [true, 'Les mêmes cartes']] },
       { k: 'cards', label: 'Cartes dans le paquet', items: num(10, 15, 20, 30), when: (o) => o.same },
       { k: 'laps', label: 'Passages de chacun par manche', items: num(1, 2, 3), more: true, when: (o) => !o.same },
       { k: 'bonus', label: 'Temps en plus quand on ne parle pas', note: 'Mimer, bruitages et statue.', items: [[0, 'Aucun'], [15, '15 s'], [30, '30 s']], more: true, live: true, when: (o) => o.modes.some((m) => ['mime', 'bruit', 'statue'].includes(m)) },
-      { k: 'judge', label: 'Qui valide les mots ?', items: [['adverse', 'L\'équipe d\'en face'], ['joueur', 'Celui qui joue']], more: true, live: true },
+      { k: 'judge', label: 'Qui valide les mots ?', items: [['adverse', 'L\'équipe d\'en face'], ['joueur', 'Celui qui joue'], ['maitre', 'Le maître du jeu']], more: true, live: true },
       { k: 'faults', label: 'Mot interdit prononcé', items: [['rien', 'Carte perdue'], ['moins', 'Un point en moins']], more: true, live: true },
       PASSES, KIND,
     ],
   },
   quisuisje: {
-    defaults: { format: 'auto', laps: 1, pace: 'tour', again: true, turnSec: 45, decks: [], picker: 'app', hints: 'normal', maxSec: 270, swaps: 2, showKind: true },
+    defaults: { format: 'fixe', pace: 'chrono', laps: 1, decks: [], picker: 'app', maxSec: 180, hints: 'normal', points: 'places', answerers: 'equipe', swaps: 2, showKind: true },
     fields: [
-      { k: 'picker', label: 'Qui choisit les cartes ?', items: [['app', 'Le jeu'], ['adverse', 'L\'équipe d\'en face']], note: 'L\'équipe d\'en face écrit la carte, ou en garde une du jeu.', when: (o, c) => !(o.format === 'tournant' && c.n % 2) },
-      { k: 'pace', label: 'Rythme', items: [['tour', 'Chacun son tour'], ['ensemble', 'Tous en même temps']], live: true, when: remote },
-      { k: 'again', label: 'Un « oui » fait rejouer', items: YES, live: true, when: (o, c) => !c.together && o.pace !== 'ensemble' },
-      { k: 'turnSec', label: 'Temps par question', items: sec(0, 30, 45, 60, 90, 120), live: true, when: (o, c) => !c.together && o.pace !== 'ensemble' },
-      { k: 'hints', label: 'Indices qui tombent', items: [['aucun', 'Aucun'], ['lent', 'Tard'], ['normal', 'Normal'], ['rapide', 'Vite']], live: true, when: together },
-      { k: 'maxSec', label: 'On montre les cartes au bout de', items: [[180, '3 min'], [270, '4 min 30'], [420, '7 min'], [0, 'Jamais']], more: true, live: true, when: together },
+      { k: 'pace', label: 'Déroulement', own: true, items: [['chrono', 'Contre la montre'], ['tour', 'Question par question'], ['ensemble', 'Tous en même temps']] },
+      { k: 'format', label: 'Équipes', items: [['fixe', 'Les mêmes toute la partie'], ['tournant', 'Des duos qui changent à chaque manche']], when: (_o, c) => c.n >= 4 },
+      { k: 'laps', label: 'Chacun devine', items: [[1, '1 fois'], [2, '2 fois'], [3, '3 fois'], [4, '4 fois']] },
+      { k: 'maxSec', label: 'Temps maximum pour trouver', items: [[60, '1 min'], [90, '1 min 30'], [120, '2 min'], [180, '3 min'], [240, '4 min'], [300, '5 min'], [420, '7 min'], [0, 'Sans limite']], live: true },
+      { k: 'picker', label: 'Qui choisit les cartes ?', items: [['app', 'Le jeu'], ['adverse', 'L\'équipe d\'en face'], ['maitre', 'Le maître du jeu']], note: 'Le maître du jeu choisit quand il anime sans jouer. Sinon, c\'est le jeu.', when: (o, c) => !(o.format === 'tournant' && c.n % 2) },
+      { k: 'hints', label: 'Indices qui tombent', items: [['aucun', 'Aucun'], ['lent', 'Tard'], ['normal', 'Normal'], ['rapide', 'Vite']], live: true },
+      { k: 'points', label: 'Points par manche', items: [['places', 'Selon le temps de chacun'], ['premier', 'Un seul, pour le plus rapide']], more: true, live: true },
+      { k: 'answerers', label: 'Qui répond aux questions ?', items: [['equipe', 'Son équipe'], ['tous', 'Tout le monde']], more: true, live: true },
       { k: 'showKind', label: 'Dire la catégorie au départ', note: '« Tu es un animal ».', items: YES, more: true, live: true },
-      { k: 'swaps', label: 'Changements de carte par manche', items: [[0, 'Aucun'], [1, '1'], [2, '2'], [3, '3']], more: true, live: true, when: together },
+      { k: 'swaps', label: 'Changements de carte par manche', note: 'Changer coûte 10 secondes.', items: [[0, 'Aucun'], [1, '1'], [2, '2'], [3, '3']], more: true, live: true },
     ],
   },
   front: {

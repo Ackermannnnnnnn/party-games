@@ -7,29 +7,32 @@ import { unlockAudio } from '../games/blindtest/audio.js';
 import Avatar from '../components/Avatar.jsx';
 import QrCode from '../components/QrCode.jsx';
 import { PartyBoard } from '../components/Party.jsx';
+import Briefing from '../components/Briefing.jsx';
+import NowBar from '../components/NowBar.jsx';
+import TeamScores from '../components/TeamScores.jsx';
 
 const STAGE_W = 1040;
 
 /** Agrandit ou réduit le contenu pour qu'il tienne en entier sur l'écran : personne ne peut faire défiler une télé. */
-function Fit({ children }) {
+function Fit({ children, width = STAGE_W }) {
   const inner = useRef(null);
   const [f, setF] = useState({ scale: 1, x: 0, y: 0 });
   useLayoutEffect(() => {
     const el = inner.current;
     const fit = () => {
       const w = window.innerWidth; const h = window.innerHeight - 64;
-      const scale = Math.max(0.5, Math.min((w - 32) / STAGE_W, (h - 16) / Math.max(1, el.offsetHeight)));
-      setF({ scale, x: (w - STAGE_W * scale) / 2, y: Math.max(8, (h - el.offsetHeight * scale) / 2) });
+      const scale = Math.max(0.5, Math.min((w - 32) / width, (h - 16) / Math.max(1, el.offsetHeight)));
+      setF({ scale, x: (w - width * scale) / 2, y: Math.max(8, (h - el.offsetHeight * scale) / 2) });
     };
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(el);
     window.addEventListener('resize', fit);
     return () => { ro.disconnect(); window.removeEventListener('resize', fit); };
-  }, []);
+  }, [width]);
   return (
     <div className="absolute inset-x-0 bottom-0 top-16 overflow-hidden">
-      <div ref={inner} className="tv-stage" style={{ width: STAGE_W, position: 'absolute', left: 0, top: 0, transformOrigin: '0 0', transform: `translate(${f.x}px, ${f.y}px) scale(${f.scale})` }}>
+      <div ref={inner} className="tv-stage" style={{ width, position: 'absolute', left: 0, top: 0, transformOrigin: '0 0', transform: `translate(${f.x}px, ${f.y}px) scale(${f.scale})` }}>
         {children}
       </div>
     </div>
@@ -86,9 +89,9 @@ export default function Tv() {
           <button type="button" className="btn btn-ghost !min-h-0 !py-2 text-sm" onClick={() => { if (document.fullscreenElement) document.exitFullscreen?.(); else document.documentElement.requestFullscreen?.().catch(() => {}); }}>Plein écran</button>
         </div>
       </header>
-      <Fit>
-        {!game && <Lobby room={room} />}
-        {game && (game.noTv ? <NoTv room={room} game={game} /> : Game && <Game />)}
+      <Fit width={!game && room.briefing ? 1440 : STAGE_W}>
+        {!game && (room.briefing ? <Briefing tv key={room.briefing.gameId} /> : <Lobby room={room} />)}
+        {game && (game.noTv ? <NoTv room={room} game={game} /> : Game && <div className="space-y-4"><NowBar tv /><TeamScores tv /><Game /></div>)}
       </Fit>
     </div>
   );

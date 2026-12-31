@@ -34,7 +34,9 @@ export class CodenamesGame extends BaseGame {
   static id = 'codenames';
   static label = 'Codenames';
   static minPlayers = 2;
-  static maxPlayers = 12;
+  static maxPlayers = 14;
+  static masterActions = ['joinTeam', 'startRound', 'newBoard'];
+  static teamsFor(o, { n = 0 } = {}) { return o?.mode === 'ensemble' || n < 4 ? null : { solo: false, min: 2, max: 2, minSize: 2 }; }
   static live = ['turnSec', 'extra', 'rotate'];
 
   static getOptionsManifest() {
@@ -114,7 +116,17 @@ export class CodenamesGame extends BaseGame {
   // ───────── Lifecycle ─────────
   start() {
     this._toTeams();
+    if (!this.lineup || this.coop) return;
+    // équipes déjà composées : il ne reste qu'à choisir les maîtres-espions
+    for (const [id, t] of this.lineup.of) if (this.room.players.has(id)) this.members.set(id, { team: TEAMS[t], role: 'agent' });
+    for (const t of TEAMS) { const list = this._agentsOf(t).filter((id) => this._present(id)); if (list.length) this.members.get(this.pickRandom(list)).role = 'spy'; }
+    this.room.emitGameState();
   }
+
+  teamBoard() { return null; } // le plateau affiche déjà les équipes
+
+  /** Le maître du jeu voit la grille secrète. */
+  getMasterState() { return this.board.length ? { team: null, role: 'master', key: this.board.map((c) => c.color) } : {}; }
 
   _toTeams() {
     this.clearAllTimers();
@@ -217,7 +229,7 @@ export class CodenamesGame extends BaseGame {
 
   // ───────── Actions ─────────
   handleAction(playerId, type, payload) {
-    this._ensureMember(playerId);
+    this._ensureMember(playerId); // (le maître du jeu qui anime n'est pas un membre)
     const isHost = this.room.canLead(playerId);
     switch (type) {
       case 'joinTeam':        return this._onJoinTeam(playerId, payload);
@@ -240,13 +252,17 @@ export class CodenamesGame extends BaseGame {
   }
 
   _onJoinTeam(playerId, payload) {
+    // avant la partie, l'hôte peut aussi placer les autres et choisir les maîtres-espions
+    const placing = this.phase === PHASES.TEAMS && payload?.id && payload.id !== playerId && this.room.canLead(playerId) && this.members.has(payload.id);
+    if (placing) playerId = payload.id;
     const team = payload?.team;
     if (!this.teams.includes(team)) return this._error(playerId, 'BAD_TEAM');
     const me = this._member(playerId);
+    if (!me) return undefined; // le maître du jeu ne se place pas lui-même
     if (this.phase === PHASES.TEAMS) {
       const role = payload?.role === 'spy' ? 'spy' : 'agent';
       const spy = this._spyOf(team);
-      if (role === 'spy' && spy && spy !== playerId && this.coop) this._member(spy).role = 'agent'; // une seule équipe : on échange les rôles
+      if (role === 'spy' && spy && spy !== playerId && (this.coop || placing)) this._member(spy).role = 'agent'; // une seule équipe : on échange les rôles
       else if (role === 'spy' && spy && spy !== playerId) {
         return this._error(playerId, 'SPY_TAKEN', 'Cette équipe a déjà un maître-espion.');
       }

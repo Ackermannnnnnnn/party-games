@@ -28,7 +28,9 @@ export class CemantixGame extends BaseGame {
   static id = 'cemantix';
   static label = 'Cémantix';
   static minPlayers = 1;
-  static maxPlayers = 12;
+  static maxPlayers = 14;
+  static teamsFor(o) { return o?.mode === 'equipe' ? null : { solo: true }; }
+  static masterActions = ['reveal', 'nextWord'];
   static live = ['hintMin', 'stop'];
 
   static getOptionsManifest() {
@@ -65,6 +67,7 @@ export class CemantixGame extends BaseGame {
     this.neighborRank = new Map();  // index du mot -> rang parmi les 1000 plus proches (1 = le plus proche)
     this.top = [];                  // 10 mots les plus proches, révélés à la fin
     this.players = new Map();       // playerId -> { pseudo, avatar, guesses: Map(index -> guess), count, best, foundAt, foundRank }
+    this.sidePools = new Map();     // équipe contre équipe : n° d'équipe -> Map(index -> guess)
     this.teamGuesses = new Map();   // mode équipe : index -> guess
     this.teamCount = 0;
     this.foundOrder = [];
@@ -93,6 +96,26 @@ export class CemantixGame extends BaseGame {
   _pushFeed(entry) {
     this.feedSeq += 1;
     this.feed = [{ seq: this.feedSeq, at: Date.now(), ...entry }, ...this.feed].slice(0, FEED_SIZE);
+  }
+
+  /** Mots déjà proposés : en équipes, on partage ceux de ses coéquipiers. */
+  _poolOf(id) {
+    if (this._isTeam()) return this.teamGuesses;
+    const t = this.teamOf(id);
+    if (t === null) return this.players.get(id).guesses;
+    if (!this.sidePools.has(t)) this.sidePools.set(t, new Map());
+    return this.sidePools.get(t);
+  }
+
+  /** Équipe contre équipe : la première qui trouve gagne. */
+  teamBoard() {
+    if (!this.lineup) return null;
+    return Array.from({ length: this.lineup.n }, (_, t) => {
+      const ids = [...this.lineup.of].filter(([, x]) => x === t).map(([id]) => id);
+      const list = ids.map((id) => this.players.get(id)).filter(Boolean);
+      const rank = Math.min(99, ...list.map((p) => p.foundRank || 99)); const best = Math.max(-100, ...list.map((p) => p.best?.temp ?? -100));
+      return { t, ids, score: rank < 99 ? 10_000 - rank : Math.max(0, Math.round(best)), value: rank < 99 ? 'trouvé !' : best > -100 ? `${best.toFixed(0)} °C` : '…', unit: '' };
+    }).filter((x) => x.ids.length);
   }
 
   /** Température (°C, 2 décimales) et progression (‰) d'un mot par rapport au secret. */
@@ -212,7 +235,7 @@ export class CemantixGame extends BaseGame {
       return;
     }
 
-    const pool = this._isTeam() ? this.teamGuesses : p.guesses;
+    const pool = this._poolOf(playerId);
     if (pool.has(index)) {
       this.feedback.set(playerId, { type: 'duplicate', index, at: Date.now() });
       this.room.emitToPlayer(playerId, 'game:state', this._stateFor(playerId));
@@ -220,7 +243,7 @@ export class CemantixGame extends BaseGame {
     }
 
     const { temp, progress } = this._score(index);
-    const n = this._isTeam() ? ++this.teamCount : p.count + 1;
+    const n = this._isTeam() ? ++this.teamCount : pool.size + 1;
     const guess = { index, word: wordAt(index), temp, progress, n, by: playerId };
     pool.set(index, guess);
     p.count += 1;
@@ -237,6 +260,10 @@ export class CemantixGame extends BaseGame {
       p.foundAt = Date.now();
       this.foundOrder.push(playerId);
       p.foundRank = this.foundOrder.length;
+      if (this.lineup) { // toute l'équipe a trouvé
+        p.foundRank = 1 + new Set(this.foundOrder.slice(0, -1).map((id) => this.teamOf(id))).size;
+        for (const id of this.teamIds(this.teamOf(playerId))) { const m = this.players.get(id); if (m && !m.foundAt) { m.foundAt = p.foundAt; m.foundRank = p.foundRank; } }
+      }
       this._pushFeed({ type: 'found', playerId, count: this._isTeam() ? this.teamCount : p.count, rank: p.foundRank });
       if (this._isTeam()) return this._reveal('FOUND');
       if (this.options.stop === 'premier') return this._reveal('FIRST');
@@ -287,11 +314,13 @@ export class CemantixGame extends BaseGame {
     return base;
   }
 
+  getMasterState() { return this.phase === PHASES.PLAYING ? { gmInfo: [{ label: 'Mot secret', text: wordAt(this.secret) }] } : {}; }
+
   getPrivateStateFor(playerId) {
     const p = this.players.get(playerId);
     const data = { feedback: this.feedback.get(playerId) || null };
     if (!this._isTeam() && p) {
-      data.guesses = [...p.guesses.values()];
+      data.guesses = [...this._poolOf(playerId).values()];
       if (p.foundAt) data.secret = wordAt(this.secret);
     }
     return data;

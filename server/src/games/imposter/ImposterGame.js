@@ -775,6 +775,18 @@ export class ImposterGame extends BaseGame {
    * - imposterKnows = false -> on dit juste le mot, sans révéler le rôle
    * - Mr White sait toujours qu'il est Mr White (il n'a pas de mot).
    */
+  /** gmInfo : ce que voit le maître du jeu qui anime sans jouer. */
+  getMasterState() {
+    if (this.phase === PHASES.RESULTS || !this.civilWord) return {};
+    const name = (id) => this.room.players.get(id)?.pseudo || '?';
+    return { gmInfo: [
+      { label: 'Mot des civils', text: this.civilWord },
+      { label: 'Mot de l\'imposteur', text: this.imposterWord },
+      { label: this.imposterIds.size > 1 ? 'Imposteurs' : 'Imposteur', text: [...this.imposterIds].map(name).join(', ') },
+      ...(this.mrWhiteId ? [{ label: 'Mr White', text: name(this.mrWhiteId) }] : []),
+    ] };
+  }
+
   getPrivateStateFor(playerId) {
     // Spectateur : on lui dit qu'il observe, pas de mot, pas de role
     if (this.isSpectator(playerId)) {

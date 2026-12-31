@@ -28,9 +28,9 @@ const TURN_SECS = [30, 45, 60, 90, 120];
 const BONUS_SECS = [0, 15, 30];      // mimer prend plus de temps que parler
 const PASSES = [-1, 3, 1, 0];        // -1 : autant qu'on veut
 const FAULTS = ['rien', 'moins'];    // un mot interdit : la carte est perdue, ou elle coûte un point
-const JUDGES = ['adverse', 'joueur'];
+const JUDGES = ['adverse', 'joueur', 'maitre'];
 const DECKS = [10, 15, 20, 30];
-const COLORS = ['rouge', 'bleu', 'vert', 'jaune'];
+const COLORS = ['rouge', 'bleu', 'vert', 'jaune', 'violet'];
 const DEFAULTS = { teams: 2, turnSec: 45, modes: ['decrire', 'mot', 'mime'], same: false, cards: 15, categories: [], laps: 1, bonus: 15, passes: -1, faults: 'rien', judge: 'adverse', kind: 'tout' };
 
 export class MimesGame extends BaseGame {
@@ -40,6 +40,8 @@ export class MimesGame extends BaseGame {
   static maxPlayers = 20;
   static guests = true;
   static inPerson = true;
+  static teams = { solo: false, min: 2, max: 5, minSize: 2 };
+  static masterActions = ['found', 'pass', 'fault', 'go'];
   static live = ['turnSec', 'bonus', 'passes', 'faults', 'judge'];
 
   static getOptionsManifest() {
@@ -50,7 +52,7 @@ export class MimesGame extends BaseGame {
     const o = { ...DEFAULTS, ...(raw || {}) };
     const modes = Object.keys(MODES).filter((m) => Array.isArray(o.modes) && o.modes.includes(m));
     return {
-      teams: Math.max(2, Math.min(4, parseInt(o.teams, 10) || 2)),
+      teams: Math.max(2, Math.min(5, parseInt(o.teams, 10) || 2)),
       turnSec: TURN_SECS.includes(Number(o.turnSec)) ? Number(o.turnSec) : DEFAULTS.turnSec,
       cards: DECKS.includes(Number(o.cards)) ? Number(o.cards) : DEFAULTS.cards,
       modes: modes.length ? modes : DEFAULTS.modes,
@@ -100,10 +102,17 @@ export class MimesGame extends BaseGame {
   start() {
     this.clearAllTimers();
     this._reset();
+    if (this.lineup) { // équipes composées avant la partie
+      this.teamsN = this.lineup.n;
+      this.team = new Map(this.lineup.of);
+      if (this._ready()) return this._begin();
+    }
     this.teamsN = this._teamCount();
     this._shuffleTeams();
-    this.setPhase('TEAMS');
+    return this.setPhase('TEAMS');
   }
+
+  teamBoard() { return null; } // le jeu affiche lui-même ses équipes
 
   _shuffleTeams() { this.shuffle(this.playerIds).forEach((id, i) => this.team.set(id, i % this.teamsN)); }
 
@@ -160,13 +169,15 @@ export class MimesGame extends BaseGame {
   }
 
   /** Qui peut lancer le tour : celui qui joue, ou, s'il n'a pas de téléphone sous la main, n'importe qui lui prête le sien. */
-  starters() { return this._noPhone(this.actorId) ? this.playerIds.filter((id) => !this._noPhone(id)) : [this.actorId]; }
+  starters() { return this._noPhone(this.actorId) ? [...this.playerIds.filter((id) => !this._noPhone(id)), ...(this.gm ? [this.gm] : [])] : [this.actorId]; }
 
   /** Qui voit la carte et juge : les adversaires, et le téléphone qui affiche la carte. */
   judges() {
     if (this.options.judge === 'joueur') return this.screenId ? [this.screenId] : [this.actorId];
+    if (this.options.judge === 'maitre' && this.gm) return [this.gm];
     const out = this.playerIds.filter((id) => this.team.get(id) !== this.turnTeam && !this.room.players.get(id)?.guest);
     if (this.screenId && !out.includes(this.screenId)) out.push(this.screenId);
+    if (this.gm && !out.includes(this.gm)) out.push(this.gm);
     return out;
   }
 
@@ -229,7 +240,7 @@ export class MimesGame extends BaseGame {
   winningTeams() { const t = this.totals(); const max = Math.max(...t, 0); return max ? t.map((v, i) => (v === max ? i : -1)).filter((i) => i >= 0) : []; }
 
   // ───────── Arrivées / départs ─────────
-  onPlayerJoinedMidGame(id) { if (!this.team.has(id)) this.team.set(id, this._smallestTeam()); this.room.emitGameState(); }
+  onPlayerJoinedMidGame(id) { if (!this.team.has(id)) this.team.set(id, this.teamOf(id) ?? this._smallestTeam()); this.room.emitGameState(); }
 
   onPlayerLeft(id) {
     this.team.delete(id);
@@ -314,6 +325,8 @@ export class MimesGame extends BaseGame {
       winners: this.phase === 'GAME_OVER' ? this.winningTeams() : null,
     };
   }
+
+  getMasterState() { const on = this.phase === 'TURN'; return { team: null, judge: on, card: on ? this.card : null }; }
 
   getPrivateStateFor(pid) {
     const team = this.team.get(pid) ?? null;

@@ -39,8 +39,8 @@ export default function PhaseQuestion() {
   const answered = new Set(p.answeredIds || []);
   const expected = (p.expectedIds || []).map((id) => room.players.find((x) => x.id === id)).filter(Boolean);
   const removed = new Set(priv.removed || []);
-  const locked = priv.hasAnswered || priv.eliminated;
-  const jokersOn = p.options?.jokers && !priv.eliminated;
+  const locked = priv.hasAnswered || priv.eliminated || priv.watching;
+  const jokersOn = p.options?.jokers && !priv.eliminated && !priv.watching;
 
   return (
     <div className="space-y-4">

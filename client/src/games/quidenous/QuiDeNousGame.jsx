@@ -40,7 +40,7 @@ function People({ p, priv, person, playerId, tv }) {
         const n = p.result?.tally[x.id] || 0;
         const top = show && p.result.top.includes(x.id);
         return (
-          <motion.button layout key={x.id} type="button" disabled={show || tv} onClick={() => act('vote', { v: x.id })} aria-pressed={priv.myVote === x.id}
+          <motion.button layout key={x.id} type="button" disabled={show || tv || priv.watching} onClick={() => act('vote', { v: x.id })} aria-pressed={priv.myVote === x.id}
             className={`flex flex-col items-center gap-1.5 rounded-2xl p-2.5 ring-1 transition ${top ? 'bg-token/20 ring-token' : priv.myVote === x.id ? 'bg-brand/30 ring-brand' : 'bg-white/[0.04] ring-white/[0.06]'} ${show && !n ? 'opacity-40' : ''}`}>
             <Avatar id={x.avatar} size={tv || top ? 'lg' : 'md'} />
             <span className={`max-w-full truncate font-semibold ${tv ? 'text-xl' : 'text-sm'}`}>{x.pseudo}{x.id === playerId ? ' (toi)' : ''}</span>
@@ -61,7 +61,7 @@ function Two({ p, priv, person, tv }) {
         const n = p.result?.tally[k] || 0;
         const top = show && p.result.top.includes(k);
         return (
-          <button key={k} type="button" disabled={show || tv} onClick={() => act('vote', { v: k })} aria-pressed={priv.myVote === k}
+          <button key={k} type="button" disabled={show || tv || priv.watching} onClick={() => act('vote', { v: k })} aria-pressed={priv.myVote === k}
             className={`relative overflow-hidden rounded-2xl p-4 min-h-[9rem] flex flex-col items-center justify-center gap-2 text-center ring-2 transition ${k === 'a' ? 'bg-sky-500/15' : 'bg-rose-500/15'} ${priv.myVote === k ? 'ring-white' : top ? 'ring-token' : 'ring-transparent'}`}>
             {show && <span className={`absolute inset-x-0 bottom-0 ${k === 'a' ? 'bg-sky-500/30' : 'bg-rose-500/30'}`} style={{ height: `${(100 * n) / total}%` }} aria-hidden="true" />}
             <span className={`relative font-semibold leading-snug text-slate-50 ${tv ? 'text-3xl' : 'text-lg'}`}>{p.question[k]}</span>

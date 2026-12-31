@@ -59,7 +59,7 @@ function TeamsRecap({ state, playerId }) {
 }
 
 // ───────── Choix des équipes ─────────
-function TeamColumn({ team, state, playerId }) {
+function TeamColumn({ team, state, playerId, isHost }) {
   const t = state.coop ? { ...TEAM[team], name: 'Votre équipe', dot: '' } : TEAM[team];
   const members = state.players.filter((p) => p.team === team);
   const spy = members.find((p) => p.role === 'spy');
@@ -82,7 +82,10 @@ function TeamColumn({ team, state, playerId }) {
         <p className="text-[11px] uppercase tracking-wider text-slate-400 mb-1">🔎 Agents</p>
         <ul className="space-y-1.5">
           {agents.map((p) => (
-            <li key={p.id} className="flex items-center gap-2"><Avatar id={p.avatar} size="sm" /><span>{p.pseudo}{p.id === playerId && ' (toi)'}</span></li>
+            <li key={p.id} className="flex items-center gap-2">
+              <Avatar id={p.avatar} size="sm" /><span className="flex-1 min-w-0 truncate">{p.pseudo}{p.id === playerId && ' (toi)'}</span>
+              {isHost && <button type="button" className="tv-hide gm-ok shrink-0 rounded-lg bg-white/10 px-2 py-1 text-xs font-semibold" style={{ minHeight: 0 }} onClick={() => api.gameAction('joinTeam', { team, role: 'spy', id: p.id })}>Espion</button>}
+            </li>
           ))}
           {agents.length === 0 && <li className="text-sm text-slate-500 italic">Personne pour l'instant</li>}
         </ul>
@@ -109,8 +112,8 @@ function TeamsPhase({ state, playerId, isHost }) {
         )}
       </p>
       <div className={`grid gap-3 ${state.coop ? 'max-w-md mx-auto' : 'sm:grid-cols-2'}`}>
-        <TeamColumn team="red" state={state} playerId={playerId} />
-        {!state.coop && <TeamColumn team="blue" state={state} playerId={playerId} />}
+        <TeamColumn team="red" state={state} playerId={playerId} isHost={isHost} />
+        {!state.coop && <TeamColumn team="blue" state={state} playerId={playerId} isHost={isHost} />}
       </div>
       {unassigned.length > 0 && (
         <p className="text-center text-sm text-slate-400">Sans équipe : {unassigned.map((p) => p.pseudo).join(', ')}</p>

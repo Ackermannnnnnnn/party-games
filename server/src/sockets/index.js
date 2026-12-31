@@ -136,7 +136,7 @@ export function registerSocketHandlers(io, socket) {
     if (!room.players.has(room.hostId)) room.transferHost();
     room.emitRoomState();
     room.emitGameStateTo(player.id);
-    if (room.gameInstance?.onPlayerReconnected) room.gameInstance.onPlayerReconnected(player.id);
+    if (!room.watchers.has(player.id)) room.gameInstance?.onPlayerReconnected?.(player.id);
     logger.info({ room: room.code, pseudo: player.pseudo }, 'Player rejoined');
   });
 
@@ -215,7 +215,7 @@ export function registerSocketHandlers(io, socket) {
     if (player.id !== room.hostId) return socket.emit('error', { code: 'NOT_HOST' });
     if (!getGameClass(parsed.gameId)) return socket.emit('error', { code: 'UNKNOWN_GAME' });
     if (room.party?.current) return; // pendant une soirée, c'est le programme qui décide
-    if (room.gameInstance) return socket.emit('error', { code: 'GAME_IN_PROGRESS' });
+    if (room.gameInstance) return; // réglage envoyé juste avant le départ : sans effet
     room.selectedGameId = parsed.gameId;
     room.emitRoomState();
   });
@@ -303,7 +303,7 @@ export function registerSocketHandlers(io, socket) {
     const { room, player } = _getContext(socket);
     if (!room || !player) return socket.emit('error', { code: 'NOT_IN_ROOM' });
     if (player.id !== room.hostId) return socket.emit('error', { code: 'NOT_HOST' });
-    if (room.gameInstance) return socket.emit('error', { code: 'GAME_IN_PROGRESS' });
+    if (room.gameInstance) return; // réglage envoyé juste avant le départ : sans effet
     room.gameOptions[parsed.gameId] = parsed.options;
     room.emitRoomState();
   });
@@ -316,20 +316,43 @@ export function registerSocketHandlers(io, socket) {
     socket.emit('game:options', { gameId, manifest: GameClass.getOptionsManifest() });
   });
 
-  on('game:start', (data) => {
-    const parsed = validate(socket, schemas.gameStart, data || {});
+  // ───────── Qui joue, qui regarde, qui mène ─────────
+  on('room:watch', (data) => {
+    const parsed = validate(socket, schemas.watch, data);
     if (!parsed) return;
     const { room, player } = _getContext(socket);
     if (!room || !player) return socket.emit('error', { code: 'NOT_IN_ROOM' });
-    if (player.id !== room.hostId) return socket.emit('error', { code: 'NOT_HOST' });
-    if (room.gameInstance) return socket.emit('error', { code: 'GAME_IN_PROGRESS', message: 'Une partie est déjà en cours.' });
+    if (parsed.id !== player.id && player.id !== room.hostId) return socket.emit('error', { code: 'NOT_HOST' });
+    room.setWatching(parsed.id, parsed.on);
+  });
+  on('room:giveHost', (data) => {
+    const parsed = validate(socket, schemas.giveHost, data);
+    if (!parsed) return;
+    const { room, player } = _getContext(socket);
+    if (room && player && player.id === room.hostId) room.giveHost(parsed.id);
+  });
+  on('room:masterSees', (data) => {
+    const parsed = validate(socket, schemas.masterSees, data);
+    const { room, player } = _getContext(socket);
+    if (!parsed || !room || player?.id !== room.hostId) return;
+    room.masterSees = parsed.on;
+    room.emitRoomState();
+    if (room.gameInstance) room.emitGameState();
+  });
 
-    const gameId = parsed.gameId || 'imposter';
+  /** Vérifie que la partie peut démarrer ; renvoie la classe du jeu. */
+  const canStart = (room, player, gameId) => {
+    const no = (code, message) => { socket.emit('error', { code, message }); return null; };
+    if (player.id !== room.hostId) return no('NOT_HOST');
+    if (room.gameInstance) return no('GAME_IN_PROGRESS', 'Une partie est déjà en cours.');
     const GameClass = getGameClass(gameId);
-    if (!GameClass) return socket.emit('error', { code: 'UNKNOWN_GAME' });
-    const connectedCount = room.humans().filter((p) => p.connected).length + (GameClass.guests ? room.guests.size : 0);
-    if (connectedCount < GameClass.minPlayers) {
-      return socket.emit('error', { code: 'NOT_ENOUGH_PLAYERS', message: `Minimum ${GameClass.minPlayers} joueurs connectés.` });
+    if (!GameClass) return no('UNKNOWN_GAME');
+    return GameClass;
+  };
+  const launch = (room, GameClass, options) => {
+    const gameId = GameClass.id;
+    if (room.seated(GameClass).length < GameClass.minPlayers) {
+      return socket.emit('error', { code: 'NOT_ENOUGH_PLAYERS', message: `Il faut au moins ${GameClass.minPlayers} joueurs qui jouent.` });
     }
     // Prop Hunt : tout le monde doit avoir le même code (maps, règles) — sinon chacun joue sur une map différente
     if (gameId === 'prophunt') {
@@ -340,9 +363,52 @@ export function registerSocketHandlers(io, socket) {
       }
     }
     if (GameClass.inPerson && !room.together) room.setTogether(true); // ces jeux ne se jouent que dans la même pièce
+    return room.startGame(GameClass, options);
+  };
+
+  // L'hôte a choisi le jeu et ses réglages : règles, joueurs et équipes s'affichent pour tout le monde
+  on('briefing:open', (data) => {
+    const parsed = validate(socket, schemas.gameStart, data || {});
+    if (!parsed) return;
+    const { room, player } = _getContext(socket);
+    if (!room || !player) return socket.emit('error', { code: 'NOT_IN_ROOM' });
+    const GameClass = canStart(room, player, parsed.gameId);
+    if (!GameClass) return;
+    if (GameClass.inPerson && !room.together) room.together = true;
     const { custom: _c, customOnly: _o, ...kept } = parsed.options || {}; // les cartes écrites par l'hôte restent chez lui
-    room.gameOptions[gameId] = kept;
-    room.startGame(GameClass, parsed.options);
+    room.gameOptions[GameClass.id] = kept;
+    room.openBriefing(GameClass, parsed.options || {});
+  });
+  on('briefing:do', (data) => {
+    const parsed = validate(socket, schemas.brief, data);
+    if (!parsed) return;
+    const { room, player } = _getContext(socket);
+    if (room && player) room.brief(player.id, parsed.type, parsed);
+  });
+  on('briefing:close', () => {
+    const { room, player } = _getContext(socket);
+    if (room && player && player.id === room.hostId) room.closeBriefing();
+  });
+  on('briefing:go', () => {
+    const { room, player } = _getContext(socket);
+    if (!room?.briefing || !player) return;
+    const { GameClass, options } = room.briefing;
+    if (!canStart(room, player, GameClass.id)) return;
+    const l = room._briefingState().teams;
+    if (l && !l.ok) { socket.emit('error', { code: 'TEAMS', message: `Il faut au moins ${l.minSize} joueur${l.minSize > 1 ? 's' : ''} par équipe.` }); return; }
+    launch(room, GameClass, options);
+  });
+
+  on('game:start', (data) => {
+    const parsed = validate(socket, schemas.gameStart, data || {});
+    if (!parsed) return;
+    const { room, player } = _getContext(socket);
+    if (!room || !player) return socket.emit('error', { code: 'NOT_IN_ROOM' });
+    const GameClass = canStart(room, player, parsed.gameId || 'imposter');
+    if (!GameClass) return;
+    const { custom: _c, customOnly: _o, ...kept } = parsed.options || {};
+    room.gameOptions[GameClass.id] = kept;
+    launch(room, GameClass, parsed.options);
   });
 
   on('game:action', (data) => {
@@ -426,6 +492,7 @@ export function registerSocketHandlers(io, socket) {
 
 // ───────── Helpers ─────────
 function _presence(room, playerId) {
+  if (room.watchers.has(playerId)) return;
   try { room.gameInstance?.onPresence(playerId); } catch (e) { logger.error({ room: room.code, err: e?.stack || String(e) }, 'onPresence failed'); }
 }
 
@@ -514,6 +581,7 @@ function _leaveRoom(socket) {
 
 /** Retire définitivement un joueur : l'hôte passe la main, le jeu continue sans lui. */
 function _removePlayer(room, playerId) {
+  const played = !room.watchers.has(playerId);
   const wasHost = room.removePlayer(playerId);
   if (room.humans().length === 0) {
     try { room.gameInstance?.cleanup?.(); } catch {}
@@ -522,7 +590,8 @@ function _removePlayer(room, playerId) {
     return;
   }
   if (wasHost) room.transferHost(playerId);
-  _notifyPlayerLeft(room, playerId);
+  if (played) _notifyPlayerLeft(room, playerId);
+  else { room.emitRoomState(); room.emitGameState(); }
 }
 
 /**

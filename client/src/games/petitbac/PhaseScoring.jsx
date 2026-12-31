@@ -18,7 +18,7 @@ export default function PhaseScoring() {
   if (!r) return null;
   const categories = p.categories || [];
 
-  const ranked = [...room.players]
+  const ranked = room.players.filter((x) => p.scores?.[x.id] !== undefined)
     .map(pl => ({
       ...pl,
       total: r.result[pl.id]?.total || 0,

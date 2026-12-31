@@ -49,7 +49,9 @@ export class BombPartyGame extends BaseGame {
   static id = 'bombparty';
   static label = 'BombParty';
   static minPlayers = 2;
-  static maxPlayers = 12;
+  static maxPlayers = 14;
+  static teams = { solo: true };
+  static teamUnit = 'vies';
   static live = ['difficulty', 'fuse', 'minTurn', 'promptLife', 'minLen', 'bonus', 'order', 'shrink'];
 
   static getOptionsManifest() {
@@ -114,6 +116,7 @@ export class BombPartyGame extends BaseGame {
 
   /** Prochain joueur encore en vie après `fromId`, dans l'ordre du cercle (ou au hasard). */
   _nextAlive(fromId) {
+    if (this.lineup) return this.nextFoe(fromId, this._aliveIds());
     if (this.options.order === 'hasard') {
       const others = this._aliveIds().filter((id) => id !== fromId);
       if (others.length) return this.pickRandom(others);
@@ -181,7 +184,7 @@ export class BombPartyGame extends BaseGame {
     this.clearAllTimers();
     this._reset();
     this.round += 1;
-    this.order = this.shuffle(ids);
+    this.order = this.seating(ids);
     for (const id of ids) {
       const p = this.room.players.get(id);
       this.stats.set(id, {
@@ -199,7 +202,7 @@ export class BombPartyGame extends BaseGame {
 
   _startPlaying() {
     const alive = this._aliveIds();
-    if (alive.length < 2) return this._finish();
+    if (this.oneSideLeft(alive)) return this._finish();
     this.holderId = alive[0];
     this._newSyllable();
     this._newBomb();
@@ -218,7 +221,7 @@ export class BombPartyGame extends BaseGame {
     }
     this.lastSaid = null;
     const syllable = this.syllable;
-    const gameOver = this._aliveIds().length <= 1;
+    const gameOver = this.oneSideLeft(this._aliveIds());
     this.failsOnSyllable += 1;
     this.booms += 1;
     // Le joueur suivant garde la même syllabe tant qu'elle n'a pas assez explosé
@@ -243,10 +246,12 @@ export class BombPartyGame extends BaseGame {
   _finish() {
     this.clearAllTimers();
     const alive = this._aliveIds();
-    this.winnerId = alive.length === 1 ? alive[0] : null;
+    this.winnerId = alive.length === 1 || this.lineup ? alive[0] || null : null;
     this.holderId = null;
     this.setPhase(PHASES.GAME_OVER);
   }
+
+  teamBoard() { return this.lineup ? this.survivalBoard((id) => this.stats.get(id)?.lives || 0, this.eliminated) : null; }
 
   // ───────── Hooks room ─────────
   onPlayerJoinedMidGame() {
@@ -263,7 +268,7 @@ export class BombPartyGame extends BaseGame {
       this.eliminated.push(playerId);
     }
     s.left = true;
-    if (this._aliveIds().length <= 1) return this._finish();
+    if (this.oneSideLeft(this._aliveIds())) return this._finish();
     if (this.phase === PHASES.PLAYING && this.holderId === playerId) {
       this._giveBombTo(this._nextAlive(playerId));
     }
@@ -426,7 +431,7 @@ export class BombPartyGame extends BaseGame {
 
     // GAME_OVER : classement (gagnant, puis les derniers éliminés en premier)
     const ranking = [
-      ...(this.winnerId ? [this.winnerId] : []),
+      ...this._aliveIds(),
       ...[...this.eliminated].reverse(),
     ].map((id, i) => {
       const s = this.stats.get(id);

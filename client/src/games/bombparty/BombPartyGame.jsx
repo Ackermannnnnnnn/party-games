@@ -68,7 +68,7 @@ function GameOver({ state, playerId, isHost }) {
     <div className="space-y-6 text-center">
       <motion.div initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="space-y-3">
         <div className="text-6xl">🏆</div>
-        {winner ? (
+        {state.lineup ? <h2 className="bp-title text-4xl">Le classement de chacun</h2> : winner ? (
           <>
             <div className="flex justify-center"><Avatar id={winner.avatar} size="xl" ring /></div>
             <h2 className="bp-title text-5xl">{winner.pseudo} gagne !</h2>

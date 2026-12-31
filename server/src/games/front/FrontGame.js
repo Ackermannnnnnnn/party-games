@@ -21,6 +21,8 @@ export class FrontGame extends BaseGame {
   static label = 'Sur le front';
   static minPlayers = 2;
   static maxPlayers = 20;
+  static teams = { solo: true };
+  static masterActions = ['go', 'mark'];
   static guests = true;
   static inPerson = true;
   static live = ['turnSec', 'passes', 'malus', 'bonus', 'tilt'];
@@ -59,13 +61,13 @@ export class FrontGame extends BaseGame {
   /** Son téléphone, ou celui qu'on lui prête s'il n'en a pas (ou s'il est en veille). */
   starters() {
     const usable = (id) => { const p = this.room.players.get(id); return !!p && !p.guest && p.connected !== false; };
-    return usable(this.holderId) ? [this.holderId] : this.playerIds.filter(usable);
+    return usable(this.holderId) ? [this.holderId] : [...this.playerIds.filter(usable), ...(this.gm ? [this.gm] : [])];
   }
 
   start() {
     this.clearAllTimers();
     this._reset();
-    const ids = this.shuffle(this.playerIds.filter((id) => this.room.players.get(id)?.connected));
+    const ids = this.seating(this.playerIds.filter((id) => this.room.players.get(id)?.connected));
     for (const id of ids) this._know(id);
     for (let l = 0; l < this.options.laps; l++) this.queue.push(...ids);
     this._refill();
@@ -187,5 +189,6 @@ export class FrontGame extends BaseGame {
   }
 
   // Le mot est affiché sur le téléphone posé sur le front (celui qui devine ne le voit pas) et chez les autres
+  getMasterState() { return { card: this.phase === 'TURN' ? this.card : null }; }
   getPrivateStateFor() { return { card: this.phase === 'TURN' ? this.card : null }; }
 }

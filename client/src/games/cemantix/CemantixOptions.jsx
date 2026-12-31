@@ -9,7 +9,7 @@ export default function CemantixOptions({ playerCount, together, onStart }) {
     <div className="space-y-4">
       <Fields {...p} />
       <p className="text-xs text-slate-400">Propose des mots pour trouver le mot secret. Plus le sens est proche, plus il fait chaud. Dans les 1000 mots les plus proches, une jauge en ‰ indique si tu brûles.</p>
-      <Start isHost={isHost} onClick={() => onStart(o)}>Lancer la partie</Start>
+      <Start isHost={isHost} onClick={() => onStart(o)}>Continuer</Start>
     </div>
   );
 }

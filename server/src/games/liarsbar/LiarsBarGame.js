@@ -42,11 +42,13 @@ export class LiarsBarGame extends BaseGame {
   static id = 'liarsbar';
   static label = "Liar's Bar";
   static minPlayers = 2;
-  static maxPlayers = 6;
+  static maxPlayers = 10;
+  static teams = { solo: true };
+  static teamUnit = 'en vie';
   static live = ['accuseMode', 'devilCard', 'turnSec', 'hand', 'jokers'];
 
   static getOptionsManifest() {
-    return { defaults: DEFAULT_OPTIONS, turnSecs: TURN_SECS, maxPlayers: 6 };
+    return { defaults: DEFAULT_OPTIONS, turnSecs: TURN_SECS, maxPlayers: LiarsBarGame.maxPlayers };
   }
 
   static sanitize(raw) {
@@ -102,7 +104,7 @@ export class LiarsBarGame extends BaseGame {
       this.room.endGame({ aborted: true });
       return;
     }
-    this.seats = shuffle(ids);
+    this.seats = this.seating(ids);
     for (const id of this.seats) {
       const p = this.room.players.get(id);
       this.names.set(id, { pseudo: p.pseudo, avatar: p.avatar || null });
@@ -147,6 +149,7 @@ export class LiarsBarGame extends BaseGame {
   }
 
   _nextAlive(fromId) {
+    if (this.lineup) return this.nextFoe(fromId, this.seats.filter((id) => this.alive.has(id)));
     const n = this.seats.length;
     const start = this.seats.indexOf(fromId);
     for (let k = 1; k <= n; k++) {
@@ -158,6 +161,7 @@ export class LiarsBarGame extends BaseGame {
 
   /** Prochain joueur en vie (autre que fromId) qui a encore des cartes. */
   _nextWithCards(fromId) {
+    if (this.lineup) { const id = this.nextFoe(fromId, this.seats.filter((x) => x !== fromId && this.alive.has(x) && this.hands.get(x)?.length)); return id && !this.sameTeam(id, fromId) ? id : null; }
     const n = this.seats.length;
     const start = this.seats.indexOf(fromId);
     for (let k = 1; k < n; k++) {
@@ -169,7 +173,7 @@ export class LiarsBarGame extends BaseGame {
 
   /** Le joueur doit-il obligatoirement accuser ? (il n'a plus de cartes mais doit juger la dernière pose) */
   _mustAccuse(id) {
-    return !!this.lastPlay && this.lastPlay.by !== id && (this.hands.get(id)?.length || 0) === 0;
+    return !!this.lastPlay && this.lastPlay.by !== id && !this.sameTeam(id, this.lastPlay.by) && (this.hands.get(id)?.length || 0) === 0;
   }
 
   _beginTurn(id) {
@@ -195,6 +199,7 @@ export class LiarsBarGame extends BaseGame {
     if (this.phase !== PH.TURN || this.currentId !== id) return;
     if (this._mustAccuse(id)) return this._accuse(id, true);
     const hand = this.hands.get(id) || [];
+    if (!hand.length) return this._beginTurn(id);
     const card = hand[Math.floor(Math.random() * hand.length)];
     this.log.push({ t: 'timeout', by: id });
     this._play(id, [card.id], true);
@@ -223,7 +228,7 @@ export class LiarsBarGame extends BaseGame {
     const lie = play.cards.some((c) => !ok(c));
     const devil = play.cards.some((c) => c.rank === 'D');
     let shooters;
-    if (devil) shooters = this.seats.filter((id) => this.alive.has(id) && id !== play.by);
+    if (devil) shooters = this.seats.filter((id) => this.alive.has(id) && id !== play.by && !this.sameTeam(id, play.by));
     else shooters = [lie ? play.by : accuserId];
     this.reveal = { by: play.by, accuser: accuserId, cards: play.cards, lie, devil, forced, shooters };
     this.log.push({ t: 'accuse', by: accuserId, target: play.by, cards: play.cards.map((c) => c.rank), lie, devil, forced: forced || undefined });
@@ -268,7 +273,7 @@ export class LiarsBarGame extends BaseGame {
   _afterRoulette() {
     this.shot = null;
     const alive = this.seats.filter((id) => this.alive.has(id));
-    if (alive.length <= 1) return this._end(alive[0] || null);
+    if (this.oneSideLeft(alive)) return this._end(alive[0] || null);
     // La manche suivante commence par le dernier tireur s'il est en vie, sinon le suivant
     const r = this.reveal;
     const lastShooter = r?.shooters?.[r.shooters.length - 1];
@@ -286,6 +291,8 @@ export class LiarsBarGame extends BaseGame {
     this.setPhase(PH.GAME_OVER);
   }
 
+  teamBoard() { return this.lineup ? this.survivalBoard((id) => (this.alive.has(id) ? 1 : 0), this.eliminationOrder) : null; }
+
   // ───────── Hooks room ─────────
   onPlayerJoinedMidGame() { this.room.emitGameState(); }
 
@@ -299,9 +306,11 @@ export class LiarsBarGame extends BaseGame {
     this.log.push({ t: 'left', by: playerId });
     this.shotQueue = this.shotQueue.filter((id) => id !== playerId);
     const alive = this.seats.filter((id) => this.alive.has(id));
-    if (alive.length <= 1) return this._end(alive[0] || null);
+    if (this.oneSideLeft(alive)) return this._end(alive[0] || null);
     if (this.lastPlay?.by === playerId) this.lastPlay = null;
     if (this.phase === PH.TURN && this.currentId === playerId) return this._beginTurn(this._nextWithCards(playerId) || this._nextAlive(playerId));
+    // il devait juger la pose de celui qui vient de partir, et n'a plus de cartes : on passe au suivant
+    if (this.phase === PH.TURN && !this.lastPlay && !this.hands.get(this.currentId)?.length) return this._beginTurn(this.currentId);
     this.room.emitGameState();
   }
 
@@ -317,7 +326,7 @@ export class LiarsBarGame extends BaseGame {
       }
       case 'liar': {
         if (this.phase !== PH.TURN || !this.lastPlay || !this.alive.has(playerId)) return undefined;
-        if (this.lastPlay.by === playerId) return undefined;
+        if (this.lastPlay.by === playerId || this.sameTeam(playerId, this.lastPlay.by)) return undefined;
         const allowed = this.options.accuseMode === 'anyone' || this.currentId === playerId;
         if (!allowed) return this._error(playerId, 'NOT_YOUR_TURN', 'Seul le joueur suivant peut accuser.');
         return this._accuse(playerId);
@@ -371,7 +380,7 @@ export class LiarsBarGame extends BaseGame {
       eliminationOrder: this.eliminationOrder,
     };
     if (this.phase === PH.GAME_OVER) {
-      base.ranking = [this.winnerId, ...[...this.eliminationOrder].reverse()].filter(Boolean).map((id, i) => ({ ...this._person(id), rank: i + 1, shots: this.revolvers.get(id)?.shots || 0 }));
+      base.ranking = [...new Set([this.winnerId, ...this.seats.filter((id) => this.alive.has(id)), ...[...this.eliminationOrder].reverse()])].filter(Boolean).map((id, i) => ({ ...this._person(id), rank: i + 1, shots: this.revolvers.get(id)?.shots || 0, alive: this.alive.has(id) }));
       base.log = this.log;
     }
     return base;

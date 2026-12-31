@@ -5,6 +5,7 @@ import { playBonus, playFail, playSuccess, playTurnChime } from '../../hooks/use
 import { socket } from '../../lib/socket.js';
 import Avatar from '../../components/Avatar.jsx';
 import { Chrono, EndButtons, HostLink, useTable } from '../kit/kit.jsx';
+import { teamTint } from '../../lib/teams.js';
 
 const act = (type, payload) => api.gameAction(type, payload);
 const PIPS = { 1: [[50, 50]], 2: [[27, 27], [73, 73]], 3: [[25, 25], [50, 50], [75, 75]], 4: [[27, 27], [73, 27], [27, 73], [73, 73]], 5: [[25, 25], [75, 25], [50, 50], [25, 75], [75, 75]], 6: [[27, 22], [73, 22], [27, 50], [73, 50], [27, 78], [73, 78]] };
@@ -49,7 +50,7 @@ function Seats({ p, playerId, tv }) {
       {p.players.map((x) => (
         <li key={x.id} className={`flex items-center gap-2 rounded-xl px-2.5 py-2 ring-1 ${p.turnId === x.id ? 'bg-token/15 ring-token' : 'bg-white/[0.04] ring-white/[0.06]'} ${x.dice ? '' : 'opacity-35'}`}>
           <Avatar id={x.avatar} size={tv ? 'md' : 'sm'} />
-          <div className="min-w-0"><p className={`truncate font-semibold ${tv ? 'text-xl' : 'text-sm'}`}>{x.pseudo}{x.id === playerId ? ' (toi)' : ''}</p><p className="flex gap-1 mt-1" aria-label={`${x.dice} dés`}>{x.dice ? Array.from({ length: x.dice }, (_, i) => <span key={i} className={`${tv ? 'w-4 h-4' : 'w-2.5 h-2.5'} rounded-[3px] bg-slate-300`} />) : <span className="text-xs">éliminé</span>}</p></div>
+          <div className="min-w-0"><p className={`truncate font-semibold ${tv ? 'text-xl' : 'text-sm'} ${teamTint(p.lineup, x.id)}`}>{x.pseudo}{x.id === playerId ? ' (toi)' : ''}</p><p className="flex gap-1 mt-1" aria-label={`${x.dice} dés`}>{x.dice ? Array.from({ length: x.dice }, (_, i) => <span key={i} className={`${tv ? 'w-4 h-4' : 'w-2.5 h-2.5'} rounded-[3px] bg-slate-300`} />) : <span className="text-xs">éliminé</span>}</p></div>
         </li>
       ))}
     </ul>
@@ -137,7 +138,7 @@ function Over({ p, playerId, isHost }) {
   return (
     <div className="card !p-4 sm:!p-6 space-y-5 text-center">
       <Avatar id={p.ranking[0]?.avatar} size="xl" className="mx-auto" />
-      <p className="font-display text-5xl text-slate-50">{p.ranking[0]?.pseudo} gagne !</p>
+      <p className="font-display text-5xl text-slate-50">{p.lineup ? 'Qui a tenu le plus longtemps' : `${p.ranking[0]?.pseudo} gagne !`}</p>
       <ol className="max-w-md mx-auto space-y-1.5 text-left">
         {p.ranking.map((r, i) => <li key={r.id} className={`flex items-center gap-3 rounded-xl px-3 py-2 ${r.id === playerId ? 'bg-brand/20' : 'bg-white/[0.04]'}`}><span className={`w-6 text-center font-bold ${i ? 'text-slate-400' : 'text-token'}`}>{i + 1}</span><Avatar id={r.avatar} size="sm" /><span className="font-semibold">{r.pseudo}</span></li>)}
       </ol>

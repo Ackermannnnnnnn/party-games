@@ -20,8 +20,14 @@ export function standingKind(game) {
   if (game.id === 'quiz' && game.options?.battleRoyaleMode) return 'order';
   if (game.id === 'whoisit' && ['duel', 'postit'].includes(game.options?.mode)) return game.options.mode === 'duel' ? 'camp' : 'order';
   if (game.id === 'whoisit' && game.options?.mode === 'akinator') return 'coop';
-  if (game.id === 'quisuisje' && game.format === 'fixe') return 'camp';
+  if (game.id === 'quisuisje' && game.format === 'fixe' && !game.solo) return 'camp';
   return KIND[game.id] || 'score';
+}
+
+/** Partie en équipes : chaque joueur a la place de son équipe (board : [{ t, ids, score }]). */
+export function teamStandings(board) {
+  const best = Math.max(...board.map((x) => x.score));
+  return board.flatMap((x) => x.ids.map((id) => ({ id, rank: 1 + board.filter((y) => y.score > x.score).length, win: x.score === best && best > 0 }))).sort((a, b) => a.rank - b.rank);
 }
 
 /** ranking : [{ id, score, win }] dans l'ordre du jeu ; winnerIds : vainqueurs désignés par le jeu (null = non précisé). */

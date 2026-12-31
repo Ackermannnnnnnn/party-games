@@ -151,7 +151,7 @@ export default function WerewolfOptions({ playerCount, together, onStart }) {
 
       {isHost && (
         <button type="button" onClick={() => onStart({ ...o })} disabled={!!problem} className="lg-btn w-full text-base sm:text-lg">
-          🌕 Que la nuit tombe sur Thiercelieux
+          Continuer
         </button>
       )}
     </div>

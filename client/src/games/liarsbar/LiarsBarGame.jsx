@@ -1,3 +1,4 @@
+import { teamTint } from '../../lib/teams.js';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useGameStore } from '../../store/gameStore.js';
@@ -30,7 +31,7 @@ function useNow(ms = 200) {
 /** Position d'un siège autour de la table (en %), le joueur local en bas. */
 function seatPos(i, n) {
   const a = Math.PI / 2 + (i * 2 * Math.PI) / n;
-  return { x: 50 + 40 * Math.cos(a), y: 50 + 37 * Math.sin(a) };
+  return { x: 50 + 40 * Math.cos(a), y: 50 + 34 * Math.sin(a) };
 }
 
 // ───────── Cartes ─────────
@@ -107,9 +108,9 @@ function RouletteOverlay({ p, person }) {
 }
 
 // ───────── Sièges ─────────
-function Seat({ s, pos, isCurrent, isMe, lastPlay, turnFrac }) {
+function Seat({ s, pos, isCurrent, isMe, lastPlay, turnFrac, lineup, small }) {
   return (
-    <div className="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-0.5 w-24 sm:w-28" style={{ left: `${pos.x}%`, top: `${pos.y}%` }}>
+    <div className={`absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-0.5 ${small ? 'w-[4.6rem] sm:w-24' : 'w-24 sm:w-28'}`} style={{ left: `${pos.x}%`, top: `${pos.y}%` }}>
       <div className="relative">
         {isCurrent && s.alive && (
           <svg className="absolute -inset-2 w-[calc(100%+16px)] h-[calc(100%+16px)] -rotate-90" viewBox="0 0 100 100" aria-hidden="true">
@@ -117,11 +118,11 @@ function Seat({ s, pos, isCurrent, isMe, lastPlay, turnFrac }) {
             {turnFrac != null && <circle cx="50" cy="50" r="46" fill="none" stroke={turnFrac > 0.3 ? '#f59e0b' : '#ef4444'} strokeWidth="6" strokeDasharray={`${turnFrac * 289} 289`} strokeLinecap="round" />}
           </svg>
         )}
-        <Avatar id={s.avatar} size="md" className={`${s.alive ? '' : 'grayscale opacity-40'} ${isCurrent && s.alive ? 'lb-glow' : ''}`} />
+        <Avatar id={s.avatar} size={small ? 'sm' : 'md'} className={`${s.alive ? '' : 'grayscale opacity-40'} ${isCurrent && s.alive ? 'lb-glow' : ''}`} />
         {!s.alive && <span className="absolute inset-0 flex items-center justify-center text-2xl">💀</span>}
         {!s.connected && s.alive && <span className="absolute -top-1 -right-1 text-xs" title="Déconnecté">📴</span>}
       </div>
-      <p className={`text-xs font-semibold truncate max-w-full ${isMe ? 'text-amber-300' : 'text-slate-100'}`}>{s.pseudo}{isMe ? ' (toi)' : ''}</p>
+      <p className={`text-xs font-semibold truncate max-w-full ${teamTint(lineup, s.id, isMe ? 'text-amber-300' : 'text-slate-100')}`}>{s.pseudo}{isMe ? ' (toi)' : ''}</p>
       {s.alive && (
         <div className="flex items-center gap-1.5">
           <span className="flex -space-x-2" title={`${s.cards} carte(s)`}>
@@ -296,7 +297,7 @@ export default function LiarsBarGame() {
           </AnimatePresence>
 
           {ordered.map((s, i) => (
-            <Seat key={s.id} s={s} pos={seatPos(i, ordered.length)} isCurrent={p.currentId === s.id && p.phase === 'TURN'} isMe={s.id === playerId}
+            <Seat key={s.id} s={s} pos={seatPos(i, ordered.length)} isCurrent={p.currentId === s.id && p.phase === 'TURN'} isMe={s.id === playerId} lineup={p.lineup} small={ordered.length > 6}
               lastPlay={p.phase === 'TURN' ? p.lastPlay : null} turnFrac={p.currentId === s.id ? turnFrac : null} />
           ))}
 
@@ -327,7 +328,7 @@ export default function LiarsBarGame() {
           </div>
         )}
         {priv.seated && !priv.alive && <p className="text-center text-slate-400 text-sm">💀 Tu es éliminé — profite du spectacle.</p>}
-        {!priv.seated && !priv.screen && <p className="text-center text-slate-400 text-sm">👀 Tu regardes la partie (table pleine ou arrivé en cours).</p>}
+        {!priv.seated && !priv.screen && <p className="text-center text-slate-400 text-sm">👀 Tu regardes la partie : tu joueras à la prochaine.</p>}
 
         {!is3d && <div className="flex justify-center gap-2">
           {myTurn && !p.mustAccuse && (
@@ -435,7 +436,7 @@ function GameOver({ p, isHost, playerId }) {
   return (
     <div className="lb-shell space-y-4 text-center">
       <p className="text-xs uppercase tracking-[0.3em] text-amber-200/80">Dernier survivant</p>
-      {winner ? (
+      {p.lineup ? <p className="lb-title text-4xl text-amber-300">Qui a tenu le plus longtemps</p> : winner ? (
         <motion.div initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="flex flex-col items-center gap-2">
           <Avatar id={winner.avatar} size="xl" className="lb-glow" />
           <p className="lb-title text-5xl text-amber-300">🥃 {winner.pseudo}</p>
@@ -446,9 +447,9 @@ function GameOver({ p, isHost, playerId }) {
         {(p.ranking || []).map((r) => (
           <li key={r.id} className={`flex items-center gap-2 rounded-lg px-3 py-1.5 ${r.id === playerId ? 'bg-amber-500/20' : 'bg-black/30'}`}>
             <span className="w-5 text-center font-bold text-amber-200">{r.rank}</span>
-            <Avatar id={r.avatar} size="xs" className={r.rank === 1 ? '' : 'grayscale'} />
-            <span className="flex-1 truncate">{r.pseudo}</span>
-            <span className="text-xs text-slate-400">{r.rank === 1 ? 'survivant' : `💀 au ${r.shots}ᵉ tir`}</span>
+            <Avatar id={r.avatar} size="xs" className={r.alive ? '' : 'grayscale'} />
+            <span className={`flex-1 truncate ${teamTint(p.lineup, r.id)}`}>{r.pseudo}</span>
+            <span className="text-xs text-slate-400">{r.alive ? 'survivant' : `💀 au ${r.shots}ᵉ tir`}</span>
           </li>
         ))}
       </ol>

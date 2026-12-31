@@ -16,7 +16,7 @@ export default function CodenamesOptions({ playerCount, together, onStart }) {
       </p>
       <Fields {...p} />
       <More {...p} />
-      <Start isHost={isHost} disabled={playerCount < 2} onClick={() => onStart(o)}>{coop ? 'Choisir l\'espion' : 'Faire les équipes'}</Start>
+      <Start isHost={isHost} disabled={playerCount < 2} onClick={() => onStart(o)}>Continuer</Start>
     </div>
   );
 }

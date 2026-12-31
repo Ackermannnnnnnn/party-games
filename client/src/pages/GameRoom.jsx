@@ -9,6 +9,11 @@ import { Identity } from './Home.jsx';
 import Avatar from '../components/Avatar.jsx';
 import InvitePanel from '../components/InvitePanel.jsx';
 import { FILTERS } from '../games/library.js';
+import Briefing from '../components/Briefing.jsx';
+import Guide, { GuideModal } from '../components/Guide.jsx';
+import MasterPanel from '../components/MasterPanel.jsx';
+import NowBar from '../components/NowBar.jsx';
+import TeamScores from '../components/TeamScores.jsx';
 import TogetherCard from '../components/TogetherCard.jsx';
 import { useWakeLock } from '../hooks/useWakeLock.js';
 import LiveSettings, { hasLiveSettings } from '../components/LiveSettings.jsx';
@@ -20,7 +25,8 @@ export default function GameRoom() {
   const { room, playerId, gameState, resetRoom, connected } = useGameStore();
   const [inviting, setInviting] = useState(false);
   const [tuning, setTuning] = useState(false);
-  useEffect(() => { if (!gameState) setTuning(false); }, [!gameState]);
+  const [rules, setRules] = useState(false);
+  useEffect(() => { if (!gameState) { setTuning(false); setRules(false); } }, [!gameState]);
   const [mobileTab, setMobileTab] = useState('game');
   // un téléphone qui se verrouille perd la partie : on garde l'écran allumé
   useWakeLock(!!room && (!!gameState || !!room.together));
@@ -30,7 +36,7 @@ export default function GameRoom() {
   const isHost = playerId === room.hostId;
   const inGame = !!gameState;
   // dans la même pièce, pas besoin de chat : toute la place est pour le jeu
-  const compact = inGame && !!room.together;
+  const compact = (inGame || !!room.briefing) && !!room.together;
   const tab = compact ? 'game' : mobileTab;
   const ActiveGame = inGame ? getGame(room.gameId)?.Component : null;
 
@@ -41,14 +47,14 @@ export default function GameRoom() {
   };
 
   // Ces jeux ont déjà leur propre écran « spectateur »
-  const spectator = !!gameState?.private?.spectator && !['imposter', 'telephone', 'bombparty', 'petitbac'].includes(room.gameId);
+  const spectator = !!gameState?.private?.spectator && !gameState.private.watching && !['imposter', 'telephone', 'bombparty', 'petitbac'].includes(room.gameId);
 
   return (
     <div className="mt-2 sm:mt-4 lg:grid lg:grid-cols-[1fr_300px] lg:gap-4">
       {/* Bandeau de la room : code à partager, joueurs, quitter */}
-      <div className={`${compact ? 'px-1 lg:card lg:!py-3' : 'card !py-3 !px-3'} sm:!px-4 flex items-center gap-2 sm:gap-3 mb-3 lg:mb-4 lg:col-span-2`}>
+      <div className={`${compact ? 'px-1 lg:card lg:!py-3' : `card !py-3 ${inGame && isHost ? '!px-2' : '!px-3'}`} sm:!px-4 flex items-center gap-2 sm:gap-3 mb-3 lg:mb-4 lg:col-span-2`}>
         <button onClick={() => setInviting(true)} className="ticket group" style={{ minHeight: 0 }} title="Inviter : QR code et lien">
-          <span className={`ticket-code text-xl sm:text-2xl ${inGame && isHost ? 'pr-1.5 sm:pr-0' : ''}`}>{room.code}</span>
+          <span className={`ticket-code sm:text-2xl ${inGame && isHost ? 'text-base pr-1 sm:pr-0' : 'text-xl'}`}>{room.code}</span>
           <span className={`${inGame && isHost ? 'hidden sm:inline' : ''} rounded-lg bg-black/10 px-2 py-1 text-xs font-semibold group-hover:bg-black/15 transition`}>
             Inviter
           </span>
@@ -62,7 +68,12 @@ export default function GameRoom() {
         <p className="hidden md:block text-sm text-slate-400 truncate">
           {inGame ? `${getGame(room.gameId)?.icon || ''} ${getGame(room.gameId)?.label || ''}` : `${room.players.length} joueur${room.players.length > 1 ? 's' : ''} dans la room`}
         </p>
-        <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+        <div className="ml-auto flex items-center gap-1 sm:gap-2">
+          {inGame && (
+            <button type="button" onClick={() => setRules(true)} aria-label="Règles du jeu" title="Règles du jeu" className="btn btn-ghost text-sm !px-2.5 sm:!px-3 !py-2 !min-h-0">
+              <span className="font-bold text-base leading-none" aria-hidden="true">?</span><span className="hidden sm:inline">Règles</span>
+            </button>
+          )}
           {inGame && isHost && hasLiveSettings(room.gameId) && (
             <button type="button" onClick={() => setTuning(true)} aria-label="Réglages de la partie" title="Réglages de la partie" className="btn btn-ghost text-sm !px-2.5 sm:!px-3 !py-2 !min-h-0">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="2.6" /><circle cx="8" cy="17" r="2.6" /></svg>
@@ -91,6 +102,7 @@ export default function GameRoom() {
       {inGame && room.party && <PartyBar party={room.party} isHost={isHost} me={room.players.find((p) => p.id === playerId)?.pseudo} />}
       {inviting && <InvitePanel code={room.code} onClose={() => setInviting(false)} />}
       {tuning && inGame && isHost && <LiveSettings room={room} options={gameState.public?.options} onClose={() => setTuning(false)} />}
+      {rules && inGame && <GuideModal gameId={room.gameId} onClose={() => setRules(false)} ctx={{ options: { ...room.gameOptions?.[room.gameId], ...gameState.public?.options }, together: !!room.together, n: Math.max(2, room.players.length - (room.watchers?.length || 0)), teams: gameState.public?.lineup?.n || gameState.public?.fixed?.length || gameState.public?.teams?.length * (room.gameId === 'mimes') || 0 }} />}
       <MatchProgress />
 
       {/* Tabs mobile */}
@@ -105,8 +117,11 @@ export default function GameRoom() {
 
       {/* Zone principale */}
       <div className={`space-y-3 sm:space-y-4 ${tab === 'game' ? '' : 'hidden'} lg:block`}>
-        {!inGame && <Lobby room={room} isHost={isHost} />}
-        {inGame && ActiveGame && <ActiveGame />}
+        {!inGame && (room.briefing ? <Briefing key={room.briefing.gameId} /> : <Lobby room={room} isHost={isHost} />)}
+        {inGame && <MasterPanel />}
+        {inGame && room.gameId !== 'prophunt' && <NowBar />}
+        {inGame && <TeamScores />}
+        {inGame && ActiveGame && <div className={gameState.private?.watching ? 'watching' : ''}><ActiveGame /></div>}
         {inGame && !ActiveGame && (
           <div className="card text-center text-rose-300">
             Jeu inconnu : <code>{room.gameId}</code>
@@ -184,7 +199,8 @@ function Lobby({ room, isHost }) {
   };
 
   const guests = room.together ? room.guests || [] : [];
-  const seats = (g) => room.players.length + (g?.guests ? guests.length : 0);
+  const playing = room.players.length - (room.watchers?.length || 0);
+  const seats = (g) => playing + (g?.guests ? guests.length : 0);
   const enoughPlayers = selected ? seats(selected) >= selected.minPlayers : false;
 
   // Soirée terminée, ou jeu en cours déjà joué : seul le tableau de la soirée compte
@@ -263,14 +279,14 @@ function Lobby({ room, isHost }) {
           )}
           <details key={selected.id} className="mb-4 rounded-xl bg-white/[0.03] ring-1 ring-white/[0.06] px-3 py-2.5">
             <summary className="cursor-pointer text-sm font-semibold text-slate-200">Comment jouer <span className="font-normal text-slate-400">· {selected.time}</span></summary>
-            <ul className="mt-2 space-y-1.5 list-disc pl-5 text-sm text-slate-300">{selected.rules.map((r) => <li key={r}>{r}</li>)}</ul>
+            <div className="mt-3"><Guide gameId={selected.id} ctx={{ options: room.gameOptions?.[selected.id], together: !!room.together, n: Math.max(2, seats(selected)), teams: room.teamPlans?.[selected.id] ?? (selected.id === 'quisuisje' && seats(selected) >= 4 ? 2 : 0) }} /></div>
           </details>
           {OptionsComp && (
             <OptionsComp
               isHost={isHost}
               playerCount={seats(selected)}
               together={!!room.together}
-              onStart={(opts) => api.startGame(selected.id, opts)}
+              onStart={(opts) => api.openBriefing(selected.id, opts)}
             />
           )}
           {!isHost && (
@@ -281,7 +297,7 @@ function Lobby({ room, isHost }) {
           )}
           {!enoughPlayers && (
             <p className="mt-3 text-center text-rose-300 text-sm">
-              Il faut au moins {selected.minPlayers} joueurs pour ce jeu.
+              Il faut au moins {selected.minPlayers} joueurs pour ce jeu{room.watchers?.length ? ` (${playing} jouent, ${room.watchers.length} regarde${room.watchers.length > 1 ? 'nt' : ''})` : ''}.
             </p>
           )}
         </section>

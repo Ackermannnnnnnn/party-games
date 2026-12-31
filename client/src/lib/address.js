@@ -11,7 +11,7 @@ const MAX = 400_000;
 /** Ne voyagent pas : le mot de passe admin, les brouillons admin (trop lourds) et la room en cours. */
 const STAY = new Set(['adminPassword', 'avatarCadrageDraft', 'avatarPhotoDraft', 'avatarNewCharsDraft', 'playerId', 'roomCode']);
 /** Ce qu'on accepte à l'arrivée : seulement des clés que le jeu utilise. */
-const KNOWN = /^(pseudo|avatar|avatarChosen|avatarPhoto|profileKey|sound(Muted|Volume)|lg-narrator|phLite|blindtestVolume|prophunt[A-Za-z]{1,20}|liarsbar[A-Za-z]{1,20}|(reglages|cartes):[a-z]{2,20})$/;
+const KNOWN = /^(pseudo|avatar|avatarChosen|avatarPhoto|profileKey|sound(Muted|Volume)|lg-narrator|phLite|blindtestVolume|prophunt[A-Za-z]{1,20}|liarsbar[A-Za-z]{1,20}|(reglages|cartes):[a-z0-9]{2,20})$/;
 
 const decode = (s) => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)));
 

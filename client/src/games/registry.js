@@ -42,6 +42,7 @@ import { LIBRARY }      from './library.js';
 
 /**
  * together : ce qui change quand tout le monde est dans la même pièce (mode Réunis)
+ * teams    : se joue aussi en équipes (duos, trios…)
  * inPerson : jeu qui n'a de sens que réunis (ou en appel vidéo)
  * noTv     : la partie ne s'affiche pas sur l'écran de télé
  */
@@ -72,7 +73,7 @@ export const GAMES = {
     icon: '📝',
     description: 'Une lettre, des catégories, à toi d\'être créatif et rapide !',
     together: "La lettre s'affiche pour tous, on écrit sur son téléphone et on débat des réponses à voix haute.",
-    minPlayers: 3,
+    minPlayers: 2,
     Component: PetitBacGame,
     OptionsComp: PetitBacOptions,
   },
@@ -140,7 +141,7 @@ export const GAMES = {
     id: 'liarsbar',
     label: "Liar's Bar",
     icon: '🃏',
-    description: 'Bluffe avec tes cartes, crie « Menteur ! »… et prie pour que le barillet soit vide. 2 à 6 joueurs.',
+    description: 'Bluffe avec tes cartes, crie « Menteur ! »… et prie pour que le barillet soit vide. 2 à 10 joueurs.',
     together: "Tes cartes restent sur ton téléphone, le bluff se fait en vrai.",
     minPlayers: 2,
     Component: LiarsBarGame,
@@ -161,9 +162,9 @@ export const GAMES = {
     guests: true,
     label: 'Qui suis-je ?',
     icon: '🏷️',
-    description: 'En équipes : tout le monde voit ta carte sauf toi, et ton coéquipier ne répond que par oui ou non.',
-    together: 'On parle, on n\'appuie qu\'une fois : quand quelqu\'un a trouvé. Des indices tombent si ça bloque.',
-    minPlayers: 4,
+    description: 'Contre la montre : tout le monde voit ta carte sauf toi. Trouve qui tu es plus vite que les autres.',
+    together: 'On parle, le téléphone garde le chrono. On appuie une fois : quand c\'est trouvé.',
+    minPlayers: 2,
     Component: QuiSuisJeGame,
     OptionsComp: QuiSuisJeOptions,
   },

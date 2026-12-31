@@ -23,6 +23,7 @@ export class BluffGame extends TableGame {
   static label = 'Le Bluff';
   static minPlayers = 2;
   static maxPlayers = 14;
+  static teams = { solo: true };
   static live = ['writeSec', 'voteSec', 'fill', 'truthPts', 'trapPts'];
 
   static getOptionsManifest() { return { defaults: DEFAULTS, rounds: ROUNDS, writeSecs: SECS, facts: FACTS.length }; }
@@ -87,7 +88,7 @@ export class BluffGame extends TableGame {
     for (const [id, i] of this.votes) {
       const c = this.choices[i];
       if (c.truth) give(id, this.options.truthPts);
-      else for (const a of c.by) { give(a, this.options.trapPts); this.fooled.set(a, (this.fooled.get(a) || 0) + 1); }
+      else for (const a of c.by) if (!this.sameTeam(a, id)) { give(a, this.options.trapPts); this.fooled.set(a, (this.fooled.get(a) || 0) + 1); }
     }
     this.until(REVEAL_MS, () => this._next());
     this.setPhase('REVEAL');
@@ -128,6 +129,7 @@ export class BluffGame extends TableGame {
       const c = this.choices[payload?.i];
       if (!c || this.votes.has(pid)) return;
       if (c.by.includes(pid)) return this.say(pid, 'C\'est ton propre bluff !', 'OWN');
+      if (c.by.some((id) => this.sameTeam(id, pid))) return this.say(pid, 'C\'est le bluff de ton équipe !', 'OWN');
       this.know(pid);
       this.votes.set(pid, payload.i);
       return this._check();
@@ -156,7 +158,9 @@ export class BluffGame extends TableGame {
     };
   }
 
+  getMasterState() { return ['WRITE', 'VOTE'].includes(this.phase) ? { gmInfo: [{ label: 'La vraie réponse', text: this.fact.answer }] } : {}; }
+
   getPrivateStateFor(pid) {
-    return { myLie: this.lies.get(pid) || null, mine: this.choices.findIndex((c) => c.by.includes(pid)), myVote: this.votes.get(pid) ?? null };
+    return { myLie: this.lies.get(pid) || null, mine: this.choices.findIndex((c) => c.by.includes(pid)), mates: this.lineup ? this.choices.map((c, i) => (!c.by.includes(pid) && c.by.some((id) => this.sameTeam(id, pid)) ? i : -1)).filter((i) => i >= 0) : [], myVote: this.votes.get(pid) ?? null };
   }
 }

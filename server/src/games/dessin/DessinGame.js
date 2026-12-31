@@ -25,6 +25,8 @@ export class DessinGame extends TableGame {
   static label = 'Dessine, devine';
   static minPlayers = 2;
   static maxPlayers = 14;
+  static teams = { solo: true };
+  static masterActions = ['award'];
   static live = ['drawSec', 'hints', 'choices', 'stop', 'tools'];
 
   static getOptionsManifest() { return { defaults: DEFAULTS, drawSecs: SECS, categories: listCategories() }; }
@@ -62,7 +64,7 @@ export class DessinGame extends TableGame {
   start() {
     this.resetTable();
     this._clear();
-    const ids = this.shuffle(this.here());
+    const ids = this.seating(this.here());
     for (let l = 0; l < this.options.laps; l++) this.queue.push(...ids);
     this._refill();
     this._next();
@@ -98,6 +100,9 @@ export class DessinGame extends TableGame {
     this.startedAt = Date.now();
     this.drawMs = this.options.drawSec * 1000;
     this.until(this.drawMs, () => this._reveal());
+    // en équipes, les autres peuvent voler le mot à partir de la moitié du temps
+    this.stealAt = this.lineup ? this.startedAt + this.drawMs / 2 : null;
+    if (this.stealAt) this.setTimer(this.drawMs / 2 + 20, () => { this.room.broadcast('game:event', { type: 'steal', payload: {} }); this.room.emitGameState(); });
     for (const f of HINTS[this.options.hints]) this.setTimer(this.drawMs * f, () => this._hint());
     this.setPhase('DRAW');
   }
@@ -124,12 +129,15 @@ export class DessinGame extends TableGame {
   }
 
   _guessers() { return this.here().filter((id) => id !== this.drawerId); }
+  /** En équipes : ses coéquipiers d'abord, tout le monde à partir de la moitié du temps. */
+  _mayGuess(id) { return !this.lineup || this.sameTeam(id, this.drawerId) || Date.now() >= this.stealAt; }
 
   _reveal() {
     if (this.phase !== 'DRAW') return;
     const n = Math.max(1, this._guessers().length);
-    if (this.found.size) {
-      const pts = this.options.oral ? 75 : Math.round((150 * Math.min(this.found.size, n)) / n);
+    const stolen = this.lineup && ![...this.found.keys()].some((id) => this.sameTeam(id, this.drawerId));
+    if (this.found.size && !stolen) {
+      const pts = this.options.oral || this.lineup ? 75 : Math.round((150 * Math.min(this.found.size, n)) / n);
       this.add(this.drawerId, pts); this.gains[this.drawerId] = pts;
     }
     if (this.ops.length) this.gallery.push({ by: this.drawerId, word: this.word, ops: this.ops, found: this.found.size });
@@ -142,7 +150,7 @@ export class DessinGame extends TableGame {
 
   _checkAll() {
     const g = this._guessers();
-    if (this.phase === 'DRAW' && (!g.length || g.every((id) => this.found.has(id)) || (this.options.stop === 'premier' && this.found.size))) this._reveal();
+    if (this.phase === 'DRAW' && (!g.length || (this.lineup && this.found.size) || g.every((id) => this.found.has(id)) || (this.options.stop === 'premier' && this.found.size))) this._reveal();
     else this.room.emitGameState();
   }
 
@@ -188,6 +196,7 @@ export class DessinGame extends TableGame {
         if (this.phase !== 'DRAW' || mine || this.options.oral || this.found.has(pid)) return;
         const text = String(payload?.text ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 50);
         if (!text) return;
+        if (!this._mayGuess(pid)) return this.say(pid, `Laisse chercher son équipe : tu pourras voler le mot dans ${Math.ceil((this.stealAt - Date.now()) / 1000)} s.`);
         this.know(pid);
         if (matches(text, [this.word])) { this._hit(pid); return this._checkAll(); }
         this.feed.push({ id: pid, text });
@@ -195,7 +204,7 @@ export class DessinGame extends TableGame {
         return this.room.emitGameState();
       }
       case 'award': // mode Réunis : le dessinateur désigne celui qui a crié la bonne réponse
-        if (!this.options.oral || this.phase !== 'DRAW' || !(mine || pid === this.room.hostId) || !this._guessers().includes(payload?.id)) return;
+        if (!this.options.oral || this.phase !== 'DRAW' || !(mine || pid === this.room.hostId) || !this._guessers().includes(payload?.id) || !this._mayGuess(payload.id)) return;
         this._hit(payload.id);
         return this._reveal();
       case 'skip': // passer le mot, le dessinateur ou l'annonce
@@ -212,7 +221,7 @@ export class DessinGame extends TableGame {
     return {
       phase: this.phase, options: this.options, serverNow: Date.now(), endsAt: this.endsAt, drawMs: this.drawMs || this.options.drawSec * 1000,
       turn: this.turn, turnsLeft: this.queue.length,
-      drawerId: this.drawerId, nextId: this.queue[0] || null,
+      drawerId: this.drawerId, nextId: this.queue[0] || null, stealAt: this.phase === 'DRAW' ? this.stealAt : null,
       key: this.key, opCount: this.ops.length,
       mask: this.phase === 'DRAW' && !this.options.oral ? this.mask() : null,
       letters: this.phase === 'DRAW' ? this.word.length : 0,
@@ -227,6 +236,8 @@ export class DessinGame extends TableGame {
 
   /** La télé ne peut pas redemander le dessin : elle le reçoit en entier. */
   getScreenState() { return { ops: this.ops, key: this.key }; }
+
+  getMasterState() { return this.phase === 'DRAW' ? { gmInfo: [{ label: 'Le mot', text: this.word }] } : {}; }
 
   getPrivateStateFor(pid) {
     const mine = pid === this.drawerId;

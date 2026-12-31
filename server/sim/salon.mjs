@@ -58,6 +58,12 @@ async function party(gameId, n, scenario, opts) {
   const join = (name) => { const p = new Player({ pseudo: name, socketId: `s${name}`, avatar: 'goku' }); room.addPlayer(p); return p.id; };
   for (let i = 0; i < n; i++) people.push({ name: NAMES[i], id: join(NAMES[i]), touch: Date.now(), locked: 0, dropped: false, gone: false, taps: 0, unlocks: 0, engaged: 0, away: null });
   room.setTogether(true);
+  if (HASARD) { // l'hôte anime parfois sans jouer, et on joue parfois en équipes
+    if (R() < 0.3 && n > GAMES[gameId].minPlayers) room.setWatching(people[0].id, true);
+    room.openBriefing(GAMES[gameId], opts || {});
+    const ch = room._briefingState().teams?.choices || [];
+    if (ch.length) { room.teamPlans[gameId] = ch[Math.floor(R() * ch.length)].n; room._arrange({ fresh: true }); }
+  }
   room.startGame(GAMES[gameId], opts || {});
   const g0 = room.gameInstance;
   if (!g0) return null;
@@ -109,6 +115,11 @@ async function party(gameId, n, scenario, opts) {
     }
     if (scenario === 'retard' && !lateIn && now - t0 > 120 * S) { lateIn = true; people.push({ name: NAMES[n], id: join(NAMES[n]), touch: now, locked: 0, dropped: false, gone: false, taps: 0, unlocks: 0, engaged: 0, away: null }); }
     if (!room.gameInstance) break;
+    if (HASARD && R() < step / (240 * S)) { // quelqu'un se met à regarder, ou revient jouer
+      const p = people[Math.floor(R() * people.length)]; const off = room.watchers.has(p.id);
+      if (!p.gone && room.players.has(p.id) && (off || g.playerIds.length > GAMES[gameId].minPlayers)) room.setWatching(p.id, !off);
+      if (!room.gameInstance) break;
+    }
     if (now > nextTune) { nextTune = now + rnd(30, 120) * S; const some = draw(gameId, n, (f) => f.live && R() < 0.4); room.tune(some); Object.assign(opts, some); if (!room.gameInstance) break; }
 
     // ── ce que chacun s'apprête à faire ──
@@ -172,8 +183,10 @@ async function party(gameId, n, scenario, opts) {
 const only = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2].split(',') : Object.keys(drivers);
 const reps = Number(arg('reps', 10));
 const out = [];
+let swallowed = 0; // erreurs rattrapées dans un minuteur : la partie continue, mais c'est un bug
+const loud = console.error; console.error = (...a) => { if (/timer error/.test(a[0])) swallowed += 1; loud(...a); };
 for (const id of only) {
-  const sizes = (arg('sizes', id === 'werewolf' ? '6,8' : id === 'liarsbar' ? '4,5,6' : '4,5,6,8')).split(',').map(Number);
+  const sizes = (arg('sizes', id === 'werewolf' ? '6,8' : '4,5,6,8,10')).split(',').map(Number);
   for (const n of sizes) for (const sc of Object.keys(SCENARIOS)) for (let k = 0; k < reps; k++) {
     const o = { ...drivers[id].options?.(n, VERSION), ...(HASARD ? draw(id, n, () => true) : {}) };
     try { const r = await party(id, n, sc, o); if (r) out.push(r); } catch (e) { out.push({ game: id, n, scenario: sc, error: e.stack.split('\n').slice(0, 3).join(' | '), opts: o }); }
@@ -190,4 +203,4 @@ if (!process.argv.includes('--quiet')) for (const id of only) for (const sc of O
   const extra = {}; for (const r of L) for (const [k, v] of Object.entries(r.extra)) (extra[k] ||= []).push(v);
   console.log(`${id.padEnd(10)} ${sc.padEnd(9)} ${String(Math.round(med(L.map((r) => r.total)) / 6) / 10).padStart(5)} min | jeu ${pct(med(L.map((r) => r.play)))} | pire attente ${String(Math.round(med(L.map((r) => r.worst)))).padStart(4)} s (max ${Math.round(Math.max(...L.map((r) => r.worst)))}) | coupé ${med(L.map((r) => r.cut))} | éjectés ${med(L.map((r) => r.kicked))} | déverr. ${med(L.map((r) => r.unlocks))} | occupés ${pct(med(L.map((r) => r.engaged)))} | finies ${pct(L.filter((r) => r.done).length / L.length)} ${Object.entries(extra).map(([k, v]) => `${k}=${Math.round(med(v) * 10) / 10}`).join(' ')}`);
 }
-console.error('heures simulées', Math.round(out.reduce((a, r) => a + (r.total || 0), 0) / 3600), 'parties', out.length, 'erreurs', out.filter((r) => r.error).length);
+console.error('heures simulées', Math.round(out.reduce((a, r) => a + (r.total || 0), 0) / 3600), 'parties', out.length, 'erreurs', out.filter((r) => r.error).length + swallowed);

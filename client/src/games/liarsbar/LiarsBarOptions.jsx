@@ -9,7 +9,7 @@ export default function LiarsBarOptions({ playerCount, together, onStart }) {
   const [rawOpts, setOpts, isHost] = useGameOptions('liarsbar', DEFAULT_OPTS);
   const opts = { ...DEFAULT_OPTS, ...rawOpts };
   const set = (k, v) => isHost && setOpts((o) => ({ ...DEFAULT_OPTS, ...o, [k]: v }));
-  const tooMany = playerCount > 6;
+  const tooMany = playerCount > 10;
 
   return (
     <div className="space-y-5">
@@ -47,15 +47,15 @@ export default function LiarsBarOptions({ playerCount, together, onStart }) {
         </div>
       </section>
 
-      <p className="text-[11px] text-slate-500 text-center">2 à 6 joueurs · le paquet s'adapte au nombre de joueurs.</p>
+      <p className="text-[11px] text-slate-500 text-center">2 à 10 joueurs · le paquet s'adapte au nombre de joueurs.</p>
 
       <More game="liarsbar" o={opts} setO={setOpts} isHost={isHost} ctx={{ together, n: playerCount }} />
 
       {isHost && (
         <>
-          {tooMany && <p className="text-center text-xs text-amber-300">6 joueurs maximum à la table : les autres regarderont.</p>}
+          {tooMany && <p className="text-center text-xs text-amber-300">10 joueurs maximum à la table : les autres regarderont.</p>}
           <button type="button" onClick={() => { unlockSound(); onStart(opts); }} disabled={playerCount < 2} className="btn btn-token w-full text-lg disabled:opacity-40">
-            🃏 Ouvrir le bar {playerCount < 2 ? '(2 joueurs minimum)' : ''}
+            Continuer {playerCount < 2 ? '(2 joueurs minimum)' : ''}
           </button>
         </>
       )}

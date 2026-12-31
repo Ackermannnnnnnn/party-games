@@ -47,6 +47,7 @@ export class PropHuntGame extends BaseGame {
   static label = 'Prop Hunt';
   static minPlayers = 2;
   static maxPlayers = 16;
+  static teamsFor(o) { return o?.mode === 'infection' ? null : { solo: true, min: 2, max: 2, minSize: 1 }; }
 
   static getOptionsManifest() {
     return { defaults: DEFAULT_OPTIONS, maps: MAP_LIST };
@@ -130,6 +131,7 @@ export class PropHuntGame extends BaseGame {
     this.mapOffset = Math.floor(Math.random() * MAP_LIST.length);
     for (const id of ids) this._ensurePlayer(id);
     this.totalRounds = this.options.rounds || Math.min(8, Math.max(2, ids.length));
+    if (this.lineup && this.totalRounds % 2) this.totalRounds += 1; // chaque équipe chasse autant de fois
     logger.info({ room: this.room.code, players: ids.length, opts: this.options }, 'Prop Hunt started');
     this._snap = setInterval(() => this._tick(), SNAP_MS);
     this._startRound();
@@ -163,7 +165,9 @@ export class PropHuntGame extends BaseGame {
     const n = present.length;
     const auto = this.options.mode === 'infection' ? 1 : Math.max(1, Math.round(n / 3));
     const want = this.options.hunters === 'auto' ? auto : Math.min(this.options.hunters, n - 1);
-    const hunters = shuffle(present).sort((a, b) => this.huntedTimes.get(a) - this.huntedTimes.get(b)).slice(0, Math.max(1, Math.min(want, n - 1)));
+    // équipe contre équipe : on chasse et on se cache à tour de rôle
+    const side = this.lineup ? present.filter((id) => this.teamOf(id) === (this.round + (this._firstSide ??= Math.round(Math.random()))) % 2) : [];
+    const hunters = side.length && side.length < n ? side : shuffle(present).sort((a, b) => this.huntedTimes.get(a) - this.huntedTimes.get(b)).slice(0, Math.max(1, Math.min(want, n - 1)));
     this.roles = new Map(present.map((id) => [id, hunters.includes(id) ? 'hunter' : 'prop']));
     this.alive = new Set(present);
     this.hp = new Map(); this.maxHp = new Map(); this.disguise = new Map(); this.decoys = []; this.feed = [];

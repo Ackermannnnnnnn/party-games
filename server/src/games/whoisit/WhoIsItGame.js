@@ -40,7 +40,8 @@ export class WhoIsItGame extends BaseGame {
   static id = 'whoisit';
   static label = 'Qui est-ce ?';
   static minPlayers = 1;
-  static maxPlayers = 12;
+  static maxPlayers = 14;
+  static teamsFor(o, { n = 0 } = {}) { return (o?.mode || 'duel') === 'duel' && n > 2 ? { solo: false, min: 2, max: 2, minSize: 1 } : null; }
   static live = ['wrongGuess', 'questions', 'autoFlip', 'rounds'];
 
   static getOptionsManifest() {
@@ -129,10 +130,12 @@ export class WhoIsItGame extends BaseGame {
   }
 
   // ───────── Duel ─────────
+  teamBoard() { return null; } // les deux camps sont déjà affichés
+
   _startDuel() {
     this.board = this._drawBoard();
     const A = []; const B = [];
-    this.order.forEach((id, i) => (i % 2 ? B : A).push(id));
+    this.order.forEach((id, i) => ((this.lineup ? this.teamOf(id) : i % 2) ? B : A).push(id));
     const [sa, sb] = shuffle(this.board);
     this.sides = { A: { members: A, secret: sa }, B: { members: B, secret: sb } };
     this.flips.set('A', new Set()); this.flips.set('B', new Set());
@@ -152,7 +155,7 @@ export class WhoIsItGame extends BaseGame {
 
   _sideName(side) {
     const m = this.sides[side].members.map((id) => this._name(id));
-    return m.length === 1 ? m[0] : `l'équipe ${side === 'A' ? 'bleue' : 'rouge'}`;
+    return m.length === 1 ? m[0] : `l'équipe ${side === 'A' ? 'rouge' : 'bleue'}`;
   }
 
   // ───────── Meneur ─────────
@@ -582,6 +585,14 @@ export class WhoIsItGame extends BaseGame {
   }
 
   /** Écran de télé : jamais les personnages cachés (sauf ceux déjà trouvés). */
+  getMasterState() {
+    const n = (id) => (CHAR_BY_ID.get?.(id) || CHAR_BY_ID[id])?.name || '?';
+    if (this.phase === PH.GAME_OVER) return {};
+    if (this.sides) return { gmInfo: ['A', 'B'].map((k) => ({ label: this._sideName(k), text: n(this.sides[k].secret) })) };
+    if (this.options.mode === 'meneur' && this.secret) return { gmInfo: [{ label: 'Personnage caché', text: n(this.secret) }] };
+    return {};
+  }
+
   getScreenState() {
     if (this.options.mode !== 'postit') return { seated: false, flips: [] };
     return { seated: false, secrets: Object.fromEntries([...this.secrets].filter(([id]) => this.found.has(id) || this.phase === PH.GAME_OVER)) };

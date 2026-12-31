@@ -180,7 +180,7 @@ export default function PhasePodium() {
             animate={{ opacity: 1, y: 0 }}
             className="text-slate-300 text-sm"
           >
-            Tu as eu <strong className="text-emerald-300">{myCorrectCount}</strong> bonne(s) réponse(s) sur {history.length}.
+            Tu as eu <strong className="text-emerald-300">{myCorrectCount}</strong> {myCorrectCount > 1 ? 'bonnes réponses' : 'bonne réponse'} sur {history.length}.
           </motion.p>
 
           <motion.div

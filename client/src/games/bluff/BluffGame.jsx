@@ -66,9 +66,9 @@ function Vote({ p, priv, isHost, tv }) {
       <p className={`text-center text-slate-300 ${tv ? 'text-2xl' : ''}`}>{tv ? 'Quelle est la vraie réponse ? Votez sur votre téléphone.' : voted ? 'Vote enregistré.' : 'Quelle est la vraie réponse ?'}</p>
       <div className={`grid gap-2 ${tv ? 'grid-cols-2 gap-3' : 'sm:grid-cols-2'}`}>
         {p.choices.map((c, i) => (
-          <button key={i} type="button" disabled={tv || voted || priv.mine === i} onClick={() => act('vote', { i })}
-            className={`rounded-xl px-4 py-3 text-left font-semibold ring-1 transition ${tv ? 'text-2xl' : 'text-lg'} ${priv.myVote === i ? 'bg-brand text-white ring-brand' : 'bg-white/[0.05] ring-white/10 text-slate-100'} ${priv.mine === i ? 'opacity-50' : ''}`}>
-            {c.text}{priv.mine === i && <span className="block text-xs font-normal text-slate-400">ton bluff</span>}
+          <button key={i} type="button" disabled={tv || voted || priv.watching || priv.mine === i || priv.mates?.includes(i)} onClick={() => act('vote', { i })}
+            className={`rounded-xl px-4 py-3 text-left font-semibold ring-1 transition ${tv ? 'text-2xl' : 'text-lg'} ${priv.myVote === i ? 'bg-brand text-white ring-brand' : 'bg-white/[0.05] ring-white/10 text-slate-100'} ${priv.mine === i || priv.mates?.includes(i) ? 'opacity-50' : ''}`}>
+            {c.text}{priv.mine === i && <span className="block text-xs font-normal text-slate-400">ton bluff</span>}{priv.mates?.includes(i) && <span className="block text-xs font-normal text-slate-400">bluff de ton équipe</span>}
           </button>
         ))}
       </div>
@@ -105,7 +105,7 @@ function Over({ p, playerId, isHost, person }) {
   const top = p.ranking.filter((r) => r.score > 0 && r.score === p.ranking[0].score);
   return (
     <div className="card !p-4 sm:!p-6 space-y-5 text-center">
-      <p className="font-display text-5xl text-slate-50">{top.length ? `${joinNames(top.map((r) => r.pseudo))} ${top.length > 1 ? 'gagnent' : 'gagne'} !` : 'Partie terminée'}</p>
+      <p className="font-display text-5xl text-slate-50">{p.lineup ? 'Les points de chacun' : top.length ? `${joinNames(top.map((r) => r.pseudo))} ${top.length > 1 ? 'gagnent' : 'gagne'} !` : 'Partie terminée'}</p>
       {p.bestLiar && <p className="text-lg text-slate-200">🤥 Meilleur menteur : <strong className="text-token">{person(p.bestLiar.id).pseudo}</strong>, {p.bestLiar.n} piégé{p.bestLiar.n > 1 ? 's' : ''}</p>}
       <Ranking rows={p.ranking} playerId={playerId} />
       <EndButtons isHost={isHost} />

@@ -24,6 +24,7 @@ export default function PlayerList() {
           const isMe   = p.id === playerId;
           const isHost = p.id === room.hostId;
           const isOut  = eliminated.has(p.id);
+          const watching = room.watchers?.includes(p.id);
           return (
             <li
               key={p.id}
@@ -39,8 +40,12 @@ export default function PlayerList() {
               </span>
               {p.level > 1 && <span className="shrink-0 text-[10px] font-semibold text-slate-400" title={`Niveau ${p.level}`}>niv. {p.level}</span>}
               {isHost && (
-                <span className="shrink-0 rounded-md bg-token/15 text-token text-[10px] font-bold px-1.5 py-0.5" title="Hôte de la room">Hôte</span>
+                <span className="shrink-0 rounded-md bg-token/15 text-token text-[10px] font-bold px-1.5 py-0.5" title="Mène la partie">Maître du jeu</span>
               )}
+              {(isMe || iAmHost) ? (
+                <button type="button" onClick={() => api.watch(p.id, !watching)} className={`shrink-0 !min-h-0 rounded-lg px-2 py-1 text-[11px] font-semibold ${watching ? 'bg-sky-500/20 text-sky-200' : 'text-slate-400 hover:text-white hover:bg-white/[0.06]'}`}
+                  title={watching ? `${p.pseudo} regarde : toucher pour le faire jouer` : `${p.pseudo} joue : toucher pour le mettre spectateur`}>{watching ? 'Regarde' : 'Joue'}</button>
+              ) : watching && <span className="shrink-0 text-[11px] text-sky-300">Regarde</span>}
               {iAmHost && !isMe && (
                 kickAsk === p.id ? (
                   <button

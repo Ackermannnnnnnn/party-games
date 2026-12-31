@@ -11,7 +11,7 @@ export default function QuiDeNousOptions({ playerCount, together, onStart }) {
       <Fields {...p} />
       <More {...p} />
       <CustomCards cards={cards} isHost={isHost} help="Une question par ligne. Pour un « Tu préfères », sépare les deux choix par une barre |" placeholder={'Qui de nous ronfle le plus ?\nSoirée ciné | Soirée jeux'} />
-      <Start isHost={isHost} disabled={playerCount < 3} onClick={() => onStart({ ...o, ...cards.payload })}>Lancer la partie</Start>
+      <Start isHost={isHost} disabled={playerCount < 3} onClick={() => onStart({ ...o, ...cards.payload })}>Continuer</Start>
     </div>
   );
 }

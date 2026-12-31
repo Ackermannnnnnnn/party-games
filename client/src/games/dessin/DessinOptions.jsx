@@ -14,7 +14,7 @@ export default function DessinOptions({ playerCount, together, onStart }) {
       <More {...p} />
       <Categories list={m.categories} value={o.categories} onChange={(v) => setO((c) => ({ ...c, categories: v }))} disabled={!isHost} />
       <CustomCards cards={cards} isHost={isHost} min={3} help="Un mot à dessiner par ligne." placeholder={'La voiture en panne\nNotre salon'} />
-      <Start isHost={isHost} disabled={playerCount < 2} onClick={() => onStart({ ...o, ...cards.payload })}>Lancer la partie</Start>
+      <Start isHost={isHost} disabled={playerCount < 2} onClick={() => onStart({ ...o, ...cards.payload })}>Continuer</Start>
     </div>
   );
 }

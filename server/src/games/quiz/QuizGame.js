@@ -83,6 +83,7 @@ export class QuizGame extends BaseGame {
   static label = 'Quiz culture G';
   static minPlayers = 1;
   static maxPlayers = 20;
+  static teams = { solo: true };
   static live = ['timePerQuestionSec', 'speed', 'streak', 'malus', 'revealSec'];
 
   static getOptionsManifest() {
@@ -285,7 +286,7 @@ export class QuizGame extends BaseGame {
   _next() {
     this.clearAllTimers();
     const aliveCount = [...this.scores.keys()].filter((id) => this.room.players.has(id) && this._alive(id)).length;
-    const brOver = this.options.battleRoyaleMode && aliveCount <= 1 && this.scores.size > 1;
+    const brOver = this.options.battleRoyaleMode && this.scores.size > 1 && (this.lineup ? this.oneSideLeft([...this.scores.keys()].filter((id) => this.room.players.has(id) && this._alive(id))) : aliveCount <= 1);
     if (this.currentIdx + 1 >= this.questions.length || brOver) return this._end();
     this._ask(this.currentIdx + 1);
   }
@@ -295,6 +296,12 @@ export class QuizGame extends BaseGame {
     this.phaseEndsAt = null;
     this.room.recordQuizGame?.(this.questions.map((q) => q.id).filter(Boolean));
     this.setPhase(PHASES.PODIUM);
+  }
+
+  /** Battle Royale en équipes : la dernière équipe qui a encore quelqu'un gagne. */
+  teamBoard() {
+    if (!this.lineup || !this.options.battleRoyaleMode) return super.teamBoard();
+    return this.survivalBoard((id) => (this.room.players.has(id) && this._alive(id) ? 1 : 0), this.eliminationOrder).map((x) => ({ ...x, unit: 'en jeu' }));
   }
 
   // ───────── Hooks room ─────────
@@ -428,6 +435,8 @@ export class QuizGame extends BaseGame {
     }
     return base;
   }
+
+  getMasterState() { const q = this.questions[this.currentIdx]; return this.phase === PHASES.QUESTION && q ? { gmInfo: [{ label: 'Bonne réponse', text: q.answers[q.correct] }] } : {}; }
 
   getPrivateStateFor(playerId) {
     const j = this.jokers.get(playerId) || { fifty: false, double: false };

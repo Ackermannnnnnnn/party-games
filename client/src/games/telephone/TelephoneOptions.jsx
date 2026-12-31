@@ -100,7 +100,7 @@ export default function TelephoneOptions({ playerCount, together, onStart }) {
           disabled={playerCount < 3}
           className="btn btn-token w-full text-lg disabled:opacity-50"
         >
-          🎨 Lancer la partie
+          Continuer
         </button>
       )}
     </div>

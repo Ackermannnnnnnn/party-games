@@ -9,7 +9,7 @@ export default function PhaseValidating() {
   const p = gameState?.public || {};
   const isHost = canLead(room, playerId);
   const categories = p.categories || [];
-  const players = room.players;
+  const players = room.players.filter((x) => p.scores?.[x.id] !== undefined);
   const allAnswers = p.allAnswers || {};
   const challenges = p.challenges || {};
   const hostJudgments = p.hostJudgments || {};
@@ -41,8 +41,9 @@ export default function PhaseValidating() {
   };
 
   const headerHint = isHostMode
-    ? '👑 Mode "Maître du jeu" — clique sur les réponses pour les rejeter (toggle).'
-    : `Clique pour contester. ${threshold} contestation${threshold > 1 ? 's' : ''} = rejeté.`;
+    ? '👑 Le maître du jeu touche les réponses à refuser.'
+    : gameState?.private?.watching ? `Les joueurs touchent les réponses à refuser. À ${threshold} refus, elle ne compte pas.`
+    : `Touche une réponse pour la refuser. À ${threshold} refus, elle ne compte pas.`;
 
   return (
     <div className="card space-y-4">

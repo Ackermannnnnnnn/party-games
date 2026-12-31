@@ -4,7 +4,9 @@ import { socket } from '../lib/socket.js';
 
 /** Réglages gardés sur l'appareil de l'hôte : la prochaine soirée reprend les mêmes. Le Loup-Garou se compose selon le nombre de joueurs. */
 const NOT_KEPT = { werewolf: ['wolves', 'roles'] };
-const keyOf = (gameId) => `reglages:${gameId}`;
+/** Réglages refaits : on repart des nouvelles valeurs au lieu de reprendre les anciennes. */
+const REMADE = { quisuisje: 2 };
+const keyOf = (gameId) => `reglages:${gameId}${REMADE[gameId] || ''}`;
 function saved(gameId) { try { return JSON.parse(localStorage.getItem(keyOf(gameId)) || 'null') || {}; } catch { return {}; } }
 function keep(gameId, opts) {
   const kept = Object.fromEntries(Object.entries(opts).filter(([k]) => !(NOT_KEPT[gameId] || []).includes(k)));

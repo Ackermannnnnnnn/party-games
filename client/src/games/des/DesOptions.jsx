@@ -12,7 +12,7 @@ export default function DesOptions({ playerCount, together, onStart }) {
       <Fields {...p} />
       <More {...p} />
       {playerCount > m.maxPlayers && <p className="text-xs text-amber-200">{m.maxPlayers} joueurs au maximum : les autres regarderont.</p>}
-      <Start isHost={isHost} disabled={playerCount < 2} onClick={() => onStart(o)}>Lancer les dés</Start>
+      <Start isHost={isHost} disabled={playerCount < 2} onClick={() => onStart(o)}>Continuer</Start>
     </div>
   );
 }

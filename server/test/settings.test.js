@@ -80,8 +80,7 @@ test('Mimes : cartes adaptées aux bruitages, aux statues et à la sorte choisie
 });
 
 test('Qui suis-je : l\'équipe d\'en face choisit la carte', () => {
-  const { g, ids } = setup('quisuisje', 4, { picker: 'adverse' }, true);
-  g.handleAction(ids[0], 'begin');
+  const { g } = setup('quisuisje', 4, { picker: 'adverse' }, true);
   assert.equal(g.phase, 'PREP'); assert.equal(g.masterId, null);
   const [a, b] = g.teams;
   const picker = b.ids[0];
@@ -90,7 +89,7 @@ test('Qui suis-je : l\'équipe d\'en face choisit la carte', () => {
   g.handleAction(picker, 'setCard', { t: 1, w: 'Triche' }); assert.notEqual(b.card.w, 'Triche');
   g.handleAction(picker, 'setCard', { t: 0, w: 'Le facteur' }); assert.equal(a.card.w, 'Le facteur');
   g.handleAction(picker, 'pickDone'); assert.equal(g.phase, 'PREP');
-  g.handleAction(a.ids[1], 'pickDone'); assert.equal(g.phase, 'PLAY');
+  g.handleAction(a.ids[1], 'pickDone'); assert.equal(g.phase, 'READY');
   assert.ok(!JSON.stringify(g.getPublicState()).includes('Le facteur'));
   g.cleanup();
 });
@@ -98,16 +97,15 @@ test('Qui suis-je : l\'équipe d\'en face choisit la carte', () => {
 test('Qui suis-je réunis : indices et durée réglables, catégorie cachée', (t) => {
   time(t);
   const { g, ids } = setup('quisuisje', 4, { hints: 'rapide', maxSec: 0, showKind: false, swaps: 0 }, true);
-  g.handleAction(ids[0], 'begin');
+  g.handleAction(ids[0], 'go'); const [a, b] = g.teams; const foe = (x) => x.ids.find((id) => id !== x.guesserId);
   assert.equal(g.getPublicState().teams[0].kind, null); assert.equal(g.getPublicState().teams[0].swapsLeft, 0);
-  t.mock.timers.tick(40_000); assert.equal(g.hint, 1);
-  t.mock.timers.tick(80_000); assert.equal(g.hint, 3);
+  t.mock.timers.tick(48_100); assert.equal(a.hint, 1);
+  t.mock.timers.tick(100_000); assert.equal(a.hint, 3); assert.equal(b.hint, 0);
   t.mock.timers.tick(3_600_000); assert.equal(g.phase, 'PLAY'); // sans limite
-  g.handleAction(g.teams[0].ids.find((x) => x !== g.teams[0].guesserId), 'answer', { t: 0, v: 'found' });
+  g.handleAction(foe(a), 'answer', { t: 0, v: 'found' });
   g.tune({ hints: 'aucun', maxSec: 180 });
-  g.handleAction(ids[0], 'next');
-  assert.equal(g.phase, 'PLAY'); assert.equal(g.nextHintAt, null);
-  t.mock.timers.tick(180_000); assert.equal(g.phase, 'RESULT'); assert.equal(g.hint, 0);
+  g.handleAction(ids[0], 'go'); assert.equal(g.getPublicState().teams[1].nextHint, null);
+  t.mock.timers.tick(180_100); assert.equal(g.phase, 'RESULT'); assert.equal(b.hint, 0); assert.equal(b.state, 'lost');
   g.cleanup();
 });
 

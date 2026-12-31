@@ -48,14 +48,26 @@ test('appli installable : le manifeste et ses icônes existent', () => {
   for (const i of m.icons) assert.ok(fs.existsSync(path.join(pub, i.src)), i.src);
 });
 
-test('chaque jeu a sa fiche : règles, durée, étiquettes', async () => {
+test('chaque jeu a sa fiche : règles complètes quels que soient les réglages, aide à chaque instant, durée, étiquettes', async () => {
   const { LIBRARY, FILTERS } = await import('../../client/src/games/library.js');
+  const { GUIDES, guideOf } = await import('../../client/src/games/guides.js');
+  const { NOW } = await import('../../client/src/games/now.js');
+  const { SETTINGS, itemsOf } = await import('../../client/src/games/settings.js');
   const { GAMES } = await import('../src/games/registry.js');
-  assert.deepEqual(Object.keys(LIBRARY).sort(), Object.keys(GAMES).sort());
+  const { ruleFor } = await import('../src/core/teams.js');
+  const ids = Object.keys(GAMES).sort();
+  assert.deepEqual(Object.keys(LIBRARY).sort(), ids); assert.deepEqual(Object.keys(GUIDES).sort(), ids);
+  assert.deepEqual([...Object.keys(NOW), 'prophunt'].sort(), ids); // Prop Hunt a ses propres consignes à l'écran
   const tags = new Set(FILTERS.map((f) => f.id));
   for (const [id, g] of Object.entries(LIBRARY)) {
-    assert.ok(g.rules.length >= 3 && g.time && g.tags.length, id);
-    assert.ok(g.tags.every((t) => tags.has(t)), id);
+    assert.ok(g.time && g.tags.length && g.tags.every((t) => tags.has(t)), id);
     assert.equal(g.tags.includes('duo'), GAMES[id].minPlayers <= 2, `${id} : à deux`);
+    if (ruleFor(GAMES[id], {}, { n: 6 })) assert.ok(g.tags.includes('equipe'), `${id} : en équipes`);
+    const variants = [{}, ...(SETTINGS[id]?.fields || []).flatMap((f) => itemsOf(f, { n: 6, together: true }).map(([v]) => ({ [f.k]: v })))];
+    for (const options of variants) for (const together of [true, false]) for (const teams of [0, 2, 3]) {
+      const x = guideOf(id, SETTINGS[id]?.defaults, { options, together, n: 6, teams }); const text = JSON.stringify(x);
+      assert.ok(x.goal && x.win && x.steps.length >= 2 && x.steps.every(([t, d]) => t && d), `${id} ${JSON.stringify(options)}`);
+      assert.ok(!/undefined|NaN|null|\[object/.test(text), `${id} ${JSON.stringify(options)} : ${text}`);
+    }
   }
 });

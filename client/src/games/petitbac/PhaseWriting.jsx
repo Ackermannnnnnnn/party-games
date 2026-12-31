@@ -154,7 +154,7 @@ export default function PhaseWriting() {
 
       {/* Statut des autres joueurs */}
       <div className="flex flex-wrap justify-center gap-2 pt-2">
-        {room.players.map(pl => {
+        {room.players.filter((x) => p.scores?.[x.id] !== undefined).map(pl => {
           const sub = submittedIds.has(pl.id);
           return (
             <span

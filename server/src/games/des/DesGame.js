@@ -29,10 +29,12 @@ export class DesGame extends TableGame {
   static id = 'des';
   static label = 'Dés menteurs';
   static minPlayers = 2;
-  static maxPlayers = 8;
+  static maxPlayers = 12;
+  static teams = { solo: true };
+  static teamUnit = 'dés';
   static live = ['turnSec', 'exact', 'loss', 'gain', 'memory'];
 
-  static getOptionsManifest() { return { defaults: DEFAULTS, turnSecs: TURN_SECS, maxPlayers: 8 }; }
+  static getOptionsManifest() { return { defaults: DEFAULTS, turnSecs: TURN_SECS, maxPlayers: DesGame.maxPlayers }; }
 
   static sanitize(raw) {
     const o = { ...DEFAULTS, ...(raw || {}) };
@@ -58,7 +60,7 @@ export class DesGame extends TableGame {
   start() {
     this.resetTable();
     this._clear();
-    this.order = this.shuffle(this.here()).slice(0, DesGame.maxPlayers);
+    this.order = this.seating(this.here()).slice(0, DesGame.maxPlayers);
     for (const id of [...this.names.keys()]) if (!this.order.includes(id)) { this.names.delete(id); this.scores.delete(id); }
     this.startDice = this.options.dice || autoDice(this.order.length);
     for (const id of this.order) this.count.set(id, this.startDice);
@@ -69,6 +71,7 @@ export class DesGame extends TableGame {
   total() { return this.alive().reduce((n, id) => n + this.count.get(id), 0); }
 
   _after(id) {
+    if (this.lineup) return this.nextFoe(id, this.alive());
     const i = this.order.indexOf(id);
     for (let k = 1; k <= this.order.length; k++) { const n = this.order[(i + k) % this.order.length]; if (this.count.get(n) > 0) return n; }
     return null;
@@ -115,7 +118,7 @@ export class DesGame extends TableGame {
     const real = countFace(all, this.bid.face, this.options.wild);
     let loser = null; let gain = null; let others = [];
     if (exact && real === this.bid.count) {
-      if (this.options.gain === 'autres') others = this.alive().filter((id) => id !== pid);
+      if (this.options.gain === 'autres') others = this.alive().filter((id) => id !== pid && !this.sameTeam(id, pid));
       else if (this.count.get(pid) < this.startDice) gain = pid;
     } else loser = exact || real >= this.bid.count ? pid : this.bid.id;
     // l'écart entre l'annonce et la réalité coûte plus cher si l'hôte l'a voulu
@@ -136,11 +139,13 @@ export class DesGame extends TableGame {
 
   _resume(first) {
     if (this.phase !== 'REVEAL') return;
-    if (this.alive().length <= 1) return this._over();
+    if (this.oneSideLeft(this.alive())) return this._over();
     this._roll(first);
   }
 
   _over() { this.clearAllTimers(); this.endsAt = null; this.turnId = null; this.setPhase('GAME_OVER'); }
+
+  teamBoard() { return this.lineup ? this.survivalBoard((id) => this.count.get(id) || 0, this.out) : null; }
 
   onPlayerJoinedMidGame() { this.room.emitGameState(); } // spectateur jusqu'à la prochaine partie
 
@@ -150,7 +155,7 @@ export class DesGame extends TableGame {
     if (!(this.count.get(id) > 0) || this.phase === 'GAME_OVER') return this.room.emitGameState();
     this.count.set(id, 0);
     this.out.push(id);
-    if (this.alive().length <= 1) return this._over();
+    if (this.oneSideLeft(this.alive())) return this._over();
     if (this.phase === 'BID') return this._roll(this._after(id)); // ses dés comptaient : on relance tout
     this.room.emitGameState();
   }
