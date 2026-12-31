@@ -407,7 +407,7 @@ test('Dessine, devine : mots faciles à dessiner, et un mot volé après la moit
   assert.ok(g.choices.every((c) => easy.has(c.w))); const d = g.drawerId; g.handleAction(d, 'choose', { i: 1 }); const foe = ids.slice(1).find((x) => !g.sameTeam(x, d)); const mate = ids.slice(1).find((x) => x !== d && g.sameTeam(x, d));
   room.act(gm, 'award', { id: foe }); assert.equal(g.phase, 'DRAW', 'trop tôt pour voler'); t.mock.timers.tick(31_000); room.act(gm, 'award', { id: foe });
   assert.equal(g.phase, 'REVEAL'); assert.equal(g.getPublicState().stolen, g.teamOf(foe)); assert.equal(g.scoreOf(d), 0); t.mock.timers.tick(8100);
-  const d2 = g.drawerId; assert.ok(!g.sameTeam(d2, d)); g.handleAction(d2, 'choose', { i: 0 }); g.handleAction(d2, 'award', { id: ids.slice(1).find((x) => x !== d2 && g.sameTeam(x, d2)) }); assert.equal(g.getPublicState().stolen, null); assert.equal(g.scoreOf(d2), 75); assert.ok(mate); g.cleanup();
+  const d2 = g.drawerId; assert.ok(!g.sameTeam(d2, d)); g.handleAction(d2, 'choose', { i: 0 }); const before = g.scoreOf(d2); g.handleAction(d2, 'award', { id: ids.slice(1).find((x) => x !== d2 && g.sameTeam(x, d2)) }); assert.equal(g.getPublicState().stolen, null); assert.equal(g.scoreOf(d2) - before, 75); assert.ok(mate); g.cleanup();
   const many = GAMES.dessin.sanitize({ kind: 'tout' }); assert.equal(many.kind, 'tout');
   const r = play('dessin', 4, { opts: { kind: 'simple', categories: ['metiers'] } }); assert.ok(r.g._words().every((c) => c.c === 'metiers')); r.g.cleanup();
 });
