@@ -259,12 +259,19 @@ drivers.blindtest = (g, x) => {
 drivers.blindtest.options = () => ({ answerMode: 'buzzer', nbRounds: 10 });
 
 // ───────── Liar's Bar ─────────
-drivers.liarsbar = (g) => {
-  const p = g.getPublicState();
+drivers.liarsbar = (g, x) => {
+  const p = g.getPublicState(); const m = x.memo;
   if (g.phase === 'GAME_OVER') return { over: true };
   if (g.phase !== 'TURN') return { live: true, busy: set(all(g)) };
-  const id = p.currentId; const hand = g.hands.get(id) || [];
-  return { live: true, busy: set(all(g)), acts: [{ pid: id, type: 'x', t: [4, 13], key: `t${p.round}${id}${p.lastPlay?.at}`, run: (q) => { if (p.lastPlay && (p.mustAccuse || R() < 0.3)) g.handleAction(q, 'liar', {}); else g.handleAction(q, 'play', { cardIds: hand.slice(0, 1 + Math.floor(R() * Math.min(2, hand.length))).map((c) => c.id) }); } }] };
+  const id = p.currentId; const hand = g.hands.get(id) || []; const k = `t${p.round}${id}${p.lastPlay?.at}`;
+  // on doute davantage d'une grosse pose, et des derniers tours d'une manche
+  const doubt = p.lastPlay ? 0.1 + 0.12 * (p.lastPlay.count - 1) + (p.pile > p.seats.filter((s) => s.alive).length * 2 ? 0.15 : 0) : 0;
+  if (m.lb !== k) { m.lb = k; const foes = g.options.accuseMode === 'anyone' && p.lastPlay ? here(g).filter((q) => g.alive.has(q) && q !== id && q !== p.lastPlay.by && !g.sameTeam(q, p.lastPlay.by)) : []; m.shout = foes.length && R() < doubt ? pick(foes) : null; m.call = R() < doubt * 1.6; }
+  const good = hand.filter((c) => c.rank === p.tableCard || c.rank === 'J'); const n = 1 + Math.floor(R() * R() * 3);
+  const cards = (good.length && R() < 0.65 ? good : hand).slice(0, n).map((c) => c.id);
+  const acts = [{ pid: id, type: 'x', t: [5, 14], key: k, run: (q) => { if (p.lastPlay && (p.mustAccuse || m.call)) g.handleAction(q, 'liar', {}); else g.handleAction(q, 'play', { cardIds: cards }); } }];
+  if (m.shout) acts.push({ pid: m.shout, type: 'liar', t: [1.5, 6], key: `l${k}` });
+  return { live: true, busy: set(all(g)), acts };
 };
 
 // ───────── Qui est-ce ? (chacun pour soi, à voix haute) ─────────

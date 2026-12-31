@@ -17,6 +17,7 @@
  *
  * Pour vérifier que tout est bien trouvé sur Deezer : `node tools/blindtest-check.mjs`
  */
+import { RECENT_MUSIQUE, SINCE_2018 } from './catalog-recent.js';
 import { MORE_FILMS, MORE_SERIES, MORE_ANIME, MORE_MUSIQUE } from './catalog-extra.js';
 
 const W = (answer, alt, artist, song, pop, extra = {}) => ({ answer, alt, artist, song, pop, ...extra });
@@ -349,7 +350,7 @@ export const CATALOG = [
   ...build('film', [...FILMS, ...MORE_FILMS]),
   ...build('serie', [...SERIES, ...MORE_SERIES]),
   ...build('anime', [...ANIME, ...MORE_ANIME]),
-  ...build('musique', [...MUSIQUE, ...MORE_MUSIQUE]),
+  ...build('musique', [...[...MUSIQUE, ...MORE_MUSIQUE].map((e) => (SINCE_2018.has(`${e.artist}|${e.song}`) ? { ...e, recent: true } : e)), ...RECENT_MUSIQUE.map((e) => ({ ...e, recent: true }))]),
 ];
 
 export function isValidUniverse(id) {
@@ -363,7 +364,7 @@ export function universeInfo(id) {
 export function listUniverses() {
   return UNIVERSES.map((u) => {
     const items = CATALOG.filter((e) => e.universe === u.id);
-    return { ...u, count: items.length, mainstream: items.filter((e) => e.pop === 1).length, niche: items.filter((e) => e.pop === 2).length };
+    return { ...u, count: items.length, mainstream: items.filter((e) => e.pop === 1).length, niche: items.filter((e) => e.pop === 2).length, recent: items.filter((e) => e.recent).length };
   });
 }
 
@@ -382,17 +383,22 @@ function shuffle(arr) {
  * Les entrées récemment jouées passent en dernier.
  */
 /** Autant d'extraits de chaque univers : la musique a six fois plus de titres que l'anime, elle prendrait toute la place. */
-function inTurn(list) {
+function inTurn(list, era) {
   const by = new Map();
   for (const e of shuffle(list)) by.set(e.universe, [...(by.get(e.universe) || []), e]);
+  if (era === 'mix' && by.has('musique')) { // une chanson récente sur deux
+    const all = by.get('musique'); const a = all.filter((e) => e.recent); const b = all.filter((e) => !e.recent); const mixed = [];
+    for (let k = 0; mixed.length < all.length; k++) { if (k < a.length) mixed.push(a[k]); if (k < b.length) mixed.push(b[k]); }
+    by.set('musique', mixed);
+  }
   const piles = shuffle([...by.values()]); const out = [];
   for (let k = 0; out.length < list.length; k++) for (const p of piles) if (k < p.length) out.push(p[k]);
   return out;
 }
 
-export function pickCandidates(universes, count, popularity = 'mix', excluded = new Set()) {
-  const pool = CATALOG.filter((e) => !universes.length || universes.includes(e.universe));
-  const fresh = (list) => [...inTurn(list.filter((e) => !excluded.has(e.id))), ...inTurn(list.filter((e) => excluded.has(e.id)))];
+export function pickCandidates(universes, count, popularity = 'mix', excluded = new Set(), era = 'mix') {
+  const pool = CATALOG.filter((e) => (!universes.length || universes.includes(e.universe)) && (era !== 'recent' || e.universe !== 'musique' || e.recent));
+  const fresh = (list) => [...inTurn(list.filter((e) => !excluded.has(e.id)), era), ...inTurn(list.filter((e) => excluded.has(e.id)), era)];
   const main = fresh(pool.filter((e) => e.pop === 1));
   const niche = fresh(pool.filter((e) => e.pop === 2));
 

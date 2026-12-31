@@ -27,7 +27,7 @@ const RESUME_LEAD_MS = 500;
 const RESUME_MIN_MS = 6000;
 const MAX_GUESSES = 40;
 const POPULARITY = ['mix', 'mainstream', 'niche'];
-const ROUND_COUNTS = [5, 10, 15, 20, 25, 30, 40];
+const ROUND_COUNTS = [5, 10, 15, 20, 25, 30, 40, 50];
 const ROUND_SECS = [10, 15, 20, 25, 30];
 
 const DEFAULT_OPTIONS = {
@@ -37,7 +37,8 @@ const DEFAULT_OPTIONS = {
   playMode: 'online',
   answerMode: 'free',
   gameMaster: false,
-  nbRounds: 15,
+  era: 'mix',          // chansons : 'mix' une récente sur deux, 'recent' depuis 2018, 'toutes'
+  nbRounds: 20,
   roundSec: 25,
   revealSec: 8,        // temps pour voir la réponse
   buzzSec: 12,         // temps pour taper sa réponse après un buzz (sans maître du jeu)
@@ -146,7 +147,8 @@ export class BlindTestGame extends BaseGame {
     if (!['free', 'qcm', 'buzzer'].includes(o.answerMode)) o.answerMode = 'free';
     if (o.playMode === 'local' || o.gameMaster) o.answerMode = 'buzzer';
     const n = parseInt(o.nbRounds, 10);
-    o.nbRounds = Math.max(5, Math.min(40, Number.isFinite(n) ? n : 15));
+    o.nbRounds = Math.max(5, Math.min(50, Number.isFinite(n) ? n : 20));
+    o.era = oneOf(o.era, ['mix', 'recent', 'toutes'], 'mix');
     const s = parseInt(o.roundSec, 10);
     o.roundSec = Math.max(10, Math.min(30, Number.isFinite(s) ? s : 25));
     o.revealSec = oneOf(o.revealSec, [4, 8, 12, 20], 8);
@@ -228,7 +230,7 @@ export class BlindTestGame extends BaseGame {
     const token = ++this._token;
     const cancelled = () => this._dead || token !== this._token;
     const recent = new Set((this.room._blindRecent || []).flat());
-    const candidates = pickCandidates(this.options.universes, this.options.nbRounds, this.options.popularity, recent);
+    const candidates = pickCandidates(this.options.universes, this.options.nbRounds, this.options.popularity, recent, this.options.era);
     let result;
     try {
       result = await resolveMany(candidates, this.options.nbRounds, {

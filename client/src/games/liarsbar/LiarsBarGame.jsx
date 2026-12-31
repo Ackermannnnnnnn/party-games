@@ -108,9 +108,9 @@ function RouletteOverlay({ p, person }) {
 }
 
 // ───────── Sièges ─────────
-function Seat({ s, pos, isCurrent, isMe, lastPlay, turnFrac, lineup, small }) {
+function Seat({ s, pos, isCurrent, isMe, lastPlay, turnFrac, lineup, small, tv }) {
   return (
-    <div className={`absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-0.5 ${small ? 'w-[4.6rem] sm:w-24' : 'w-24 sm:w-28'}`} style={{ left: `${pos.x}%`, top: `${pos.y}%` }}>
+    <div className={`absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-0.5 ${tv ? 'w-40 text-lg' : small ? 'w-[4.6rem] sm:w-24' : 'w-24 sm:w-28'}`} style={{ left: `${pos.x}%`, top: `${pos.y}%` }}>
       <div className="relative">
         {isCurrent && s.alive && (
           <svg className="absolute -inset-2 w-[calc(100%+16px)] h-[calc(100%+16px)] -rotate-90" viewBox="0 0 100 100" aria-hidden="true">
@@ -118,11 +118,11 @@ function Seat({ s, pos, isCurrent, isMe, lastPlay, turnFrac, lineup, small }) {
             {turnFrac != null && <circle cx="50" cy="50" r="46" fill="none" stroke={turnFrac > 0.3 ? '#f59e0b' : '#ef4444'} strokeWidth="6" strokeDasharray={`${turnFrac * 289} 289`} strokeLinecap="round" />}
           </svg>
         )}
-        <Avatar id={s.avatar} size={small ? 'sm' : 'md'} className={`${s.alive ? '' : 'grayscale opacity-40'} ${isCurrent && s.alive ? 'lb-glow' : ''}`} />
+        <Avatar id={s.avatar} size={tv ? 'lg' : small ? 'sm' : 'md'} className={`${s.alive ? '' : 'grayscale opacity-40'} ${isCurrent && s.alive ? 'lb-glow' : ''}`} />
         {!s.alive && <span className="absolute inset-0 flex items-center justify-center text-2xl">💀</span>}
         {!s.connected && s.alive && <span className="absolute -top-1 -right-1 text-xs" title="Déconnecté">📴</span>}
       </div>
-      <p className={`text-xs font-semibold truncate max-w-full ${teamTint(lineup, s.id, isMe ? 'text-amber-300' : 'text-slate-100')}`}>{s.pseudo}{isMe ? ' (toi)' : ''}</p>
+      <p className={`${tv ? 'text-2xl' : 'text-xs'} font-semibold truncate max-w-full ${teamTint(lineup, s.id, isMe ? 'text-amber-300' : 'text-slate-100')}`}>{s.pseudo}{isMe ? ' (toi)' : ''}</p>
       {s.alive && (
         <div className="flex items-center gap-1.5">
           <span className="flex -space-x-2" title={`${s.cards} carte(s)`}>
@@ -134,7 +134,7 @@ function Seat({ s, pos, isCurrent, isMe, lastPlay, turnFrac, lineup, small }) {
           </span>
         </div>
       )}
-      {lastPlay?.by === s.id && <span className="text-[10px] rounded-full bg-black/60 px-1.5 text-amber-200">a posé {lastPlay.count}</span>}
+      {lastPlay?.by === s.id && <span className={`${tv ? 'text-lg' : 'text-[10px]'} rounded-full bg-black/70 px-1.5 text-amber-200`}>a posé {lastPlay.count}</span>}
     </div>
   );
 }
@@ -146,6 +146,7 @@ export default function LiarsBarGame() {
   const room = useGameStore((s) => s.room);
   const p = gameState?.public;
   const priv = gameState?.private || {};
+  const tv = useGameStore((s) => s.tv);
   const isHost = canLead(room, playerId);
   const [selected, setSelected] = useState([]);
   const now = useNow(200);
@@ -197,11 +198,12 @@ export default function LiarsBarGame() {
   if (!p) return null;
   const me = seats.find((s) => s.id === playerId);
   const myTurn = p.phase === 'TURN' && p.currentId === playerId;
-  const canAccuse = p.phase === 'TURN' && p.lastPlay && p.lastPlay.by !== playerId && me?.alive && (p.options?.accuseMode === 'anyone' || myTurn);
+  const canAccuse = p.phase === 'TURN' && p.lastPlay && p.lastPlay.by !== playerId && me?.alive && !(p.lineup && p.lineup.of[p.lastPlay.by] === p.lineup.of[playerId]) && (p.options?.accuseMode === 'anyone' || myTurn);
   const turnTotal = (p.options?.turnSec || 0) * 1000;
   const turnFrac = p.turnEndsAt && turnTotal ? Math.max(0, Math.min(1, (p.turnEndsAt - now) / turnTotal)) : null;
   const tableCard = RANK[p.tableCard];
   const toggle = (id) => setSelected((sel) => (sel.includes(id) ? sel.filter((x) => x !== id) : sel.length >= 3 ? sel : [...sel, id]));
+  const wait = Math.max(0, Math.ceil(((p.poseAt || 0) - now) / 1000)); // les autres peuvent encore accuser
   const play = () => { unlockSound(); if (selected.length) { api.gameAction('play', { cardIds: selected }); setSelected([]); } };
   const liar = () => { unlockSound(); api.gameAction('liar'); };
 
@@ -219,11 +221,14 @@ export default function LiarsBarGame() {
 
   return (
     <div className="lb-shell" onPointerDown={() => unlockSound()}>
-      <div className="flex items-center justify-between gap-2 px-1 pb-2 text-xs text-amber-100/80">
-        <span>Manche {p.round} · {p.options?.accuseMode === 'anyone' ? 'tout le monde peut accuser' : 'le suivant accuse'}{p.options?.devilCard ? ' · 😈' : ''}</span>
-        <span className="flex items-center gap-2">
-          {webglOk && <button type="button" onClick={switchView} className="rounded-full border border-amber-400/40 px-2 py-0.5 text-amber-200 hover:bg-amber-400/10" style={{ minHeight: 0 }} title="Changer de vue (pour toi seulement)">{is3d ? '🗺️ 2D' : '🎥 3D'}</button>}
-          <VolumeControls vols={vols} />
+      <div className="flex items-center justify-between gap-2 px-1 pb-2">
+        <p className="min-w-0 flex items-baseline gap-2 whitespace-nowrap">
+          <span className={`${tv ? 'text-2xl' : 'text-sm'} text-amber-100/80`}>{tv ? 'La table demande' : 'On demande'}</span>
+          <motion.strong key={`${p.round}-${p.tableCard}`} initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className={`lb-title font-normal ${tv ? 'text-6xl' : 'text-3xl'} leading-none`} style={{ color: tableCard?.color }}>{tableCard?.plural}</motion.strong>
+        </p>
+        <span className="tv-hide flex items-center gap-1.5 shrink-0">
+          {webglOk && <button type="button" onClick={switchView} className="rounded-full border border-amber-400/40 px-3 py-1.5 text-sm text-amber-200" style={{ minHeight: 0 }}>{is3d ? '2D' : '3D'}</button>}
+          <Sounds vols={vols} />
         </span>
       </div>
 
@@ -238,27 +243,20 @@ export default function LiarsBarGame() {
         </div>
       ) : (
       <div className="lb-table-wrap">
-        <div className="lb-table">
-          {/* Carte de table */}
-          <div className="absolute left-1/2 top-[34%] -translate-x-1/2 -translate-y-1/2 flex flex-col items-center">
-            <span className="text-[10px] uppercase tracking-[0.25em] text-amber-200/80">Table de</span>
-            <motion.span key={`${p.round}-${p.tableCard}`} initial={{ scale: 0.4, opacity: 0, rotate: -10 }} animate={{ scale: 1, opacity: 1, rotate: 0 }}
-              className="lb-title text-3xl sm:text-4xl" style={{ color: tableCard?.color }}>{tableCard?.plural}</motion.span>
-          </div>
-
+        <div className={`lb-table ${tv ? 'lb-tv' : ''}`}>
           {/* Pile de cartes posées */}
           <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
             {Array.from({ length: Math.min(p.pile || 0, 14) }).map((_, i) => (
-              <span key={i} className="lb-card lb-back w-10 h-14 absolute" style={{ left: -20 + ((i * 37) % 13) - 6, top: -28 + ((i * 53) % 11) - 5, transform: `rotate(${((i * 47) % 50) - 25}deg)` }} />
+              <span key={i} className="lb-card lb-back w-10 h-14" style={{ position: 'absolute', left: -20 + ((i * 37) % 13) - 6, top: -28 + ((i * 53) % 11) - 5, transform: `rotate(${((i * 47) % 50) - 25}deg)` }} />
             ))}
           </div>
 
           {/* Dernière pose : les cartes glissent du joueur vers le centre */}
           <AnimatePresence>
             {p.phase === 'TURN' && p.lastPlay && (
-              <motion.div key={`lp-${p.lastPlay.at}`} className="absolute flex gap-1 -translate-x-1/2 -translate-y-1/2 z-10"
-                initial={{ left: `${posOf(p.lastPlay.by).x}%`, top: `${posOf(p.lastPlay.by).y}%`, scale: 0.7, opacity: 0.4 }}
-                animate={{ left: '50%', top: '58%', scale: 1, opacity: 1 }} exit={{ opacity: 0 }} transition={{ type: 'spring', stiffness: 120, damping: 16 }}>
+              <motion.div key={`lp-${p.lastPlay.at}`} className="absolute flex gap-1 z-10"
+                initial={{ x: '-50%', y: '-50%', left: `${posOf(p.lastPlay.by).x}%`, top: `${posOf(p.lastPlay.by).y}%`, scale: 0.7, opacity: 0.4 }}
+                animate={{ x: '-50%', y: '-50%', left: '50%', top: '56%', scale: 1, opacity: 1 }} exit={{ opacity: 0 }} transition={{ type: 'spring', stiffness: 120, damping: 16 }}>
                 {Array.from({ length: p.lastPlay.count }).map((_, i) => <span key={i} className="lb-card lb-back w-11 h-16" style={{ transform: `rotate(${(i - 1) * 8}deg)` }} />)}
               </motion.div>
             )}
@@ -266,8 +264,8 @@ export default function LiarsBarGame() {
 
           {/* Distribution : les cartes partent du centre vers chaque joueur */}
           {p.phase === 'DEAL' && ordered.filter((s) => s.alive).flatMap((s) => Array.from({ length: 5 }).map((_, k) => (
-            <motion.span key={`${p.round}-${s.id}-${k}`} className="lb-card lb-back w-8 h-11 absolute -translate-x-1/2 -translate-y-1/2 z-10"
-              initial={{ left: '50%', top: '50%', opacity: 0, rotate: 0 }}
+            <motion.span key={`${p.round}-${s.id}-${k}`} className="lb-card lb-back w-8 h-11 z-10" style={{ position: 'absolute' }}
+              initial={{ x: '-50%', y: '-50%', left: '50%', top: '50%', opacity: 0, rotate: 0 }}
               animate={{ left: `${posOf(s.id).x}%`, top: `${posOf(s.id).y}%`, opacity: [0, 1, 1, 0], rotate: 360 }}
               transition={{ delay: k * 0.18 + ordered.indexOf(s) * 0.04, duration: 0.55, ease: 'easeOut' }} />
           )))}
@@ -297,7 +295,7 @@ export default function LiarsBarGame() {
           </AnimatePresence>
 
           {ordered.map((s, i) => (
-            <Seat key={s.id} s={s} pos={seatPos(i, ordered.length)} isCurrent={p.currentId === s.id && p.phase === 'TURN'} isMe={s.id === playerId} lineup={p.lineup} small={ordered.length > 6}
+            <Seat key={s.id} s={s} tv={tv} pos={seatPos(i, ordered.length)} isCurrent={p.currentId === s.id && p.phase === 'TURN'} isMe={s.id === playerId} lineup={p.lineup} small={ordered.length > 6}
               lastPlay={p.phase === 'TURN' ? p.lastPlay : null} turnFrac={p.currentId === s.id ? turnFrac : null} />
           ))}
 
@@ -307,9 +305,7 @@ export default function LiarsBarGame() {
       )}
 
       {/* Statut + main du joueur */}
-      <div className="mt-3 space-y-3">
-        {!is3d && <p className={`text-center font-semibold ${myTurn ? 'text-amber-300' : 'text-slate-200'}`}>{status}</p>}
-
+      <div className="mt-2 space-y-2">
         {!is3d && priv.seated && priv.alive && (
           <div className="flex justify-center items-end min-h-[100px]">
             <AnimatePresence>
@@ -327,18 +323,18 @@ export default function LiarsBarGame() {
             {(priv.hand || []).length === 0 && p.phase === 'TURN' && <p className="text-sm text-slate-400">Plus de cartes pour cette manche.</p>}
           </div>
         )}
-        {priv.seated && !priv.alive && <p className="text-center text-slate-400 text-sm">💀 Tu es éliminé — profite du spectacle.</p>}
-        {!priv.seated && !priv.screen && <p className="text-center text-slate-400 text-sm">👀 Tu regardes la partie : tu joueras à la prochaine.</p>}
+        {priv.seated && !priv.alive && <p className="text-center text-slate-400 text-sm">{p.lineup ? 'Tu es éliminé. Ton équipe continue sans toi.' : 'Tu es éliminé. Regarde qui survivra.'}</p>}
+        {!priv.seated && !priv.screen && <p className="text-center text-slate-400 text-sm">Tu regardes la partie.</p>}
 
-        {!is3d && <div className="flex justify-center gap-2">
+        {!is3d && (myTurn || canAccuse) && <div className={`sticky bottom-2 z-20 grid gap-2 ${myTurn && !p.mustAccuse && canAccuse ? 'grid-cols-2' : ''}`}>
           {myTurn && !p.mustAccuse && (
-            <button type="button" onClick={play} disabled={!selected.length} className="btn btn-primary whitespace-nowrap disabled:opacity-40">
-              {selected.length ? `Poser ${selected.length} ${selected.length > 1 ? tableCard?.plural : tableCard?.name}` : 'Choisis 1 à 3 cartes'}
+            <button type="button" onClick={play} disabled={!selected.length || wait > 0} className="btn btn-token !px-2 min-h-[3.5rem] text-lg leading-tight disabled:!opacity-100 disabled:!bg-slate-700 disabled:!text-slate-200">
+              {wait > 0 ? `On peut accuser… ${wait}` : selected.length ? `Poser ${selected.length} ${selected.length > 1 ? tableCard?.plural : tableCard?.name}` : 'Choisis 1 à 3 cartes'}
             </button>
           )}
           {canAccuse && (
-            <motion.button type="button" onClick={liar} whileTap={{ scale: 0.92 }} animate={p.mustAccuse && myTurn ? { scale: [1, 1.06, 1] } : {}} transition={{ repeat: Infinity, duration: 1.2 }}
-              className="lb-liar-btn">MENTEUR !</motion.button>
+            <motion.button type="button" onClick={liar} whileTap={{ scale: 0.92 }} animate={(p.mustAccuse && myTurn) || wait > 0 ? { scale: [1, 1.04, 1] } : { scale: 1 }} transition={(p.mustAccuse && myTurn) || wait > 0 ? { repeat: Infinity, duration: 1 } : {}}
+              className="lb-liar-btn min-h-[3.5rem] w-full">Menteur !</motion.button>
           )}
         </div>}
       </div>
@@ -418,6 +414,17 @@ function Hud3D({ p, person, tableCard, now, turnFrac, myTurn, canAccuse, selecte
   );
 }
 
+/** Les deux volumes, rangés derrière un bouton : ils prenaient la moitié de l'en-tête. */
+function Sounds({ vols }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <span className="relative">
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="rounded-full border border-amber-400/40 px-3 py-1.5 text-sm text-amber-200" style={{ minHeight: 0 }}>Son</button>
+      {open && <span className="absolute right-0 top-full mt-2 z-40 rounded-2xl bg-zinc-900 ring-1 ring-amber-400/30 p-3 text-xs shadow-2xl"><VolumeControls vols={vols} /></span>}
+    </span>
+  );
+}
+
 function VolumeControls({ vols }) {
   return (
     <span className="flex items-center gap-2">
@@ -435,11 +442,11 @@ function GameOver({ p, isHost, playerId }) {
   const winner = (p.ranking || [])[0];
   return (
     <div className="lb-shell space-y-4 text-center">
-      <p className="text-xs uppercase tracking-[0.3em] text-amber-200/80">Dernier survivant</p>
+      {!p.lineup && <p className="text-xs uppercase tracking-[0.3em] text-amber-200/80">Dernier survivant</p>}
       {p.lineup ? <p className="lb-title text-4xl text-amber-300">Qui a tenu le plus longtemps</p> : winner ? (
         <motion.div initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="flex flex-col items-center gap-2">
           <Avatar id={winner.avatar} size="xl" className="lb-glow" />
-          <p className="lb-title text-5xl text-amber-300">🥃 {winner.pseudo}</p>
+          <p className="lb-title text-5xl text-amber-300">{winner.pseudo}</p>
           {winner.id === playerId && <p className="text-amber-100">Tu as survécu au bar !</p>}
         </motion.div>
       ) : <p className="lb-title text-4xl">Personne n'a survécu…</p>}
@@ -449,13 +456,13 @@ function GameOver({ p, isHost, playerId }) {
             <span className="w-5 text-center font-bold text-amber-200">{r.rank}</span>
             <Avatar id={r.avatar} size="xs" className={r.alive ? '' : 'grayscale'} />
             <span className={`flex-1 truncate ${teamTint(p.lineup, r.id)}`}>{r.pseudo}</span>
-            <span className="text-xs text-slate-400">{r.alive ? 'survivant' : `💀 au ${r.shots}ᵉ tir`}</span>
+            <span className="text-xs text-slate-400">{r.alive ? 'survivant' : `au ${r.shots}${r.shots > 1 ? 'e' : 'er'} tir`}</span>
           </li>
         ))}
       </ol>
       {isHost ? (
         <div className="grid grid-cols-2 gap-2 max-w-sm mx-auto">
-          <button type="button" onClick={() => { unlockSound(); api.gameAction('restart'); }} className="btn btn-primary">🔁 Rejouer</button>
+          <button type="button" onClick={() => { unlockSound(); api.gameAction('restart'); }} className="btn btn-primary">Rejouer</button>
           <button type="button" onClick={() => api.gameAction('endGame')} className="btn btn-ghost">🏠 Retour au salon</button>
         </div>
       ) : <p className="text-sm text-slate-400">Le maître du jeu peut relancer une partie.</p>}

@@ -11,7 +11,8 @@ const DEFAULT_OPTS = {
   playMode: 'online',
   answerMode: 'free',
   gameMaster: false,
-  nbRounds: 15,
+  era: 'mix',
+  nbRounds: 20,
   roundSec: 25,
   malus: 0,
   miss: 'repart',
@@ -21,6 +22,12 @@ const POPULARITY = [
   { id: 'mainstream', label: 'Connues de tous' },
   { id: 'mix', label: 'Un peu de tout' },
   { id: 'niche', label: 'Pour experts' },
+];
+
+const ERAS = [
+  { id: 'mix', label: 'Une récente sur deux' },
+  { id: 'recent', label: 'Récentes, depuis 2018' },
+  { id: 'toutes', label: 'Au hasard' },
 ];
 
 const PLAY_MODES = [
@@ -56,6 +63,7 @@ export default function BlindTestOptions({ playerCount, together, onStart }) {
   const answerMode = forcedBuzzer ? 'buzzer' : opts.answerMode;
   const chosen = manifest.universes.filter((u) => !opts.universes.length || opts.universes.includes(u.id));
   const available = chosen.reduce((n, u) => n + (opts.popularity === 'mainstream' ? u.mainstream : opts.popularity === 'niche' ? u.niche : u.count), 0);
+  const songs = chosen.some((u) => u.id === 'musique');
   const needsTwo = opts.gameMaster && playerCount < 2;
 
   const start = () => {
@@ -97,6 +105,19 @@ export default function BlindTestOptions({ playerCount, together, onStart }) {
             </button>
           ))}
         </div>
+        {songs && (
+          <>
+            <p className="text-xs uppercase tracking-wider text-slate-400 mt-4 mb-2">Chansons</p>
+            <div className="grid grid-cols-3 gap-1.5">
+              {ERAS.map((e) => (
+                <button key={e.id} type="button" disabled={!isHost} onClick={() => set('era', e.id)} aria-pressed={opts.era === e.id}
+                  className={`rounded-xl px-2 py-2 text-xs sm:text-sm font-semibold border transition ${opts.era === e.id ? 'bg-brand/25 border-brand' : 'bg-slate-900/60 border-slate-700'}`}>
+                  {e.label}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
         <p className="text-[11px] text-slate-500 mt-1">{available} extraits disponibles · jamais les mêmes que lors des 5 dernières parties.</p>
       </section>
 

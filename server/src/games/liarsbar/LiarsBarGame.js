@@ -25,6 +25,7 @@ const REVEAL_MS = 3800;
 const SHOT_SUSPENSE_MS = 3600;   // barillet qui tourne avant le résultat
 const SHOT_AFTER_MS = 2200;      // temps pour voir le résultat
 const DISCONNECTED_TURN_MS = 20000;
+const DOUBT_MS = 3000;           // « n'importe qui » accuse : le suivant attend un peu avant de poser, sinon personne n'a le temps de crier
 const TURN_SECS = [0, 15, 20, 30, 45, 60];
 
 const DEFAULT_OPTIONS = { accuseMode: 'next', devilCard: false, turnSec: 30, view: '2d', hand: 5, jokers: -1, bullets: 1 };
@@ -86,6 +87,7 @@ export class LiarsBarGame extends BaseGame {
     this.shotQueue = [];
     this.shot = null;             // { playerId, startedAt, revealAt, chamber, fired (secret jusqu'à revealAt) }
     this.turnEndsAt = null;
+    this.poseAt = 0;
     this.phaseEndsAt = null;
     this.eliminationOrder = [];
     this.log = [];                // événements lisibles (récap)
@@ -171,6 +173,12 @@ export class LiarsBarGame extends BaseGame {
     return null;
   }
 
+  /** Quelqu'un d'autre que le joueur en cours peut-il accuser la dernière pose ? */
+  _others(id) {
+    const by = this.lastPlay?.by;
+    return this.options.accuseMode === 'anyone' && !!by && this.seats.some((x) => x !== id && x !== by && this.alive.has(x) && !this.sameTeam(x, by));
+  }
+
   /** Le joueur doit-il obligatoirement accuser ? (il n'a plus de cartes mais doit juger la dernière pose) */
   _mustAccuse(id) {
     return !!this.lastPlay && this.lastPlay.by !== id && !this.sameTeam(id, this.lastPlay.by) && (this.hands.get(id)?.length || 0) === 0;
@@ -187,8 +195,10 @@ export class LiarsBarGame extends BaseGame {
       return this._beginTurn(next);
     }
     this.currentId = id;
+    this.poseAt = this._others(id) ? Date.now() + DOUBT_MS : 0;
+    const wait = Math.max(0, this.poseAt - Date.now());
     const connected = this.room.players.get(id)?.connected;
-    const ms = this.options.turnSec ? this.options.turnSec * 1000 : connected ? 0 : DISCONNECTED_TURN_MS;
+    const ms = this.options.turnSec ? this.options.turnSec * 1000 + wait : connected ? 0 : DISCONNECTED_TURN_MS;
     this.turnEndsAt = ms ? Date.now() + ms : null;
     this.phaseEndsAt = this.turnEndsAt;
     this.setPhase(PH.TURN);
@@ -321,6 +331,7 @@ export class LiarsBarGame extends BaseGame {
       case 'play': {
         if (this.phase !== PH.TURN || this.currentId !== playerId) return this._error(playerId, 'NOT_YOUR_TURN', "Ce n'est pas ton tour.");
         if (this._mustAccuse(playerId)) return this._error(playerId, 'MUST_ACCUSE', 'Plus personne n\'a de cartes : tu dois juger la dernière pose.');
+        if (Date.now() < this.poseAt) return undefined; // les autres ont encore le temps d'accuser
         const ids = Array.isArray(payload?.cardIds) ? payload.cardIds.map(String).slice(0, 3) : [];
         return this._play(playerId, ids);
       }
@@ -361,6 +372,7 @@ export class LiarsBarGame extends BaseGame {
       tableCard: this.tableCard,
       currentId: this.currentId,
       turnEndsAt: this.turnEndsAt,
+      poseAt: this.phase === PH.TURN ? this.poseAt : 0,
       phaseEndsAt: this.phaseEndsAt,
       serverNow: Date.now(),
       pile: this.pile,

@@ -315,3 +315,13 @@ test('Blind Test réunis : raté, la musique repart pour les autres ; le maître
   assert.equal(g.getPrivateStateFor(ids[1]).solution.answer, 'Titanic'); assert.ok(!JSON.stringify([g.getPublicState(), g.getPrivateStateFor(ids[2])]).includes('Titanic'), 'les autres peuvent encore chercher');
   room.act(ids[2], 'judge', { ok: true }); assert.ok(g.buzz); room.act(ids[1], 'judge', { ok: false }); assert.equal(g.phase, 'ROUND'); for (const id of [ids[0], ids[2], ids[3], ids[4]]) { room.act(id, 'buzz'); room.act(id, 'said'); room.act(id, 'judge', { ok: false }); } assert.equal(g.phase, 'REVEAL', 'tout le monde a raté'); g.cleanup();
 });
+
+test('Liar\'s Bar, n\'importe qui accuse : trois secondes pour crier avant la pose suivante, jamais contre son équipe', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1e12 });
+  const { room, g } = play('liarsbar', 8, { plan: 2, opts: { accuseMode: 'anyone', turnSec: 30 } }); t.mock.timers.tick(3000);
+  const a = g.currentId; const card = (id) => [g.hands.get(id)[0].id]; room.act(a, 'play', { cardIds: card(a) }); const b = g.currentId; assert.ok(!g.sameTeam(a, b));
+  assert.equal(g.turnEndsAt - Date.now(), 33000); room.act(b, 'play', { cardIds: card(b) }); assert.equal(g.currentId, b, 'trop tôt');
+  const mate = g.seats.find((x) => x !== a && g.sameTeam(x, a)); room.act(mate, 'liar'); assert.equal(g.phase, 'TURN'); t.mock.timers.tick(3000); room.act(b, 'play', { cardIds: card(b) }); assert.notEqual(g.currentId, b);
+  const foe = g.seats.find((x) => x !== g.currentId && !g.sameTeam(x, b)); room.act(foe, 'liar'); assert.equal(g.phase, 'REVEAL'); assert.equal(g.reveal.accuser, foe); g.clearAllTimers();
+  const n = play('liarsbar', 4, { opts: { accuseMode: 'next', turnSec: 30 } }); t.mock.timers.tick(3000); const c = n.g.currentId; n.room.act(c, 'play', { cardIds: [n.g.hands.get(c)[0].id] }); assert.equal(n.g.getPublicState().poseAt, 0); n.g.clearAllTimers();
+});

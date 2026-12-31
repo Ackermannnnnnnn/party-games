@@ -95,14 +95,14 @@ export const NOW = {
     if (p.options?.answerMode === 'qcm') return v.myChoice !== null && v.myChoice !== undefined ? say('Réponse envoyée.') : you('Choisis la bonne réponse, le plus vite possible.');
     return v.found?.work || (v.found?.title && v.found?.artist) ? say('Trouvé ! On attend les autres.') : you(p.universe === 'musique' ? 'Écris le titre et l\'artiste, dans l\'ordre que tu veux.' : 'Écris ta réponse, autant de fois que tu veux.');
   },
-  liarsbar: ({ p, id, name }) => {
+  liarsbar: ({ p, v, id, name }) => {
     if (p.phase === 'DEAL') return say(`Nouvelle manche : la table demande des ${RANK[p.tableCard]}.`);
     if (p.phase === 'TURN') {
-      if (p.currentId !== id) return say(`${name(p.currentId)} joue. La table demande des ${RANK[p.tableCard]}.`);
+      if (p.currentId !== id) return p.lastPlay && p.lastPlay.by !== id && p.options?.accuseMode === 'anyone' && v.alive && !(p.lineup && p.lineup.of[p.lastPlay.by] === p.lineup.of[id]) ? say(`${name(p.lastPlay.by)} a posé ${count(p.lastPlay.count, 'carte')}. Tu n'y crois pas ? Crie « Menteur ! ».`) : say(`${name(p.currentId)} joue. La table demande des ${RANK[p.tableCard]}.`);
       if (p.mustAccuse) return you('Plus personne n\'a de cartes : tu dois juger la dernière pose.');
       return you(p.lastPlay ? `Tu crois ${name(p.lastPlay.by)} ? Pose tes cartes. Sinon, crie « Menteur ! ».` : `Pose 1 à 3 cartes en disant que ce sont des ${RANK[p.tableCard]}.`);
     }
-    if (p.phase === 'REVEAL') return say(p.reveal?.lie ? `${name(p.reveal.by)} mentait !` : `${name(p.reveal?.by)} disait vrai !`);
+    if (p.phase === 'REVEAL') return say(`${name(p.reveal?.accuser)} accuse ${name(p.reveal?.by)}. ${p.reveal?.lie ? 'C\'était un mensonge !' : 'C\'était vrai !'}`);
     if (p.phase === 'ROULETTE' && p.shot) return p.shot.playerId === id ? you('C\'est à toi de tirer…') : say(`${name(p.shot.playerId)} tire au revolver…`);
     return null;
   },

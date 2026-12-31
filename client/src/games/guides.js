@@ -216,7 +216,7 @@ export const GUIDES = {
         : c.o.answerMode === 'qcm' ? ['Choisis parmi quatre réponses', 'Une seule tentative.'] : ['Écris ta réponse', 'Autant d\'essais que tu veux. Les petites fautes sont acceptées.'],
       (c.together || c.o.answerMode === 'buzzer') && ['Mauvaise réponse', c.together ? `${c.o.miss === 'fin' ? 'L\'extrait est perdu pour tout le monde' : `La musique repart pour les autres, et ${c.teams ? 'ton équipe ne peut' : 'tu ne peux'} plus buzzer sur cet extrait`}${c.o.malus ? `. Tu perds ${c.o.malus} points` : ''}.` : c.teams ? 'Toute ton équipe est bloquée jusqu\'à l\'extrait suivant.' : 'Tu es bloqué jusqu\'à l\'extrait suivant.'],
     ]),
-    win: `${c.together || c.o.answerMode === 'buzzer' ? 'Un extrait trouvé rapporte de 100 à 200 points : plus tu buzzes tôt, plus tu marques.' : 'Plus tu es rapide, plus tu marques.'} ${c.o.nbRounds || 15} extraits.${teamPoints(c)}`,
+    win: `${c.together || c.o.answerMode === 'buzzer' ? 'Un extrait trouvé rapporte de 100 à 200 points : plus tu buzzes tôt, plus tu marques.' : 'Plus tu es rapide, plus tu marques.'} ${c.o.nbRounds || 20} extraits.${teamPoints(c)}`,
   }),
 
   liarsbar: (c) => ({
@@ -224,7 +224,7 @@ export const GUIDES = {
     steps: some([
       ['Une carte est demandée', 'Par exemple : « Table de Rois ». Les jokers comptent toujours comme de bonnes cartes.'],
       ['Pose 1 à 3 cartes face cachée', 'Tu dis toujours que ce sont les bonnes. C\'est peut-être vrai… ou pas.'],
-      [c.o.accuseMode === 'anyone' ? 'N\'importe qui peut crier « Menteur ! »' : 'Le suivant te croit, ou crie « Menteur ! »', 'S\'il te croit, il pose à son tour.'],
+      [c.o.accuseMode === 'anyone' ? 'N\'importe qui peut crier « Menteur ! »' : 'Le suivant te croit, ou crie « Menteur ! »', c.o.accuseMode === 'anyone' ? `Vous avez 3 secondes pour accuser, puis le suivant peut poser.${c.teams ? ' On n\'accuse que l\'autre équipe.' : ''}` : 'S\'il te croit, il pose à son tour.'],
       ['On retourne les cartes', 'Tu mentais : tu tires au revolver. Tu disais vrai : c\'est celui qui t\'a accusé qui tire.'],
       [`${c.o.bullets || 1} balle${(c.o.bullets || 1) > 1 ? 's' : ''} pour 6 trous`, 'Clic, tu survis. Bang, tu es éliminé.'],
       c.o.devilCard && ['La carte du Diable', 'Si quelqu\'un accuse et qu\'elle est dans la pose, tous les autres tirent.'],
