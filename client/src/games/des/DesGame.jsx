@@ -112,9 +112,10 @@ function Reveal({ p, person, playerId, tv, isHost }) {
   const r = p.result;
   const counts = (d) => d === r.bid.face || (p.options.wild && r.bid.face !== 1 && d === 1);
   const caller = person(r.callerId).pseudo; const bidder = person(r.bid.id).pseudo;
+  const lost = r.lost > 1 ? `${r.lost} dés` : 'un dé';
   const verdict = r.exact
-    ? (r.loserId ? `Raté : ${caller} perd un dé.` : r.gainId ? `Pile ! ${caller} récupère un dé.` : `Pile ! Bien vu, ${caller}.`)
-    : r.loserId === r.callerId ? `L'annonce était vraie : ${caller} perd un dé.` : `C'était un mensonge : ${bidder} perd un dé.`;
+    ? (r.loserId ? `Raté : ${caller} perd ${lost}.` : r.othersLose ? `Pile ! Tous les autres perdent un dé.` : r.gainId ? `Pile ! ${caller} récupère un dé.` : `Pile ! Bien vu, ${caller}.`)
+    : r.loserId === r.callerId ? `L'annonce était vraie : ${caller} perd ${lost}.` : `C'était un mensonge : ${bidder} perd ${lost}.`;
   return (
     <div className="space-y-4">
       <div className="text-center space-y-1">

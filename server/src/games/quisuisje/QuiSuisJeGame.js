@@ -1,6 +1,7 @@
 import { TableGame, customCards } from '../kit/TableGame.js';
 import { DEFAULT_DECKS, cardsOf, cleanDecks, listDecks, maskOf } from './cards.js';
 import { freshOrder, markSeen } from '../kit/fresh.js';
+import { between, oneOf, yes } from '../kit/settings.js';
 
 /**
  * Qui suis-je ? en équipes : dans chaque duo, l'un a une carte sur le front et pose les questions,
@@ -18,12 +19,13 @@ import { freshOrder, markSeen } from '../kit/fresh.js';
  * TEAMS (fixe) → PREP (maître du jeu) → PLAY → RESULT → … → GAME_OVER
  * La carte d'un devineur n'est jamais dans l'état public ; il ne la reçoit que réunis, pour l'afficher sur son front.
  */
-const TURN_SECS = [0, 30, 45, 60, 90];
+const TURN_SECS = [0, 30, 45, 60, 90, 120];
 const PREP_MS = 75_000;
 const RESULT_MS = 120_000;
-const HINTS_MS = [75_000, 135_000, 195_000]; // première lettre, forme du mot, une lettre sur deux
-const ORAL_MAX_MS = 270_000;
-const DEFAULTS = { format: 'auto', laps: 1, pace: 'tour', again: true, turnSec: 45, decks: DEFAULT_DECKS };
+// première lettre, forme du mot, une lettre sur deux (part de la durée d'une manche normale)
+const HINT_PACE = { aucun: [], lent: [120_000, 200_000, 280_000], normal: [75_000, 135_000, 195_000], rapide: [40_000, 80_000, 120_000] };
+const MAX_SECS = [0, 180, 270, 420]; // 0 : jusqu'à ce que quelqu'un trouve
+const DEFAULTS = { format: 'auto', laps: 1, pace: 'tour', again: true, turnSec: 45, decks: DEFAULT_DECKS, picker: 'app', hints: 'normal', maxSec: 270, swaps: 2, showKind: true };
 
 /** Au départ, tout le monde joue tout le temps : à 5, 2 contre 3. */
 export function formatFor(format) { return format === 'tournant' ? 'tournant' : 'fixe'; }
@@ -47,21 +49,32 @@ export class QuiSuisJeGame extends TableGame {
   static minPlayers = 4;
   static maxPlayers = 14;
   static guests = true;
+  static live = ['pace', 'again', 'turnSec', 'hints', 'maxSec', 'swaps', 'showKind'];
 
   static getOptionsManifest() { return { defaults: DEFAULTS, turnSecs: TURN_SECS, decks: listDecks() }; }
 
-  constructor(room, options = {}) {
-    super(room, options);
-    const o = { ...DEFAULTS, ...(options || {}) };
-    this.options = {
+  static sanitize(raw) {
+    const o = { ...DEFAULTS, ...(raw || {}) };
+    return {
       format: ['fixe', 'tournant'].includes(o.format) ? o.format : 'auto',
-      laps: Math.max(1, Math.min(3, parseInt(o.laps, 10) || 1)),
+      laps: between(o.laps, 1, 4, 1),
       pace: o.pace === 'ensemble' ? 'ensemble' : 'tour',
       again: o.again !== false,
       turnSec: TURN_SECS.includes(Number(o.turnSec)) ? Number(o.turnSec) : 45,
       decks: cleanDecks(o.decks),
+      picker: o.picker === 'adverse' ? 'adverse' : 'app', // qui choisit les cartes : le jeu, ou l'équipe d'en face
+      hints: oneOf(o.hints, Object.keys(HINT_PACE), DEFAULTS.hints),
+      maxSec: oneOf(o.maxSec, MAX_SECS, DEFAULTS.maxSec),
+      swaps: between(o.swaps, 0, 3, DEFAULTS.swaps),
+      showKind: yes(o.showKind, DEFAULTS.showKind),       // « tu es un animal »
       oral: o.oral === true, // mode Réunis : on parle, et la carte s'affiche sur le téléphone du devineur
     };
+  }
+
+  constructor(room, options = {}) {
+    super(room, options);
+    const o = options || {};
+    this.options = QuiSuisJeGame.sanitize(o);
     this.mine = customCards(o.custom);
     this.onlyMine = o.customOnly === true && this.mine.length >= 8;
     this._clear();
@@ -142,7 +155,8 @@ export class QuiSuisJeGame extends TableGame {
       this.guessed.set(guesserId, (this.guessed.get(guesserId) || 0) + 1);
       return { t, ids: [...ids], guesserId, card: this._draw(), q: 0, swaps: 0, pending: null, log: [] };
     });
-    if (!this.masterId) return this._play();
+    this.picked = new Set(); // équipes dont la carte a été choisie par en face
+    if (!this.masterId && this.options.picker !== 'adverse') return this._play();
     this.until(PREP_MS, () => this._play());
     this.setPhase('PREP');
   }
@@ -158,14 +172,17 @@ export class QuiSuisJeGame extends TableGame {
 
   /** Réunis : les indices tombent tout seuls ; au bout du temps, on montre les cartes et on passe à la suite. */
   _hints() {
-    this.nextHintAt = this.startedAt + HINTS_MS[0];
-    HINTS_MS.forEach((ms, k) => this.setTimer(ms, () => {
-      this.hint = k + 1; this.nextHintAt = k + 1 < HINTS_MS.length ? this.startedAt + HINTS_MS[k + 1] : null;
-      if (!this.nextHintAt) this.endsAt = this.startedAt + ORAL_MAX_MS;
+    const max = this.options.maxSec * 1000;
+    const times = HINT_PACE[this.options.hints].filter((ms) => !max || ms < max - 15_000);
+    this.nextHintAt = times.length ? this.startedAt + times[0] : null;
+    if (!times.length && max) this.endsAt = this.startedAt + max;
+    times.forEach((ms, k) => this.setTimer(ms, () => {
+      this.hint = k + 1; this.nextHintAt = k + 1 < times.length ? this.startedAt + times[k + 1] : null;
+      if (!this.nextHintAt && max) this.endsAt = this.startedAt + max;
       this.room.broadcast('game:event', { type: 'hint', payload: { level: this.hint } });
       this.room.emitGameState();
     }));
-    this.setTimer(ORAL_MAX_MS, () => this._end(null, 'time'));
+    if (max) this.setTimer(max, () => this._end(null, 'time'));
   }
 
   _clock() {
@@ -183,6 +200,18 @@ export class QuiSuisJeGame extends TableGame {
     this.turn = (this.turn + 1) % this.teams.length;
     this._clock();
     this.room.emitGameState();
+  }
+
+  /** À distance, changer de carte fait perdre la main : une fois suffit. */
+  get maxSwaps() { return this.options.oral ? this.options.swaps : Math.min(1, this.options.swaps); }
+
+  /** Équipes dont ce joueur choisit la carte pendant PREP : toutes pour le maître du jeu, celles d'en face sinon. */
+  _picks(pid) {
+    if (this.phase !== 'PREP') return [];
+    if (this.masterId) return pid === this.masterId ? this.teams.map((_, i) => i) : [];
+    const mine = this.teams.findIndex((x) => x.ids.includes(pid));
+    // chacun choisit pour l'équipe suivante : à deux équipes, c'est celle d'en face
+    return mine < 0 ? [] : [(mine + 1) % this.teams.length];
   }
 
   _active(i) { return this.phase === 'PLAY' && !!this.teams[i] && (this.options.oral || this.options.pace === 'ensemble' || i === this.turn); }
@@ -217,7 +246,7 @@ export class QuiSuisJeGame extends TableGame {
   /** Carte trop dure : on la change une fois par manche, et on perd la main (deux fois quand on est réunis). */
   _swap(pid, payload) {
     const i = Number(payload?.t); const team = this.teams[i];
-    if (!this._active(i) || team.swaps >= (this.options.oral ? 2 : 1) || pid === team.guesserId || !(this.options.oral ? this.names.has(pid) : this._answers(team, pid))) return undefined;
+    if (!this._active(i) || team.swaps >= this.maxSwaps || pid === team.guesserId || !(this.options.oral ? this.names.has(pid) : this._answers(team, pid))) return undefined;
     team.swaps += 1; team.card = this._draw(); team.pending = null;
     team.log.push({ v: 'swap' });
     return this.options.pace === 'tour' && !this.options.oral ? this._pass() : this.room.emitGameState();
@@ -295,6 +324,7 @@ export class QuiSuisJeGame extends TableGame {
     if (this.common(pid, type)) return undefined;
     const isHost = this.room.canLead(pid);
     const isMaster = this.phase === 'PREP' && pid === this.masterId;
+    const picks = this._picks(pid);
     switch (type) {
       case 'swapWith': { // échanger sa place avec un joueur d'une autre équipe
         if (this.phase !== 'TEAMS') return undefined;
@@ -308,16 +338,22 @@ export class QuiSuisJeGame extends TableGame {
       case 'shuffle': if (isHost && this.phase === 'TEAMS') { this._deal(); this.room.emitGameState(); } return undefined;
       case 'begin': if (isHost && this.phase === 'TEAMS') this._startRound(); return undefined;
       case 'setCard': {
-        const team = isMaster && this.teams[Number(payload?.t)];
+        const team = picks.includes(Number(payload?.t)) && this.teams[Number(payload?.t)];
         const w = customCards(payload?.w, { max: 1, len: 40 })[0];
         if (!team || !w) return undefined;
         team.card = { w, icon: '✍️', kind: null };
         return this.room.emitGameState();
       }
       case 'drawCard': {
-        const team = isMaster && this.teams[Number(payload?.t)];
+        const team = picks.includes(Number(payload?.t)) && this.teams[Number(payload?.t)];
         if (!team) return undefined;
         team.card = this._draw();
+        return this.room.emitGameState();
+      }
+      case 'pickDone': { // l'équipe d'en face a choisi : on commence quand toutes les cartes sont prêtes
+        if (this.masterId || !picks.length) return undefined;
+        for (const i of picks) this.picked.add(i);
+        if (this.teams.every((_, i) => this.picked.has(i))) return this._play();
         return this.room.emitGameState();
       }
       case 'ready': if (isMaster || (isHost && this.phase === 'PREP')) this._play(); return undefined;
@@ -350,12 +386,12 @@ export class QuiSuisJeGame extends TableGame {
       format: this.format, round: this.round, total: this.total, decisive: this.round > this.total,
       players: this.people(),
       fixed: this.format === 'fixe' ? this.fixed.map((ids, t) => ({ ids, points: this.points[t] })) : null,
-      masterId: this.masterId,
+      masterId: this.masterId, picked: this.phase === 'PREP' ? [...(this.picked || [])] : [],
       turn: this.options.pace === 'tour' && !this.options.oral ? this.turn : null,
       startedAt: this.startedAt, nextHintAt: this.phase === 'PLAY' ? this.nextHintAt : null, hint: this.hint,
       teams: ['PREP', 'PLAY', 'RESULT'].includes(this.phase) ? this.teams.map((x) => ({
-        t: x.t, ids: x.ids, guesserId: x.guesserId, q: x.q, swapsLeft: Math.max(0, (this.options.oral ? 2 : 1) - x.swaps), pending: x.pending,
-        kind: this.phase === 'PREP' ? null : x.card.kind || null, mask: this.phase === 'PLAY' ? maskOf(x.card.w, this.hint) : null, log: x.log.slice(-40), card: open ? x.card : null,
+        t: x.t, ids: x.ids, guesserId: x.guesserId, q: x.q, swapsLeft: Math.max(0, this.maxSwaps - x.swaps), pending: x.pending,
+        kind: this.phase === 'PREP' || !this.options.showKind ? null : x.card.kind || null, mask: this.phase === 'PLAY' ? maskOf(x.card.w, this.hint) : null, log: x.log.slice(-40), card: open ? x.card : null,
       })) : [],
       result: open ? this.result : null,
       winners: this.phase === 'GAME_OVER' ? this.winners() : null,
@@ -366,7 +402,7 @@ export class QuiSuisJeGame extends TableGame {
   getPrivateStateFor(pid) {
     if (!['PREP', 'PLAY'].includes(this.phase)) return {};
     const master = pid === this.masterId;
-    if (this.phase === 'PREP') return { master, cards: master ? this.teams.map((x) => x.card) : null };
+    if (this.phase === 'PREP') { const picks = this._picks(pid); return { master, picks, cards: picks.length ? this.teams.map((x, i) => (picks.includes(i) ? x.card : null)) : null }; }
     const mine = this.teams.findIndex((x) => x.guesserId === pid);
     return {
       master,

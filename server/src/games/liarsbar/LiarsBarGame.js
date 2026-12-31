@@ -1,5 +1,6 @@
 import { BaseGame } from '../../core/BaseGame.js';
 import { logger } from '../../utils/logger.js';
+import { between, oneOf, yes } from '../kit/settings.js';
 
 /**
  * Liar's Bar — mode cartes (Liar's Deck) + roulette russe.
@@ -18,7 +19,7 @@ import { logger } from '../../utils/logger.js';
  */
 const PH = { DEAL: 'DEAL', TURN: 'TURN', REVEAL: 'REVEAL', ROULETTE: 'ROULETTE', GAME_OVER: 'GAME_OVER' };
 const RANKS = ['K', 'Q', 'A'];
-const HAND_SIZE = 5;
+const HANDS = [3, 4, 5, 6];
 const DEAL_MS = 2600;
 const REVEAL_MS = 3800;
 const SHOT_SUSPENSE_MS = 3600;   // barillet qui tourne avant le résultat
@@ -26,7 +27,7 @@ const SHOT_AFTER_MS = 2200;      // temps pour voir le résultat
 const DISCONNECTED_TURN_MS = 20000;
 const TURN_SECS = [0, 15, 20, 30, 45, 60];
 
-const DEFAULT_OPTIONS = { accuseMode: 'next', devilCard: false, turnSec: 30, view: '2d' };
+const DEFAULT_OPTIONS = { accuseMode: 'next', devilCard: false, turnSec: 30, view: '2d', hand: 5, jokers: -1, bullets: 1 };
 
 function shuffle(arr) {
   const a = [...arr];
@@ -42,6 +43,7 @@ export class LiarsBarGame extends BaseGame {
   static label = "Liar's Bar";
   static minPlayers = 2;
   static maxPlayers = 6;
+  static live = ['accuseMode', 'devilCard', 'turnSec', 'hand', 'jokers'];
 
   static getOptionsManifest() {
     return { defaults: DEFAULT_OPTIONS, turnSecs: TURN_SECS, maxPlayers: 6 };
@@ -54,6 +56,9 @@ export class LiarsBarGame extends BaseGame {
     o.view = o.view === '3d' ? '3d' : '2d'; // vue par défaut (chacun peut changer de son côté)
     const t = parseInt(o.turnSec, 10);
     o.turnSec = TURN_SECS.includes(t) ? t : 30;
+    o.hand = oneOf(o.hand, HANDS, 5);
+    o.jokers = between(o.jokers, -1, 4, -1);    // -1 : selon le nombre de joueurs
+    o.bullets = between(o.bullets, 1, 3, 1);   // balles dans chaque barillet de 6
     return o;
   }
 
@@ -69,7 +74,7 @@ export class LiarsBarGame extends BaseGame {
     this.names = new Map();       // id → { pseudo, avatar } (même après départ)
     this.alive = new Set();
     this.hands = new Map();       // id → [{ id, rank }]
-    this.revolvers = new Map();   // id → { bullet: 0-5, shots }
+    this.revolvers = new Map();   // id → { bullets: Set(0-5), shots }
     this.round = 0;
     this.tableCard = null;
     this.currentId = null;
@@ -102,7 +107,7 @@ export class LiarsBarGame extends BaseGame {
       const p = this.room.players.get(id);
       this.names.set(id, { pseudo: p.pseudo, avatar: p.avatar || null });
       this.alive.add(id);
-      this.revolvers.set(id, { bullet: Math.floor(Math.random() * 6), shots: 0 });
+      this.revolvers.set(id, { bullets: new Set(shuffle([0, 1, 2, 3, 4, 5]).slice(0, this.options.bullets)), shots: 0 });
     }
     logger.info({ room: this.room.code, players: this.seats.length, opts: this.options }, "Liar's Bar started");
     this._deal(this.seats[0]);
@@ -110,8 +115,8 @@ export class LiarsBarGame extends BaseGame {
 
   /** Nouveau paquet pour les joueurs en vie : 5 cartes chacun, nouvelle carte de table. */
   _buildDeck(n) {
-    const total = HAND_SIZE * n;
-    const jokers = n <= 4 ? 2 : 3;
+    const total = this.options.hand * n;
+    const jokers = Math.min(total - 2, this.options.jokers < 0 ? (n <= 4 ? 2 : 3) : this.options.jokers);
     const devil = this.options.devilCard ? 1 : 0;
     const rest = total - jokers - devil;
     const cards = [];
@@ -127,7 +132,7 @@ export class LiarsBarGame extends BaseGame {
     const players = this.seats.filter((id) => this.alive.has(id));
     const deck = this._buildDeck(players.length);
     this.hands = new Map();
-    players.forEach((id, i) => this.hands.set(id, deck.slice(i * HAND_SIZE, (i + 1) * HAND_SIZE)));
+    players.forEach((id, i) => this.hands.set(id, deck.slice(i * this.options.hand, (i + 1) * this.options.hand)));
     this.tableCard = RANKS[Math.floor(Math.random() * 3)];
     this.lastPlay = null;
     this.pile = 0;
@@ -240,7 +245,7 @@ export class LiarsBarGame extends BaseGame {
     if (!id) return this._afterRoulette();
     const rev = this.revolvers.get(id);
     const chamber = rev.shots; // chambre qui va être percutée (0..5)
-    const fired = chamber === rev.bullet;
+    const fired = rev.bullets.has(chamber);
     rev.shots += 1;
     const now = Date.now();
     this.shot = { playerId: id, startedAt: now, revealAt: now + SHOT_SUSPENSE_MS, chamber, fired, shotsBefore: chamber };

@@ -118,7 +118,7 @@ function Ready({ p, playerId, person, isHost, tv }) {
       {mine && p.starters.includes(playerId) && (
         <>
           <button type="button" className="btn btn-token w-full !text-2xl !py-6" onClick={() => act('go')}>C'est parti</button>
-          <p className="text-sm text-slate-400">Regarde ton mot, pose ton téléphone et joue. Les adversaires valident pour toi.</p>
+          <p className="text-sm text-slate-400">{p.options.judge === 'joueur' ? 'Garde ton téléphone en main : c\'est toi qui valides.' : 'Regarde ton mot, pose ton téléphone et joue. Les adversaires valident pour toi.'}</p>
         </>
       )}
       {lend && (
@@ -140,7 +140,7 @@ function LastTurn({ p, person, tv }) {
       <div className="mt-2 flex flex-wrap justify-center gap-1.5">
         {l.list.map((c, i) => (
           <button key={i} type="button" disabled={tv} onClick={() => act('fix', { i })} style={{ minHeight: 0 }} title="Corriger"
-            className={`rounded-full px-3 py-1 ${tv ? 'text-xl' : 'text-sm'} ${c.ok ? 'bg-emerald-500/25 text-emerald-100' : 'bg-white/[0.06] text-slate-400'}`}>{c.ok ? '✓' : c.last ? '⏱' : '✗'} {c.w}</button>
+            className={`rounded-full px-3 py-1 ${tv ? 'text-xl' : 'text-sm'} ${c.ok ? 'bg-emerald-500/25 text-emerald-100' : 'bg-white/[0.06] text-slate-400'}`}>{c.ok ? '✓' : c.last ? '⏱' : '✗'} {c.w}{c.fault && !c.ok && p.options.faults === 'moins' ? ' (−1)' : ''}</button>
         ))}
       </div>
       {!tv && <p className="mt-1.5 text-xs text-slate-500">Une erreur ? Touche le mot.</p>}
@@ -156,7 +156,8 @@ function Stage({ p, priv, person, playerId }) {
   const longest = Math.max(...w.split(' ').map((x) => x.length), 4);
   const lent = p.actorId !== playerId;
   const room = useGameStore((st) => st.room);
-  const others = p.players.some((x) => x.team !== p.turnTeam && !x.guest && x.connected) && !!room;
+  const self = p.options.judge === 'joueur';
+  const others = !self && p.players.some((x) => x.team !== p.turnTeam && !x.guest && x.connected) && !!room;
   return (
     <div className={`fixed inset-0 z-[70] flex flex-col ${T(p, p.turnTeam).bg} text-white select-none`} style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
       <div className="flex items-center justify-between px-5 pt-4">
@@ -166,8 +167,9 @@ function Stage({ p, priv, person, playerId }) {
       <motion.p key={p.cardNo} initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="flex-1 flex items-center justify-center text-center px-4 font-display leading-[1.05] break-words" style={{ fontSize: `min(4.75rem, ${(150 / longest).toFixed(1)}vw)` }}>{w}</motion.p>
       <p className="text-center text-lg font-semibold">{p.found.length} trouvé{p.found.length > 1 ? 's' : ''}</p>
       {others && <p className="text-center text-sm text-white/80 px-6">Garde les mains libres : les adversaires valident.</p>}
-      <div className="grid grid-cols-[1fr_2fr] gap-3 p-4">
-        <button type="button" className="btn bg-black/25 text-white !py-4" onClick={() => act('pass', { no: p.cardNo })}>Passer</button>
+      <div className={`grid ${self ? 'grid-cols-[1fr_1fr_1.6fr]' : 'grid-cols-[1fr_2fr]'} gap-3 p-4`}>
+        <button type="button" className="btn bg-black/25 text-white !py-4 !px-2 disabled:opacity-30" disabled={p.passesLeft === 0} onClick={() => act('pass', { no: p.cardNo })}>Passer{p.passesLeft > 0 ? ` (${p.passesLeft})` : ''}</button>
+        {self && <button type="button" className="btn bg-black/25 text-white !py-4 !px-2" onClick={() => act('fault', { no: p.cardNo })}>Faute</button>}
         <button type="button" className="btn bg-white text-slate-900 !py-4 !text-xl" onClick={() => act('found', { no: p.cardNo })}>Trouvé</button>
       </div>
     </div>
@@ -187,7 +189,7 @@ function Turn(t) {
         </motion.div>
         <button type="button" className="btn w-full bg-emerald-500 hover:bg-emerald-600 text-white !text-3xl !py-8" onClick={() => act('found', { no: p.cardNo })}>Trouvé !</button>
         <div className="grid grid-cols-2 gap-2">
-          <button type="button" className="btn btn-ghost !py-4" onClick={() => act('pass', { no: p.cardNo })}>Il passe</button>
+          <button type="button" className="btn btn-ghost !py-4 disabled:opacity-30" disabled={p.passesLeft === 0} onClick={() => act('pass', { no: p.cardNo })}>{p.passesLeft === 0 ? 'Plus de passe' : `Il passe${p.passesLeft > 0 ? ` (${p.passesLeft})` : ''}`}</button>
           <button type="button" className="btn bg-rose-500 hover:bg-rose-600 text-white !py-4" onClick={() => act('fault', { no: p.cardNo })}>Faute !</button>
         </div>
         <Found p={p} />

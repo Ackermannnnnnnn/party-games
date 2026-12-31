@@ -51,6 +51,15 @@ export class Room {
   /** Temps pendant lequel on garde la place d'un joueur déconnecté. */
   graceMs(normal) { return this.together ? Math.max(normal, LEFT_TOGETHER_MS) : normal; }
 
+  /** Réglages changés pendant la partie : gardés aussi pour la suivante. */
+  tune(options) {
+    const changed = this.gameInstance.tune(options);
+    if (!Object.keys(changed).length) return changed;
+    this.gameOptions[this.gameId] = { ...this.gameOptions[this.gameId], ...changed };
+    this.emitRoomState();
+    return changed;
+  }
+
   /** Action d'un joueur dans la partie en cours. */
   act(playerId, type, payload) {
     if (this.together && LEAD_ACTIONS.has(type)) {

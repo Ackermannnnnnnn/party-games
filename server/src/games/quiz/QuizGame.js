@@ -1,6 +1,7 @@
 import { BaseGame } from '../../core/BaseGame.js';
 import { pickQuestions, listCategories, isValidCategory, categoryLabel } from './questions.js';
 import { logger } from '../../utils/logger.js';
+import { between, oneOf, yes } from '../kit/settings.js';
 
 /**
  * Quiz culture G.
@@ -16,7 +17,6 @@ const DIFFICULTIES = ['random', 'progressive', 'easy', 'medium', 'hard', 'extrem
 const DIFF_LABEL = { random: '🎲 Aléatoire', progressive: '📈 Progressive', easy: '🟢 Facile', medium: '🟡 Moyen', hard: '🟠 Difficile', extreme: '🔴 Extrême' };
 const BASE_POINTS = { 1: 100, 2: 150, 3: 200, 4: 300 };
 const COUNTDOWN_MS = 3500;
-const REVEAL_MS = 7000;
 
 const DEFAULT_OPTIONS = {
   categories: [],
@@ -26,6 +26,11 @@ const DEFAULT_OPTIONS = {
   hardcoreMode: false,
   battleRoyaleMode: false,
   jokers: true,
+  speed: true,        // répondre vite rapporte plus
+  streak: true,       // les bonnes réponses d'affilée aussi
+  malus: 0,           // points perdus sur une mauvaise réponse
+  revealSec: 7,       // temps pour lire la réponse ; 0 = on passe à la main
+  lives: 1,           // vies en Battle Royale
 };
 
 const normalize = (s) => String(s ?? '')
@@ -78,6 +83,7 @@ export class QuizGame extends BaseGame {
   static label = 'Quiz culture G';
   static minPlayers = 1;
   static maxPlayers = 20;
+  static live = ['timePerQuestionSec', 'speed', 'streak', 'malus', 'revealSec'];
 
   static getOptionsManifest() {
     return {
@@ -107,6 +113,11 @@ export class QuizGame extends BaseGame {
     o.hardcoreMode = !!o.hardcoreMode;
     o.battleRoyaleMode = !!o.battleRoyaleMode;
     o.jokers = o.jokers !== false;
+    o.speed = yes(o.speed, true);
+    o.streak = yes(o.streak, true);
+    o.malus = oneOf(o.malus, [0, 50, 100], 0);
+    o.revealSec = oneOf(o.revealSec, [0, 4, 7, 12, 20], 7);
+    o.lives = between(o.lives, 1, 3, 1);
     return o;
   }
 
@@ -127,6 +138,7 @@ export class QuizGame extends BaseGame {
     this.lastReveal = null;
     this.eliminatedIds = new Set();
     this.eliminationOrder = [];
+    this.lives = new Map();         // Battle Royale : id -> vies restantes
   }
 
   _addPlayer(id) {
@@ -165,10 +177,11 @@ export class QuizGame extends BaseGame {
     this.fiftyRemoved.clear();
     this.doubled.clear();
     this.lastReveal = null;
-    this.questionEndsAt = Date.now() + this.options.timePerQuestionSec * 1000;
+    this.questionMs = this.options.timePerQuestionSec * 1000;
+    this.questionEndsAt = Date.now() + this.questionMs;
     this.phaseEndsAt = this.questionEndsAt;
     this.setPhase(PHASES.QUESTION);
-    this.setTimer(this.options.timePerQuestionSec * 1000, () => this._reveal());
+    this.setTimer(this.questionMs, () => this._reveal());
   }
 
   _alive(id) { return !(this.options.battleRoyaleMode && this.eliminatedIds.has(id)); }
@@ -197,7 +210,7 @@ export class QuizGame extends BaseGame {
     if (this.phase !== PHASES.QUESTION) return;
     this.clearAllTimers();
     const q = this.questions[this.currentIdx];
-    const totalMs = this.options.timePerQuestionSec * 1000;
+    const totalMs = this.questionMs;
     const base = BASE_POINTS[q.difficulty] || 100;
     const perPlayer = {};
     const counts = [0, 0, 0, 0];
@@ -219,11 +232,11 @@ export class QuizGame extends BaseGame {
         const streak = correct ? prevStreak + 1 : 0;
         if (correct) {
           const speed = totalMs > 0 ? Math.max(0, this.questionEndsAt - a.ts) / totalMs : 0;
-          points = base * (1 + 0.5 * speed) * (1 + 0.1 * Math.min(prevStreak, 5));
+          points = base * (1 + (this.options.speed ? 0.5 * speed : 0)) * (1 + (this.options.streak ? 0.1 * Math.min(prevStreak, 5) : 0));
           if (this.doubled.has(id)) points *= 2;
           points = Math.round(points / 5) * 5;
           this.correctCounts.set(id, (this.correctCounts.get(id) || 0) + 1);
-        }
+        } else if (this.options.malus) points = -Math.min(this.options.malus, this.scores.get(id) || 0);
         this.streaks.set(id, streak);
         this.bestStreaks.set(id, Math.max(this.bestStreaks.get(id) || 0, streak));
         this.scores.set(id, (this.scores.get(id) || 0) + points);
@@ -231,9 +244,14 @@ export class QuizGame extends BaseGame {
       }
       // Battle Royale : une erreur ou pas de réponse = éliminé
       if (this.options.battleRoyaleMode && !perPlayer[id].correct && !this.eliminatedIds.has(id)) {
-        this.eliminatedIds.add(id);
-        this.eliminationOrder.push(id);
-        perPlayer[id].justEliminated = true;
+        const left = (this.lives.get(id) ?? this.options.lives) - 1;
+        this.lives.set(id, left);
+        perPlayer[id].lifeLost = true;
+        if (left <= 0) {
+          this.eliminatedIds.add(id);
+          this.eliminationOrder.push(id);
+          perPlayer[id].justEliminated = true;
+        }
       }
     }
     // Battle Royale : si tout le monde se trompe en même temps, personne n'est éliminé
@@ -241,7 +259,7 @@ export class QuizGame extends BaseGame {
       const newly = Object.entries(perPlayer).filter(([, p]) => p.justEliminated).map(([id]) => id);
       const stillAlive = [...this.scores.keys()].filter((id) => this.room.players.has(id) && !this.eliminatedIds.has(id));
       if (newly.length && stillAlive.length === 0) {
-        for (const id of newly) { this.eliminatedIds.delete(id); perPlayer[id].justEliminated = false; perPlayer[id].saved = true; }
+        for (const id of newly) { this.eliminatedIds.delete(id); this.lives.set(id, 1); perPlayer[id].justEliminated = false; perPlayer[id].saved = true; }
         this.eliminationOrder = this.eliminationOrder.filter((id) => !newly.includes(id));
       }
     }
@@ -258,9 +276,10 @@ export class QuizGame extends BaseGame {
       question: q.question, answers: q.answers, correct: q.correct, correctAnswer: q.answers[q.correct],
       category: q.category, difficulty: q.difficulty, image: q.image, perPlayer,
     });
-    this.phaseEndsAt = Date.now() + REVEAL_MS;
+    this.revealMs = this.options.revealSec * 1000;
+    this.phaseEndsAt = this.revealMs ? Date.now() + this.revealMs : null;
     this.setPhase(PHASES.REVEAL);
-    this.setTimer(REVEAL_MS, () => this._next());
+    if (this.revealMs) this.setTimer(this.revealMs, () => this._next());
   }
 
   _next() {
@@ -360,6 +379,7 @@ export class QuizGame extends BaseGame {
       alive.push({
         playerId: id, pseudo: p?.pseudo || '?', avatar: p?.avatar || null, points,
         eliminated: this.eliminatedIds.has(id), streak: this.streaks.get(id) || 0, left: !p,
+        lives: this.options.battleRoyaleMode && this.options.lives > 1 ? Math.max(0, this.lives.get(id) ?? this.options.lives) : null,
       });
     }
     // En Battle Royale, les survivants d'abord, puis les éliminés du dernier au premier
@@ -391,12 +411,12 @@ export class QuizGame extends BaseGame {
         categoryLabel: categoryLabel(q.category),
         difficulty: q.difficulty,
         image: q.image || null,
-        questionEndsAt: this.questionEndsAt,
+        questionEndsAt: this.questionEndsAt, questionMs: this.questionMs,
         answeredIds: [...this.answers.keys()],
         expectedIds: this._expected(),
       });
     }
-    if (this.phase === PHASES.REVEAL) base.reveal = this.lastReveal;
+    if (this.phase === PHASES.REVEAL) { base.reveal = this.lastReveal; base.revealMs = this.revealMs; }
     if (this.phase === PHASES.PODIUM) {
       base.ranking = this._leaderboard().map((r) => ({
         ...r,

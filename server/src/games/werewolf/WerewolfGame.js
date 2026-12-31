@@ -53,6 +53,8 @@ const DEFAULT_OPTIONS = {
   revealRoles: true,
   deadSeeAll: true,
   publicVotes: true,
+  calm: false,        // première nuit sans victime
+  guardSelf: true,    // le garde peut se protéger lui-même
 };
 
 const STEP_ROLE = {
@@ -65,6 +67,7 @@ export class WerewolfGame extends BaseGame {
   static label = 'Loup-Garou';
   static minPlayers = 5;
   static maxPlayers = 18;
+  static live = ['debateSec', 'pace', 'publicVotes', 'deadSeeAll', 'guardSelf'];
 
   static getOptionsManifest() {
     const suggestions = {};
@@ -104,6 +107,8 @@ export class WerewolfGame extends BaseGame {
       revealRoles: o.revealRoles !== false,
       deadSeeAll: o.deadSeeAll !== false,
       publicVotes: o.publicVotes !== false,
+      calm: o.calm === true,
+      guardSelf: o.guardSelf !== false,
     };
   }
 
@@ -268,7 +273,7 @@ export class WerewolfGame extends BaseGame {
     const q = ['DUSK'];
     if (this.night === 1 && this._hasRole('cupidon')) q.push('CUPIDON', 'LOVERS');
     if (this._hasRole('garde')) q.push('GUARD');
-    q.push('WOLVES');
+    if (!(this.options.calm && this.night === 1)) q.push('WOLVES');
     if (this._hasRole('loup_blanc') && this.night % 2 === 0) q.push('WHITE_WOLF');
     if (this._hasRole('voyante')) q.push('SEER');
     if (this._hasRole('renard')) q.push('FOX');
@@ -668,6 +673,7 @@ export class WerewolfGame extends BaseGame {
     if (!this._actor(playerId, 'GUARD', 'garde') || this.guardDone) return;
     const id = this._target(payload);
     if (!id) return this._error(playerId, 'BAD_TARGET', 'Joueur invalide.');
+    if (id === playerId && !this.options.guardSelf) return this._error(playerId, 'NOT_SELF', 'Dans cette partie, le garde ne peut pas se protéger lui-même.');
     if (id === this.guardLast) return this._error(playerId, 'SAME_TARGET', 'Tu as déjà protégé ce joueur la nuit dernière.');
     this.guardTarget = id;
     this.guardDone = true;

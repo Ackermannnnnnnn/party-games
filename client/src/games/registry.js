@@ -122,7 +122,7 @@ export const GAMES = {
     icon: '🕵️',
     description: 'Deux équipes, un indice d\'un mot : retrouve tes agents, évite l\'assassin.',
     together: "Le maître-espion dit son indice à voix haute et n'annonce que le nombre.",
-    minPlayers: 4,
+    minPlayers: 2,
     Component: CodenamesGame,
     OptionsComp: CodenamesOptions,
   },

@@ -1,5 +1,6 @@
 import { BaseGame } from '../../core/BaseGame.js';
 import { logger } from '../../utils/logger.js';
+import { oneOf } from '../kit/settings.js';
 import { CATALOG, listUniverses, isValidUniverse, universeInfo, pickCandidates } from './catalog.js';
 import { resolveMany, freshPreview } from './deezer.js';
 
@@ -21,14 +22,12 @@ import { resolveMany, freshPreview } from './deezer.js';
  */
 const PH = { LOADING: 'LOADING', COUNTDOWN: 'COUNTDOWN', ROUND: 'ROUND', REVEAL: 'REVEAL', PODIUM: 'PODIUM' };
 const COUNTDOWN_MS = 3500;
-const REVEAL_MS = 8000;
 const AUDIO_LEAD_MS = 800;      // marge pour que tous les appareils démarrent en même temps
 const RESUME_LEAD_MS = 500;
-const BUZZ_ANSWER_MS = 12000;   // temps pour taper sa réponse après un buzz (sans maître du jeu)
 const MAX_GUESSES = 40;
 const POPULARITY = ['mix', 'mainstream', 'niche'];
 const ROUND_COUNTS = [5, 10, 15, 20, 25, 30, 40];
-const ROUND_SECS = [15, 20, 25, 30];
+const ROUND_SECS = [10, 15, 20, 25, 30];
 
 const DEFAULT_OPTIONS = {
   universes: [],
@@ -39,6 +38,9 @@ const DEFAULT_OPTIONS = {
   gameMaster: false,
   nbRounds: 15,
   roundSec: 25,
+  revealSec: 8,        // temps pour voir la réponse
+  buzzSec: 12,         // temps pour taper sa réponse après un buzz (sans maître du jeu)
+  malus: 50,           // buzz raté : points perdus (jamais en dessous de zéro)
 };
 
 // ───────── Comparaison des réponses ─────────
@@ -108,6 +110,7 @@ export class BlindTestGame extends BaseGame {
   static label = 'Blind Test';
   static minPlayers = 1;
   static maxPlayers = 20;
+  static live = ['roundSec', 'revealSec', 'buzzSec', 'malus'];
 
   static getOptionsManifest() {
     return {
@@ -142,6 +145,9 @@ export class BlindTestGame extends BaseGame {
     o.nbRounds = Math.max(5, Math.min(40, Number.isFinite(n) ? n : 15));
     const s = parseInt(o.roundSec, 10);
     o.roundSec = Math.max(10, Math.min(30, Number.isFinite(s) ? s : 25));
+    o.revealSec = oneOf(o.revealSec, [4, 8, 12, 20], 8);
+    o.buzzSec = oneOf(o.buzzSec, [8, 12, 20, 30], 12);
+    o.malus = oneOf(o.malus, [0, 50, 100], 50);
     return o;
   }
 
@@ -195,7 +201,7 @@ export class BlindTestGame extends BaseGame {
 
   _speedFrac() {
     if (!this.roundEndsAt) return 0;
-    return Math.max(0, Math.min(1, (this.roundEndsAt - Date.now()) / (this.options.roundSec * 1000)));
+    return Math.max(0, Math.min(1, (this.roundEndsAt - Date.now()) / this.roundMs));
   }
 
   // ───────── Déroulement ─────────
@@ -263,7 +269,8 @@ export class BlindTestGame extends BaseGame {
     if (this.options.answerMode === 'qcm') this._buildChoices(r.entry);
     const now = Date.now();
     this.audio = { url: r.preview, playing: true, posMs: 0, at: now + AUDIO_LEAD_MS };
-    this.roundEndsAt = this.audio.at + this.options.roundSec * 1000;
+    this.roundMs = this.options.roundSec * 1000;
+    this.roundEndsAt = this.audio.at + this.roundMs;
     this.phaseEndsAt = this.roundEndsAt;
     this._armRoundTimer();
     this.setPhase(PH.ROUND);
@@ -355,7 +362,7 @@ export class BlindTestGame extends BaseGame {
     const e = r.entry;
     // QCM : on compte les points à la révélation
     if (this.options.answerMode === 'qcm') {
-      const total = this.options.roundSec * 1000;
+      const total = this.roundMs;
       for (const [id, a] of this.qcm) {
         if (!this._isPlayer(id)) continue;
         if (a.idx === this.correctChoice) {
@@ -401,9 +408,9 @@ export class BlindTestGame extends BaseGame {
       universe: e.universe, answer: e.answer, artist: e.artist, song: e.song, cover: r.cover,
       finders: this.finders.map((f) => f.id).filter((v, i, a) => a.indexOf(v) === i),
     });
-    this.phaseEndsAt = Date.now() + REVEAL_MS;
+    this.phaseEndsAt = Date.now() + this.options.revealSec * 1000;
     this.setPhase(PH.REVEAL);
-    this.setTimer(REVEAL_MS, () => this._next());
+    this.setTimer(this.options.revealSec * 1000, () => this._next());
   }
 
   _next() {
@@ -533,9 +540,9 @@ export class BlindTestGame extends BaseGame {
     this._addPlayer(playerId);
     this._pause();
     const free = this.options.gameMaster || this.options.oral;
-    this.buzz = { playerId, endsAt: free ? null : Date.now() + BUZZ_ANSWER_MS, oral: this._oral(), card: null };
+    this.buzz = { playerId, endsAt: free ? null : Date.now() + this.options.buzzSec * 1000, oral: this._oral(), card: null };
     if (!free) {
-      this._buzzTimer = this.setTimer(BUZZ_ANSWER_MS, () => this._buzzFailed(playerId));
+      this._buzzTimer = this.setTimer(this.options.buzzSec * 1000, () => this._buzzFailed(playerId));
     }
     this.room.broadcast('game:event', { type: 'buzz', payload: { playerId } });
     this.room.emitGameState();
@@ -583,7 +590,7 @@ export class BlindTestGame extends BaseGame {
     if (!this.buzz.card || (playerId === id && others.length)) return;
     if (ok) return this._onJudge(true);
     // la réponse a été montrée : la manche est finie, et buzzer au hasard coûte des points
-    this._award(id, -Math.min(50, this.scores.get(id) || 0));
+    this._award(id, -Math.min(this.options.malus, this.scores.get(id) || 0));
     this.buzz = null;
     this.room.broadcast('game:event', { type: 'buzzResult', payload: { playerId: id, ok: false } });
     this._reveal();

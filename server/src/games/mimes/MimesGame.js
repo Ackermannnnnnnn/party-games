@@ -1,11 +1,12 @@
 import { BaseGame } from '../../core/BaseGame.js';
 import { customCards } from '../kit/TableGame.js';
 import { freshOrder, markSeen } from '../kit/fresh.js';
+import { KINDS, between, oneOf } from '../kit/settings.js';
 import { cardsForMode } from './playable.js';
 import { cleanCategories, listCategories } from './words.js';
 
 /**
- * Mimes et mots : des équipes, trois manches (décrire, un seul mot, mimer).
+ * Mimes et mots : des équipes, trois manches (décrire, un seul mot, mimer), plus deux en option (bruitages, statue).
  *
  * Pensé pour se jouer debout, dans le salon :
  *   - celui qui fait deviner regarde le mot et joue, il n'a rien à toucher : ce sont les adversaires, qui voient
@@ -19,13 +20,18 @@ import { cleanCategories, listCategories } from './words.js';
 const MODES = {
   decrire: { id: 'decrire', label: 'Décrire', icon: '🗣️', rule: 'Fais deviner avec des phrases, sans dire le mot ni un mot de la même famille.' },
   mot: { id: 'mot', label: 'Un seul mot', icon: '☝️', rule: 'Un seul mot par carte. Pas de geste.' },
-  mime: { id: 'mime', label: 'Mimer', icon: '🤐', rule: 'Mime sans parler et sans faire de bruit.' },
+  mime: { id: 'mime', label: 'Mimer', icon: '🤐', rule: 'Mime sans parler et sans faire de bruit.', slow: true },
+  bruit: { id: 'bruit', label: 'Bruitages', icon: '🔊', rule: 'Des bruits et des cris, mais aucun mot et aucun geste.', slow: true },
+  statue: { id: 'statue', label: 'Statue', icon: '🗿', rule: 'Une seule pose, sans bouger ni parler. Tu peux en changer deux fois.', slow: true },
 };
-const TURN_SECS = [30, 45, 60, 90];
-const MIME_BONUS_SEC = 15;           // mimer prend plus de temps que parler
+const TURN_SECS = [30, 45, 60, 90, 120];
+const BONUS_SECS = [0, 15, 30];      // mimer prend plus de temps que parler
+const PASSES = [-1, 3, 1, 0];        // -1 : autant qu'on veut
+const FAULTS = ['rien', 'moins'];    // un mot interdit : la carte est perdue, ou elle coûte un point
+const JUDGES = ['adverse', 'joueur'];
 const DECKS = [10, 15, 20, 30];
 const COLORS = ['rouge', 'bleu', 'vert', 'jaune'];
-const DEFAULTS = { teams: 2, turnSec: 45, modes: ['decrire', 'mot', 'mime'], same: false, cards: 15, categories: [] };
+const DEFAULTS = { teams: 2, turnSec: 45, modes: ['decrire', 'mot', 'mime'], same: false, cards: 15, categories: [], laps: 1, bonus: 15, passes: -1, faults: 'rien', judge: 'adverse', kind: 'tout' };
 
 export class MimesGame extends BaseGame {
   static id = 'mimes';
@@ -34,9 +40,10 @@ export class MimesGame extends BaseGame {
   static maxPlayers = 20;
   static guests = true;
   static inPerson = true;
+  static live = ['turnSec', 'bonus', 'passes', 'faults', 'judge'];
 
   static getOptionsManifest() {
-    return { defaults: DEFAULTS, turnSecs: TURN_SECS, mimeBonus: MIME_BONUS_SEC, decks: DECKS, modes: Object.values(MODES), categories: listCategories() };
+    return { defaults: DEFAULTS, turnSecs: TURN_SECS, decks: DECKS, modes: Object.values(MODES), categories: listCategories() };
   }
 
   static sanitize(raw) {
@@ -49,6 +56,12 @@ export class MimesGame extends BaseGame {
       modes: modes.length ? modes : DEFAULTS.modes,
       same: o.same === true,
       categories: cleanCategories(o.categories),
+      laps: between(o.laps, 1, 3, 1),                 // passages de chacun par manche
+      bonus: oneOf(o.bonus, BONUS_SECS, DEFAULTS.bonus),
+      passes: oneOf(o.passes, PASSES, DEFAULTS.passes),
+      faults: oneOf(o.faults, FAULTS, DEFAULTS.faults),
+      judge: oneOf(o.judge, JUDGES, DEFAULTS.judge),   // qui valide : l'équipe d'en face, ou celui qui joue
+      kind: oneOf(o.kind, KINDS, DEFAULTS.kind),
     };
   }
 
@@ -101,7 +114,7 @@ export class MimesGame extends BaseGame {
   }
 
   get mode() { return this.options.modes[this.roundIdx]; }
-  get turnMs() { return (this.options.turnSec + (this.mode === 'mime' ? MIME_BONUS_SEC : 0)) * 1000; }
+  get turnMs() { return (this.options.turnSec + (MODES[this.mode]?.slow ? this.options.bonus : 0)) * 1000; }
 
   // ───────── Déroulement ─────────
   _begin() {
@@ -116,14 +129,14 @@ export class MimesGame extends BaseGame {
   _cards(mode) {
     const own = this.mine.map((w) => ({ w, c: 'perso', icon: '✍️' }));
     // les mêmes cartes servent aussi à mimer : on prend des cartes qui se miment
-    const base = this.onlyMine ? [] : cardsForMode(this.options.same && this.options.modes.includes('mime') ? 'mime' : mode, this.options.categories);
+    const base = this.onlyMine ? [] : cardsForMode(this.options.same ? ['bruit', 'statue', 'mime'].find((m) => this.options.modes.includes(m)) || mode : mode, this.options.categories, this.options.kind);
     return freshOrder(this.room, base, own, { spread: !this.options.same });
   }
 
   _startRound() {
     this.turnNo = 0;
     // chacun joue une fois par manche ; l'équipe la moins nombreuse fait rejouer quelqu'un
-    this.turnsTotal = this.options.same ? 0 : Math.max(...Array.from({ length: this.teamsN }, (_, t) => this._members(t).length)) * this.teamsN;
+    this.turnsTotal = this.options.same ? 0 : Math.max(...Array.from({ length: this.teamsN }, (_, t) => this._members(t).length)) * this.teamsN * this.options.laps;
     this.pile = this.options.same ? this.shuffle(this.deck) : this._cards(this.mode);
     this._toReady();
   }
@@ -151,6 +164,7 @@ export class MimesGame extends BaseGame {
 
   /** Qui voit la carte et juge : les adversaires, et le téléphone qui affiche la carte. */
   judges() {
+    if (this.options.judge === 'joueur') return this.screenId ? [this.screenId] : [this.actorId];
     const out = this.playerIds.filter((id) => this.team.get(id) !== this.turnTeam && !this.room.players.get(id)?.guest);
     if (this.screenId && !out.includes(this.screenId)) out.push(this.screenId);
     return out;
@@ -174,10 +188,14 @@ export class MimesGame extends BaseGame {
     if (this.card) markSeen(this.room, this.card.w);
   }
 
+  /** Mots encore passables pendant ce tour (null : autant qu'on veut). */
+  passesLeft() { return this.options.passes < 0 ? null : Math.max(0, this.options.passes - this.list.filter((c) => !c.ok && !c.fault).length); }
+
   _mark(ok, fault = false) {
     this.list.push({ w: this.card.w, ok, fault });
     if (ok) this.scores[this.turnTeam][this.roundIdx] += 1;
-    else if (this.options.same) this.pile.push(this.card); // le paquet doit être fini : elle revient plus tard
+    else if (fault && this.options.faults === 'moins') this.scores[this.turnTeam][this.roundIdx] -= 1;
+    if (!ok && this.options.same) this.pile.push(this.card); // le paquet doit être fini : elle revient plus tard
     this.room.broadcast('game:event', { type: ok ? 'found' : fault ? 'fault' : 'pass' });
     this._draw();
     if (!this.card) return this._endTurn();
@@ -249,13 +267,15 @@ export class MimesGame extends BaseGame {
         return this._begin();
       case 'go': if (this.phase === 'READY' && this.starters().includes(pid)) this._go(pid); return undefined;
       case 'found': if (judge()) this._mark(true); return undefined;
-      case 'pass': if (judge()) this._mark(false); return undefined;
+      case 'pass': if (judge() && this.passesLeft() !== 0) this._mark(false); return undefined;
       case 'fault': if (judge()) this._mark(false, true); return undefined;
       case 'fix': { // carte mal comptée : on corrige après le tour
         const l = this.lastTurn; const e = !['TEAMS', 'TURN'].includes(this.phase) && l?.list[payload?.i];
         if (!e) return undefined;
+        const worth = () => (e.ok ? 1 : e.fault && this.options.faults === 'moins' ? -1 : 0);
+        const before = worth();
         e.ok = !e.ok;
-        this.scores[l.team][l.roundIdx] += e.ok ? 1 : -1;
+        this.scores[l.team][l.roundIdx] += worth() - before;
         return this.room.emitGameState();
       }
       case 'skip': // un autre joueur de l'équipe prend la place
@@ -289,7 +309,7 @@ export class MimesGame extends BaseGame {
       endsAt: this.endsAt,
       left: this.options.same ? this.pile.length + (this.card ? 1 : 0) : null,
       found: this.phase === 'TURN' ? this.list.filter((c) => c.ok).map((c) => c.w) : [],
-      cardNo: this.cardNo,
+      cardNo: this.cardNo, passesLeft: this.phase === 'TURN' ? this.passesLeft() : null,
       lastTurn: this.lastTurn,
       winners: this.phase === 'GAME_OVER' ? this.winningTeams() : null,
     };

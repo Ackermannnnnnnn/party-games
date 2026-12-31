@@ -156,6 +156,7 @@ export const api = {
   startGame:  (gameId = 'imposter', options = {}) => socket.emit('game:start', { gameId, options }),
   gameAction: (type, payload) => socket.emit('game:action', { type, payload }),
   stopGame:   () => socket.emit('game:stop'),
+  tuneGame:   (options) => socket.emit('game:tune', { options }),
   startParty: (games) => socket.emit('party:start', { games }),
   nextParty:  () => socket.emit('party:next'),
   setTogether: (on) => socket.emit('room:setTogether', { on }),

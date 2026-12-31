@@ -42,7 +42,7 @@ function MobileStudio({ prompt, pub, strokes, setStrokes, onDone }) {
         </button>
       </div>
       <div className="flex-1 min-h-0">
-        <DrawingCanvas strokes={strokes} onChange={setStrokes} layout="mobile" />
+        <DrawingCanvas challenge={pub.options?.tools} strokes={strokes} onChange={setStrokes} layout="mobile" />
       </div>
     </div>,
     document.body,
@@ -83,7 +83,7 @@ export default function PhaseDraw() {
         <MobileStudio prompt={prompt} pub={pub} strokes={strokes} setStrokes={setStrokes} onDone={submit} />
       ) : (
         <>
-          <DrawingCanvas strokes={strokes} onChange={setStrokes} />
+          <DrawingCanvas challenge={pub.options?.tools} strokes={strokes} onChange={setStrokes} />
           <div className="flex justify-center">
             <button type="button" className="gp-btn text-lg w-full sm:w-auto" onClick={submit}>
               ✅ J'ai fini

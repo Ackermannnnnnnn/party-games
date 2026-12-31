@@ -1,5 +1,6 @@
 import { BaseGame } from '../../core/BaseGame.js';
 import { logger } from '../../utils/logger.js';
+import { oneOf } from '../kit/settings.js';
 import { getModel, lookup, nearest, randomSecret, similarity, wordAt } from './semantic.js';
 
 /**
@@ -15,8 +16,10 @@ import { getModel, lookup, nearest, randomSecret, similarity, wordAt } from './s
  */
 const PHASES = { PLAYING: 'PLAYING', REVEAL: 'REVEAL' };
 
-const DEFAULT_OPTIONS = { mode: 'course', durationMin: 0 };
-const DURATIONS = [0, 3, 5, 10, 15];
+const DEFAULT_OPTIONS = { mode: 'course', durationMin: 0, hintMin: 0, stop: 'tous' };
+const DURATIONS = [0, 3, 5, 10, 15, 20, 30];
+const HINT_MINS = [0, 1, 2, 3, 5];                 // un mot proche offert toutes les N minutes
+const HINT_RANKS = [800, 500, 300, 150, 60, 25, 10, 5]; // de plus en plus près du secret
 const MAX_INPUT = 40;
 const FEED_SIZE = 6;
 const HOT_PROGRESS = 900;         // annoncé aux autres quand quelqu'un s'approche autant
@@ -26,6 +29,7 @@ export class CemantixGame extends BaseGame {
   static label = 'Cémantix';
   static minPlayers = 1;
   static maxPlayers = 12;
+  static live = ['hintMin', 'stop'];
 
   static getOptionsManifest() {
     return {
@@ -38,13 +42,19 @@ export class CemantixGame extends BaseGame {
     };
   }
 
+  static sanitize(raw) {
+    const o = { ...DEFAULT_OPTIONS, ...(raw || {}) };
+    return {
+      mode: o.mode === 'equipe' ? 'equipe' : 'course',
+      durationMin: oneOf(o.durationMin, DURATIONS, 0),
+      hintMin: oneOf(o.hintMin, HINT_MINS, 0),
+      stop: oneOf(o.stop, ['tous', 'premier'], 'tous'),   // course : on attend tout le monde, ou le premier gagne
+    };
+  }
+
   constructor(room, options = {}) {
     super(room, options);
-    const o = { ...DEFAULT_OPTIONS, ...(options || {}) };
-    this.options = {
-      mode: o.mode === 'equipe' ? 'equipe' : 'course',
-      durationMin: DURATIONS.includes(Number(o.durationMin)) ? Number(o.durationMin) : 0,
-    };
+    this.options = CemantixGame.sanitize(options);
     this.round = 0;
     this.recentSecrets = [];
     this._reset();
@@ -62,6 +72,8 @@ export class CemantixGame extends BaseGame {
     this.feedSeq = 0;
     this.startedAt = 0;
     this.endsAt = null;
+    this.hints = [];                // mots offerts : { word, temp, progress }
+    this.nextHintAt = null;
     this.feedback = new Map();      // playerId -> dernier retour (mot inconnu, déjà proposé…)
   }
 
@@ -105,6 +117,7 @@ export class CemantixGame extends BaseGame {
     this.recentSecrets = [this.secret, ...this.recentSecrets].slice(0, 50);
     const near = nearest(this.secret, 1000);
     near.forEach((n, i) => this.neighborRank.set(n.index, i + 1));
+    this.near = near;
     this.top = near.slice(0, 10).map((n) => ({ word: wordAt(n.index), temp: Math.round(n.sim * 10000) / 100 }));
     for (const id of this.playerIds) this._addPlayer(id);
     this.startedAt = Date.now();
@@ -113,12 +126,41 @@ export class CemantixGame extends BaseGame {
       this.setTimer(this.options.durationMin * 60_000, () => this._reveal('TIME'));
     }
     logger.info({ room: this.room.code, round: this.round, mode: this.options.mode }, 'Cémantix: new word');
+    this._armHint();
     this.setPhase(PHASES.PLAYING);
+  }
+
+  // ───────── Indices ─────────
+  _armHint() {
+    clearTimeout(this._hintTimer);
+    this.nextHintAt = null;
+    if (!this.options.hintMin || this.hints.length >= HINT_RANKS.length) return;
+    this.nextHintAt = Date.now() + this.options.hintMin * 60_000;
+    this._hintTimer = this.setTimer(this.options.hintMin * 60_000, () => this._hint());
+  }
+
+  /** Offre à tout le monde un mot proche du secret, de plus en plus chaud. */
+  _hint() {
+    if (this.phase !== PHASES.PLAYING) return;
+    const n = this.near[Math.min(HINT_RANKS[this.hints.length], this.near.length) - 1];
+    this.hints.push({ word: wordAt(n.index), ...this._score(n.index) });
+    this._armHint();
+    this.room.broadcast('game:event', { type: 'hint', payload: { n: this.hints.length } });
+    this.room.emitGameState();
+  }
+
+  /** L'hôte a changé les indices ou la règle de fin pendant la partie. */
+  tune(patch) {
+    const changed = super.tune(patch);
+    if ('hintMin' in changed && this.phase === PHASES.PLAYING) { this._armHint(); this.room.emitGameState(); }
+    if (changed.stop === 'premier' && this.phase === PHASES.PLAYING && !this._isTeam() && this.foundOrder.length) this._reveal('FIRST');
+    return changed;
   }
 
   _reveal(reason) {
     if (this.phase === PHASES.REVEAL) return;
     this.clearAllTimers();
+    this.nextHintAt = null;
     this.revealReason = reason;
     this.setPhase(PHASES.REVEAL);
   }
@@ -197,6 +239,7 @@ export class CemantixGame extends BaseGame {
       p.foundRank = this.foundOrder.length;
       this._pushFeed({ type: 'found', playerId, count: this._isTeam() ? this.teamCount : p.count, rank: p.foundRank });
       if (this._isTeam()) return this._reveal('FOUND');
+      if (this.options.stop === 'premier') return this._reveal('FIRST');
       this.room.emitGameState();
       return this._checkAllFound();
     }
@@ -228,6 +271,8 @@ export class CemantixGame extends BaseGame {
       endsAt: this.endsAt,
       players: this._playersPublic(),
       feed: this.feed,
+      options: this.options,
+      hints: this.hints, nextHintAt: this.nextHintAt,
     };
     if (this._isTeam()) base.guesses = [...this.teamGuesses.values()];
     if (this.phase === PHASES.REVEAL) {

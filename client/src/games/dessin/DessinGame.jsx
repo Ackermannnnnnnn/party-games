@@ -44,7 +44,7 @@ function Choose({ p, priv, mine, person, isHost, tv }) {
       <div className="flex flex-col items-center gap-2"><Avatar id={who.avatar} size="xl" /><p className="font-display text-4xl text-slate-50">{mine ? 'À toi de dessiner' : `${who.pseudo} va dessiner`}</p></div>
       {mine && priv.choices ? (
         <div className="space-y-2">
-          <p className="text-slate-300">Choisis ton mot</p>
+          <p className="text-slate-300">{priv.choices.length > 1 ? 'Choisis ton mot' : 'Ton mot'}{p.options.tools === 'mono' ? ' · une seule couleur' : p.options.tools === 'trait' ? ' · sans gomme ni retour' : ''}</p>
           {priv.choices.map((c, i) => <button key={c.w} type="button" className="btn btn-token w-full !text-xl !py-4" onClick={() => act('choose', { i })}><span aria-hidden="true">{c.icon}</span> {c.w}</button>)}
         </div>
       ) : <p className={`${tv ? 'text-2xl' : ''} text-slate-300`}>{p.options.oral ? 'Criez la réponse dès que vous reconnaissez le dessin.' : 'Tape ta réponse dès que tu reconnais le dessin.'}</p>}
@@ -91,10 +91,10 @@ function Draw({ p, priv, drawing, person }) {
     return createPortal(
       <div className="gp-studio gp-nosel" role="dialog" aria-label="Dessine">
         <div className="shrink-0 px-3 py-2 border-b border-white/10 space-y-2">{header}{side}</div>
-        <div className="flex-1 min-h-0"><DrawingCanvas strokes={strokes} onChange={change} onLive={live} layout="mobile" /></div>
+        <div className="flex-1 min-h-0"><DrawingCanvas strokes={strokes} onChange={change} onLive={live} challenge={p.options.tools} layout="mobile" /></div>
       </div>, document.body);
   }
-  return <div className="card !p-4 space-y-3">{header}{side}<DrawingCanvas strokes={strokes} onChange={change} onLive={live} /></div>;
+  return <div className="card !p-4 space-y-3">{header}{side}<DrawingCanvas strokes={strokes} onChange={change} onLive={live} challenge={p.options.tools} /></div>;
 }
 
 /** Le mot caché : traits, espaces, lettres révélées. */

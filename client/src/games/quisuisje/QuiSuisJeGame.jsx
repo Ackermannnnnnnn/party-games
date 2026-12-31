@@ -97,6 +97,7 @@ function Teams({ p, playerId, person, isHost, tv }) {
 
 // ───────── Maître du jeu ─────────
 function Prep({ p, priv, person, tv, isHost }) {
+  if (!p.masterId) return <Pick p={p} priv={priv} person={person} tv={tv} isHost={isHost} />;
   const master = person(p.masterId);
   if (priv.master) {
     return (
@@ -112,6 +113,25 @@ function Prep({ p, priv, person, tv, isHost }) {
       <div className="flex flex-col items-center gap-2"><Avatar id={master.avatar} size={tv ? 'xl' : 'lg'} /><p className={`font-display ${tv ? 'text-5xl' : 'text-3xl'} text-slate-50`}>{master.pseudo} est maître du jeu</p><p className={`text-slate-300 ${tv ? 'text-2xl' : ''}`}>et choisit les cartes de cette manche.</p></div>
       <Duos p={p} person={person} tv={tv} />
       <HostLink show={isHost} onClick={() => act('ready')}>Commencer sans attendre</HostLink>
+    </>
+  );
+}
+
+/** Chaque équipe choisit la carte de celui d'en face. */
+function Pick({ p, priv, person, tv, isHost }) {
+  const picks = priv.picks || [];
+  const done = picks.length > 0 && picks.every((i) => p.picked.includes(i));
+  const waiting = p.teams.filter((_, i) => !p.picked.includes(i)).length;
+  return (
+    <>
+      <div>
+        <p className={`font-display ${tv ? 'text-5xl' : 'text-4xl'} text-slate-50`}>{done ? 'C\'est noté' : tv || !picks.length ? 'On choisit les cartes' : 'Choisis leur carte'}</p>
+        <p className={`text-slate-300 mt-1 ${tv ? 'text-2xl' : ''}`}>{done ? `On attend ${waiting > 1 ? `${waiting} équipes` : 'l\'autre équipe'}.` : tv ? 'Chaque équipe écrit la carte de celui d\'en face, sur son téléphone.' : picks.length ? 'Écris ce que tu veux, ou garde la carte du jeu. Décide avec ton équipe, à voix basse.' : 'Regarde la partie, tu joueras à la prochaine.'}</p>
+      </div>
+      {!done && picks.map((i) => <MasterCard key={`${p.round}-${i}`} team={p.teams[i]} i={i} card={priv.cards?.[i]} person={person} />)}
+      {!done && picks.length > 0 && <button type="button" className="btn btn-token w-full !text-xl" onClick={() => act('pickDone')}>C'est cette carte</button>}
+      {(done || tv) && <Duos p={p} person={person} tv={tv} />}
+      <HostLink show={isHost && !tv} onClick={() => act('ready')}>Commencer sans attendre</HostLink>
     </>
   );
 }

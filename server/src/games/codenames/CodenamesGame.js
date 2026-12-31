@@ -1,6 +1,7 @@
 import { BaseGame } from '../../core/BaseGame.js';
 import { logger } from '../../utils/logger.js';
 import { WORDS } from './words.js';
+import { between, oneOf, yes } from '../kit/settings.js';
 
 /**
  * Codenames : deux équipes (rouge et bleue). Dans chaque équipe, un maître-espion voit la
@@ -12,12 +13,18 @@ import { WORDS } from './words.js';
  *   - l'assassin : l'équipe perd immédiatement
  * La première équipe qui découvre toutes ses cartes gagne.
  *
+ * À deux ou trois (ou si l'hôte le choisit), tout le monde joue dans la même équipe contre le jeu :
+ * à la fin de chaque tour, le jeu découvre une de ses cartes. Il faut finir avant lui.
+ *
  * Phases : TEAMS (choix des équipes et des rôles) -> PLAYING -> GAME_OVER
  */
 const PHASES = { TEAMS: 'TEAMS', PLAYING: 'PLAYING', GAME_OVER: 'GAME_OVER' };
 const TEAMS = ['red', 'blue'];
 const other = (team) => (team === 'red' ? 'blue' : 'red');
-const TIMERS = [0, 60, 90, 120, 180];
+const TIMERS = [0, 45, 60, 90, 120, 180];
+/** Cartes de l'équipe qui commence et de l'autre, selon la taille de la grille. */
+const GRIDS = { 16: [6, 5], 20: [8, 7], 25: [9, 8], 30: [10, 9] };
+const DEFAULTS = { mode: 'duel', turnSec: 0, grid: 25, assassins: 1, extra: 1, rotate: true };
 const MAX_CLUE = 30;
 
 /** Comparaison sans accents ni majuscules. */
@@ -26,20 +33,35 @@ const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-
 export class CodenamesGame extends BaseGame {
   static id = 'codenames';
   static label = 'Codenames';
-  static minPlayers = 4;
+  static minPlayers = 2;
   static maxPlayers = 12;
+  static live = ['turnSec', 'extra', 'rotate'];
 
   static getOptionsManifest() {
     return {
-      defaults: { turnSec: 0 },
+      defaults: DEFAULTS,
       timers: TIMERS.map((s) => ({ id: s, label: s === 0 ? 'Sans limite' : `${s} secondes par étape` })),
+    };
+  }
+
+  static sanitize(raw) {
+    const o = { ...DEFAULTS, ...(raw || {}) };
+    return {
+      mode: oneOf(o.mode, ['duel', 'ensemble'], DEFAULTS.mode),
+      turnSec: oneOf(o.turnSec, TIMERS, DEFAULTS.turnSec),
+      grid: oneOf(o.grid, Object.keys(GRIDS).map(Number), DEFAULTS.grid),
+      assassins: between(o.assassins, 0, 3, DEFAULTS.assassins),
+      extra: between(o.extra, 0, 2, DEFAULTS.extra),    // essais en plus du nombre annoncé
+      rotate: yes(o.rotate, DEFAULTS.rotate),           // l'espion change à chaque nouvelle grille
+      oral: o.oral === true,
     };
   }
 
   constructor(room, options = {}) {
     super(room, options);
-    const t = Number(options?.turnSec);
-    this.options = { turnSec: TIMERS.includes(t) ? t : 0, oral: options?.oral === true };
+    this.options = CodenamesGame.sanitize(options);
+    this.coop = false;          // tous dans la même équipe, contre le jeu
+    this.spied = new Map();     // playerId -> nombre de fois maître-espion
     this.members = new Map();   // playerId -> { team: 'red'|'blue'|null, role: 'spy'|'agent' }
     this.round = 0;
     this.recentWords = [];
@@ -53,6 +75,8 @@ export class CodenamesGame extends BaseGame {
     this.history = [];
     this.winner = null;
     this.reason = null;
+    this.totals = null;
+    this.rival = null;          // seul contre le jeu : dernière carte que le jeu a découverte
   }
 
   // ───────── Helpers ─────────
@@ -67,31 +91,50 @@ export class CodenamesGame extends BaseGame {
   }
   _remaining(team) { return this.board.filter((c) => c.color === team && !c.revealed).length; }
 
-  /** Les deux équipes ont un maître-espion et au moins un agent. */
+  get teams() { return this.coop ? ['red'] : TEAMS; }
+
+  /** À moins de quatre, on joue ensemble ; à quatre ou plus, c'est l'hôte qui choisit. */
+  _syncMode() {
+    const coop = this.options.mode === 'ensemble' || this.playerIds.length < 4;
+    if (coop) for (const m of this.members.values()) if (m.team !== 'red') { m.team = 'red'; m.role = 'agent'; }
+    if (coop && !this._spyOf('red') && this._agentsOf('red').length > 1) this.members.get(this.pickRandom(this._agentsOf('red'))).role = 'spy';
+    if (!coop && this.coop) for (const m of this.members.values()) { m.team = null; m.role = 'agent'; }
+    this.coop = coop;
+  }
+
+  /** Chaque équipe a un maître-espion et au moins un agent. */
   _teamsReady() {
-    return TEAMS.every((t) => this._spyOf(t) && this._agentsOf(t).length > 0);
+    return this.teams.every((t) => this._spyOf(t) && this._agentsOf(t).length > 0);
   }
 
   _ensureMember(id) {
-    if (!this.members.has(id) && this.room.players.has(id)) this.members.set(id, { team: null, role: 'agent' });
+    if (!this.members.has(id) && this.room.players.has(id)) this.members.set(id, { team: this.coop ? 'red' : null, role: 'agent' });
   }
 
   // ───────── Lifecycle ─────────
   start() {
+    this._toTeams();
+  }
+
+  _toTeams() {
+    this.clearAllTimers();
+    this._resetBoard();
     for (const id of this.playerIds) this._ensureMember(id);
+    this._syncMode();
     this.setPhase(PHASES.TEAMS);
   }
 
   onPlayerJoinedMidGame(playerId) {
     this._ensureMember(playerId);   // il choisira son équipe (en partie : comme agent)
+    if (this.phase === PHASES.TEAMS) this._syncMode();
     this.room.emitGameState();
   }
 
   /** Après un départ : un agent remplace le maître-espion, une équipe nombreuse prête quelqu'un. Faux si c'est impossible. */
   _repairTeams() {
-    for (const t of TEAMS) {
+    for (const t of this.teams) {
       const size = (x) => this._agentsOf(x).length + (this._spyOf(x) ? 1 : 0);
-      if (size(t) < 2 && size(other(t)) >= 3) { const id = this._agentsOf(other(t)).at(-1); if (id) this.members.set(id, { team: t, role: 'agent' }); }
+      if (!this.coop && size(t) < 2 && size(other(t)) >= 3) { const id = this._agentsOf(other(t)).at(-1); if (id) this.members.set(id, { team: t, role: 'agent' }); }
       if (!this._spyOf(t) && this._agentsOf(t).length >= 2) this.members.get(this._agentsOf(t)[0]).role = 'spy';
     }
     return this._teamsReady();
@@ -101,10 +144,10 @@ export class CodenamesGame extends BaseGame {
     this.points?.delete(playerId);
     this.members.delete(playerId);
     if (this.phase === PHASES.PLAYING && !this._repairTeams()) {
-      this.clearAllTimers();
-      this.room.broadcast('room:notice', { code: 'TEAMS', message: 'Il manque du monde dans une équipe : refaites les équipes.' });
-      return this.setPhase(PHASES.TEAMS);
+      this.room.broadcast('room:notice', { code: 'TEAMS', message: this.playerIds.length < 4 ? 'Vous n\'êtes plus assez pour deux équipes : vous jouez maintenant ensemble, contre le jeu.' : 'Il manque du monde dans une équipe : refaites les équipes.' });
+      return this._toTeams();
     }
+    if (this.phase === PHASES.TEAMS) this._syncMode();
     if (this.phase === PHASES.PLAYING && this.turn) {
       const team = this.turn.team;
       const noAgentLeft = this.turn.stage === 'GUESS' && this._agentsOf(team).length === 0;
@@ -118,14 +161,18 @@ export class CodenamesGame extends BaseGame {
     this._resetBoard();
     this.round += 1;
     const pool = WORDS.filter((w) => !this.recentWords.includes(w));
-    const words = this.shuffle(pool.length >= 25 ? pool : WORDS).slice(0, 25);
+    const size = this.options.grid;
+    const [first, second] = GRIDS[size];
+    const words = this.shuffle(pool.length >= size ? pool : WORDS).slice(0, size);
     this.recentWords = [...words, ...this.recentWords].slice(0, 150);
-    this.startingTeam = Math.random() < 0.5 ? 'red' : 'blue';
+    this.startingTeam = this.coop || Math.random() < 0.5 ? 'red' : 'blue';
+    this.totals = { [this.startingTeam]: first, [other(this.startingTeam)]: second };
+    for (const t of this.teams) { const id = this._spyOf(t); this.spied.set(id, (this.spied.get(id) || 0) + 1); }
     const colors = this.shuffle([
-      ...Array(9).fill(this.startingTeam),
-      ...Array(8).fill(other(this.startingTeam)),
-      ...Array(7).fill('neutral'),
-      'assassin',
+      ...Array(first).fill(this.startingTeam),
+      ...Array(second).fill(other(this.startingTeam)),
+      ...Array(size - first - second - this.options.assassins).fill('neutral'),
+      ...Array(this.options.assassins).fill('assassin'),
     ]);
     this.board = words.map((word, i) => ({ word, color: colors[i], revealed: false, revealedBy: null }));
     this._startTurn(this.startingTeam);
@@ -150,7 +197,14 @@ export class CodenamesGame extends BaseGame {
   }
 
   _endTurn() {
-    this._startTurn(other(this.turn.team));
+    if (!this.coop) return this._startTurn(other(this.turn.team));
+    // contre le jeu : il découvre une de ses cartes, et c'est de nouveau à nous
+    const left = this.board.filter((c) => c.color === 'blue' && !c.revealed);
+    const card = this.pickRandom(left);
+    if (card) { card.revealed = true; this.rival = card.word; }
+    this.room.broadcast('game:event', { type: 'rival', payload: { word: card?.word } });
+    if (left.length <= 1) return this._finish('blue', 'RIVAL');
+    this._startTurn('red');
   }
 
   _finish(winner, reason) {
@@ -187,12 +241,13 @@ export class CodenamesGame extends BaseGame {
 
   _onJoinTeam(playerId, payload) {
     const team = payload?.team;
-    if (!TEAMS.includes(team)) return this._error(playerId, 'BAD_TEAM');
+    if (!this.teams.includes(team)) return this._error(playerId, 'BAD_TEAM');
     const me = this._member(playerId);
     if (this.phase === PHASES.TEAMS) {
       const role = payload?.role === 'spy' ? 'spy' : 'agent';
       const spy = this._spyOf(team);
-      if (role === 'spy' && spy && spy !== playerId) {
+      if (role === 'spy' && spy && spy !== playerId && this.coop) this._member(spy).role = 'agent'; // une seule équipe : on échange les rôles
+      else if (role === 'spy' && spy && spy !== playerId) {
         return this._error(playerId, 'SPY_TAKEN', 'Cette équipe a déjà un maître-espion.');
       }
       me.team = team;
@@ -212,8 +267,8 @@ export class CodenamesGame extends BaseGame {
     ids.forEach((id, i) => {
       this._ensureMember(id);
       const m = this._member(id);
-      m.team = TEAMS[i % 2];
-      m.role = i < 2 ? 'spy' : 'agent';
+      m.team = this.teams[i % this.teams.length];
+      m.role = i < this.teams.length ? 'spy' : 'agent';
     });
     this.room.emitGameState();
   }
@@ -245,8 +300,8 @@ export class CodenamesGame extends BaseGame {
     const count = unlimited ? -1 : Math.max(0, Math.min(9, parseInt(raw, 10) || 0));
     this.turn.clue = { word, count };
     this.turn.stage = 'GUESS';
-    // nombre + 1 essais ; 0 ou ∞ : sans limite (jusqu'à une erreur)
-    this.turn.guessesLeft = count > 0 ? count + 1 : null;
+    // nombre annoncé + essais en plus ; 0 ou ∞ : sans limite (jusqu'à une erreur)
+    this.turn.guessesLeft = count > 0 ? count + this.options.extra : null;
     this.history.push({ team: this.turn.team, spyId: playerId, word, count, guesses: [] });
     this._armTimer();
     this.room.emitGameState();
@@ -311,19 +366,23 @@ export class CodenamesGame extends BaseGame {
 
   _onNewBoard() {
     if (this.phase === PHASES.TEAMS) return;
-    if (!this._teamsReady()) {
-      this.clearAllTimers();
-      this._resetBoard();
-      return this.setPhase(PHASES.TEAMS);
-    }
+    if (!this._teamsReady() || (this.coop && this.options.mode !== 'ensemble' && this.playerIds.length >= 4)) return this._toTeams();
+    if (this.options.rotate) this._rotateSpies();
     this._newBoard();
   }
 
-  _onChangeTeams() {
-    this.clearAllTimers();
-    this._resetBoard();
-    this.setPhase(PHASES.TEAMS);
+  /** Nouvelle grille : dans chaque équipe, l'espion devient celui qui l'a le moins été. */
+  _rotateSpies() {
+    for (const t of this.teams) {
+      const spy = this._spyOf(t);
+      const next = this._agentsOf(t).filter((id) => this._present(id)).sort((a, b) => (this.spied.get(a) || 0) - (this.spied.get(b) || 0))[0];
+      if (!next || (this.spied.get(next) || 0) >= (this.spied.get(spy) || 0)) continue;
+      if (spy) this._member(spy).role = 'agent';
+      this._member(next).role = 'spy';
+    }
   }
+
+  _onChangeTeams() { this._toTeams(); }
 
   // ───────── States ─────────
   getPublicState() {
@@ -350,7 +409,8 @@ export class CodenamesGame extends BaseGame {
         color: c.revealed || over ? c.color : null,
       })),
       remaining: this.board.length ? { red: this._remaining('red'), blue: this._remaining('blue') } : null,
-      totals: this.board.length ? { red: this.startingTeam === 'red' ? 9 : 8, blue: this.startingTeam === 'blue' ? 9 : 8 } : null,
+      totals: this.board.length ? this.totals : null,
+      coop: this.coop, rival: this.rival,
       turn: this.turn,
       points: this.phase === PHASES.PLAYING && this.points ? [...this.points].map(([id, index]) => ({ id, index })) : [],
       history: this.history,

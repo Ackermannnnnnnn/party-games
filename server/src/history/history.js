@@ -99,7 +99,7 @@ const EXTRACTORS = {
     const teams = {};
     for (const p of pub.players || []) if (p.team) (teams[p.team] ||= []).push({ id: p.id, role: p.role });
     return {
-      winnerText: pub.winner ? TEAM[pub.winner] || pub.winner : null,
+      winnerText: pub.coop ? (pub.winner === 'red' ? 'Tout le monde, contre le jeu' : 'Le jeu') : pub.winner ? TEAM[pub.winner] || pub.winner : null,
       winnerIds: (pub.players || []).filter((p) => p.team === pub.winner).map((p) => p.id),
       ranking: (pub.players || []).map((p) => ({ id: p.id, score: null, detail: `${TEAM[p.team] || 'Sans équipe'}${p.role === 'spy' ? ' · espion' : ''}`, win: p.team === pub.winner })),
       recap: { reason: pub.reason, teams, board: (pub.board || []).map((c) => ({ word: c.word, color: c.color, revealed: c.revealed })), clues: (pub.history || []).map((h) => ({ team: h.team, spy: h.spyId, word: h.word, count: h.count })) },

@@ -10,10 +10,12 @@
  *   coupé    chronos ou départs qui coupent des gens en train de jouer
  *
  *   node sim/salon.mjs [jeu,jeu] [--reps 10] [--sizes 4,5,6] [--json fichier] [--v avant|apres]
+ *   --hasard : réglages tirés au sort, et changés pendant la partie (toutes les parties doivent quand même finir)
  */
 import { mock } from 'node:test';
 import { writeFileSync } from 'node:fs';
 import { drivers } from './joueurs.mjs';
+import { SETTINGS, itemsOf } from '../../client/src/games/settings.js';
 
 const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : d; };
 const VERSION = arg('v', 'apres');
@@ -33,6 +35,9 @@ const S = 1000;
 const LOCK_AFTER = 30 * S;       // mise en veille d'un téléphone qu'on ne touche pas
 const DROP_AFTER = 45 * S;       // un téléphone verrouillé perd sa connexion
 const CAP = 45 * 60 * S;
+const HASARD = process.argv.includes('--hasard');
+/** Des réglages au hasard parmi ceux proposés à l'hôte. */
+const draw = (id, n, keep) => Object.fromEntries((SETTINGS[id]?.fields || []).filter(keep).map((f) => { const l = itemsOf(f, { n, together: true }); return [f.k, l[Math.floor(R() * l.length)][0]]; }));
 const NAMES = ['Moh', 'Lina', 'Yanis', 'Sofia', 'Adam', 'Inès', 'Karim', 'Nora', 'Sami', 'Léa'];
 
 export const SCENARIOS = {
@@ -57,6 +62,7 @@ async function party(gameId, n, scenario, opts) {
   const g0 = room.gameInstance;
   if (!g0) return null;
   const t0 = Date.now();
+  let nextTune = HASARD ? t0 + rnd(20, 90) * S : Infinity;
   const grace = VERSION === 'avant' ? 120 * S : room.graceMs(120 * S); // délai avant d'être retiré de la salle
   const handover = 20 * S;
   const st = { play: 0, wait: 0, stall: 0, worst: 0, cut: 0, taps: 0, busyTaps: 0, forced: 0, points: 0, rounds: 0, kicked: 0, done: false };
@@ -103,6 +109,7 @@ async function party(gameId, n, scenario, opts) {
     }
     if (scenario === 'retard' && !lateIn && now - t0 > 120 * S) { lateIn = true; people.push({ name: NAMES[n], id: join(NAMES[n]), touch: now, locked: 0, dropped: false, gone: false, taps: 0, unlocks: 0, engaged: 0, away: null }); }
     if (!room.gameInstance) break;
+    if (now > nextTune) { nextTune = now + rnd(30, 120) * S; const some = draw(gameId, n, (f) => f.live && R() < 0.4); room.tune(some); Object.assign(opts, some); if (!room.gameInstance) break; }
 
     // ── ce que chacun s'apprête à faire ──
     const d = drive(g, ctx);
@@ -159,7 +166,7 @@ async function party(gameId, n, scenario, opts) {
   const total = Date.now() - t0;
   const eng = people.filter((p) => !p.gone).map((p) => p.engaged / (ctx.steps || 1));
   try { room.gameInstance?.cleanup?.(); } catch { /* fin */ }
-  return { game: gameId, n, scenario, total: total / S, play: st.play / total, wait: st.wait / total, worst: st.worst / S, stall: st.stall / S, cut: st.cut, taps: st.taps / (total / 60000) / n, busyTaps: st.busyTaps, unlocks: people.reduce((a, p) => a + p.unlocks, 0), kicked: st.kicked, engaged: eng.reduce((a, b) => a + b, 0) / eng.length, minEngaged: Math.min(...eng), done: st.done, extra: memo.extra || {} };
+  return { game: gameId, n, scenario, total: total / S, play: st.play / total, wait: st.wait / total, worst: st.worst / S, stall: st.stall / S, cut: st.cut, taps: st.taps / (total / 60000) / n, busyTaps: st.busyTaps, unlocks: people.reduce((a, p) => a + p.unlocks, 0), kicked: st.kicked, engaged: eng.reduce((a, b) => a + b, 0) / eng.length, minEngaged: Math.min(...eng), done: st.done, opts, phase: room.gameInstance?.phase, extra: memo.extra || {} };
 }
 
 const only = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2].split(',') : Object.keys(drivers);
@@ -168,7 +175,8 @@ const out = [];
 for (const id of only) {
   const sizes = (arg('sizes', id === 'werewolf' ? '6,8' : id === 'liarsbar' ? '4,5,6' : '4,5,6,8')).split(',').map(Number);
   for (const n of sizes) for (const sc of Object.keys(SCENARIOS)) for (let k = 0; k < reps; k++) {
-    try { const r = await party(id, n, sc, drivers[id].options?.(n, VERSION)); if (r) out.push(r); } catch (e) { out.push({ game: id, n, scenario: sc, error: e.stack.split('\n').slice(0, 3).join(' | ') }); }
+    const o = { ...drivers[id].options?.(n, VERSION), ...(HASARD ? draw(id, n, () => true) : {}) };
+    try { const r = await party(id, n, sc, o); if (r) out.push(r); } catch (e) { out.push({ game: id, n, scenario: sc, error: e.stack.split('\n').slice(0, 3).join(' | '), opts: o }); }
   }
 }
 mock.timers.reset();

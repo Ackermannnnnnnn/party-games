@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { socket } from '../../lib/socket.js';
+import { More } from '../kit/kit.jsx';
 import { useGameOptions } from '../../hooks/useGameOptions.js';
 
 const DEFAULT_OPTS = {
@@ -22,7 +23,7 @@ const VOTE_TIMES = [30, 45, 60, 90, 120, 180];
 const TURN_TIMES = [0, 20, 30, 45, 60, 90];
 
 /** Panneau d'options du jeu de l'imposteur, synchronisé en temps réel entre l'hôte et les joueurs. */
-export default function GameOptions({ playerCount, onStart }) {
+export default function GameOptions({ playerCount, together, onStart }) {
   const [manifest, setManifest] = useState(null);
   const [rawOpts, setOpts, isHost] = useGameOptions('imposter', DEFAULT_OPTS);
 
@@ -146,6 +147,8 @@ export default function GameOptions({ playerCount, onStart }) {
       <p className="text-xs text-slate-400 text-center">
         👥 {playerCount} joueurs : {Math.max(0, civils)} civil{civils > 1 ? 's' : ''} · {imposterCount} imposteur{imposterCount > 1 ? 's' : ''}{mrWhiteInPlay ? ' · 1 Mr White' : ''}
       </p>
+
+      <More game="imposter" o={opts} setO={setOpts} isHost={isHost} ctx={{ together, n: playerCount }} />
 
       {isHost && (
         <button type="button" onClick={() => onStart({ ...opts, imposterCount })} disabled={playerCount < 3} className="btn btn-token w-full text-lg disabled:opacity-40">

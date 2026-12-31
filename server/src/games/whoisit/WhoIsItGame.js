@@ -41,6 +41,7 @@ export class WhoIsItGame extends BaseGame {
   static label = 'Qui est-ce ?';
   static minPlayers = 1;
   static maxPlayers = 12;
+  static live = ['wrongGuess', 'questions', 'autoFlip', 'rounds'];
 
   static getOptionsManifest() {
     return { defaults: DEFAULT_OPTIONS, universes: UNIVERSES, boardSizes: BOARD_SIZES, modes: MODES };

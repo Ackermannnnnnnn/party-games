@@ -2,14 +2,17 @@ import { BaseGame } from '../../core/BaseGame.js';
 import { customCards } from '../kit/TableGame.js';
 import { LEVELS, PROMPTS } from './prompts.js';
 import { freshOrder, markSeen } from '../kit/fresh.js';
+import { oneOf, yes } from '../kit/settings.js';
 
 /**
  * Action ou vérité : SPIN (qui ?) → CHOOSE (action ou vérité) → PROMPT → SPIN … → GAME_OVER
  * Vérité 1 point, action 2 points, refus 0 point : on peut toujours refuser.
  */
-const TURNS = [10, 20, 30, 50];
+const TURNS = [10, 20, 30, 50, 0]; // 0 : jusqu'à ce qu'on arrête
+const CHOICES = ['libre', 'hasard', 'verite', 'action'];
+const SWAPS = [0, 1, 3];
 const SPIN_MS = 3200;
-const DEFAULTS = { level: 'amis', order: 'random', turns: 20 };
+const DEFAULTS = { level: 'amis', order: 'random', turns: 20, choice: 'libre', swaps: 1, refusal: 0, spin: true };
 const POINTS = { verite: 1, action: 2 };
 
 export class VeriteGame extends BaseGame {
@@ -18,6 +21,7 @@ export class VeriteGame extends BaseGame {
   static minPlayers = 2;
   static maxPlayers = 20;
   static guests = true;
+  static live = ['level', 'order', 'turns', 'choice', 'swaps', 'refusal', 'spin'];
 
   static getOptionsManifest() { return { defaults: DEFAULTS, levels: LEVELS, turns: TURNS }; }
 
@@ -26,7 +30,11 @@ export class VeriteGame extends BaseGame {
     return {
       level: PROMPTS[o.level] ? o.level : DEFAULTS.level,
       order: o.order === 'turn' ? 'turn' : 'random',
-      turns: TURNS.includes(Number(o.turns)) ? Number(o.turns) : DEFAULTS.turns,
+      turns: oneOf(o.turns, TURNS, DEFAULTS.turns),
+      choice: oneOf(o.choice, CHOICES, DEFAULTS.choice), // qui décide entre action et vérité
+      swaps: oneOf(o.swaps, SWAPS, DEFAULTS.swaps),
+      refusal: oneOf(o.refusal, [0, 1, 2], DEFAULTS.refusal), // points perdus quand on refuse
+      spin: yes(o.spin, DEFAULTS.spin),
     };
   }
 
@@ -45,7 +53,7 @@ export class VeriteGame extends BaseGame {
 
   _reset() {
     this.stats = new Map(); this.piles = { verite: [], action: [] };
-    this.turn = 0; this.playerId = null; this.kind = null; this.prompt = null; this.lastPick = []; this.log = [];
+    this.turn = 0; this.playerId = null; this.kind = null; this.prompt = null; this.lastPick = []; this.swaps = 0;
   }
 
   start() {
@@ -61,6 +69,9 @@ export class VeriteGame extends BaseGame {
   }
 
   _here() { return this.playerIds.filter((id) => this.room.players.get(id)?.connected !== false); }
+
+  /** Durée de la roulette. */
+  get spinMs() { return this.options.order === 'turn' || !this.options.spin ? 0 : SPIN_MS; }
 
   /** Celui qui a le moins joué, au hasard (ou à tour de rôle) : personne n'est oublié. */
   _pick() {
@@ -78,11 +89,18 @@ export class VeriteGame extends BaseGame {
   _spin() {
     this.clearAllTimers();
     this.kind = null; this.prompt = null;
-    if (this.turn >= this.options.turns || this._here().length < 2) return this._over();
+    if ((this.options.turns && this.turn >= this.options.turns) || this._here().length < 2) return this._over();
     this.turn += 1;
     this.playerId = this._pick();
-    this.setTimer(this.options.order === 'turn' ? 900 : SPIN_MS, () => this.setPhase('CHOOSE'));
+    this.setTimer(this.spinMs || 900, () => (this.options.choice === 'libre' ? this.setPhase('CHOOSE') : this._prompt(this.options.choice)));
     this.setPhase('SPIN');
+  }
+
+  _prompt(kind) {
+    this.kind = kind === 'hasard' ? this.pickRandom(['verite', 'action']) : kind;
+    this.swaps = 0;
+    this.prompt = this._draw(this.kind);
+    this.setPhase('PROMPT');
   }
 
   _over() { this.clearAllTimers(); this.playerId = null; this.setPhase('GAME_OVER'); }
@@ -117,21 +135,18 @@ export class VeriteGame extends BaseGame {
     switch (type) {
       case 'choose': {
         if (this.phase !== 'CHOOSE' || !(mine || isHost)) return undefined;
-        const k = payload?.kind === 'hasard' ? this.pickRandom(['verite', 'action']) : payload?.kind;
-        if (!POINTS[k]) return undefined;
-        this.kind = k;
-        this.prompt = this._draw(k);
-        return this.setPhase('PROMPT');
+        if (payload?.kind !== 'hasard' && !POINTS[payload?.kind]) return undefined;
+        return this._prompt(payload.kind);
       }
-      case 'another': // une seule autre proposition par tour
-        if (this.phase !== 'PROMPT' || !(mine || isHost) || this.log.at(-1)?.swap === this.turn) return undefined;
-        this.log.push({ swap: this.turn });
+      case 'another': // une autre proposition, autant de fois que le réglage le permet
+        if (this.phase !== 'PROMPT' || !(mine || isHost) || this.swaps >= this.options.swaps) return undefined;
+        this.swaps += 1;
         this.prompt = this._draw(this.kind);
         return this.room.emitGameState();
       case 'done': {
         if (this.phase !== 'PROMPT' || !(mine || isHost)) return undefined;
         const s = this.stats.get(this.playerId);
-        if (s) { if (payload?.ok) { s[this.kind] += 1; s.score += POINTS[this.kind]; } else s.refus += 1; }
+        if (s) { if (payload?.ok) { s[this.kind] += 1; s.score += POINTS[this.kind]; } else { s.refus += 1; s.score -= this.options.refusal; } }
         return this._spin();
       }
       case 'skip': if (isHost && this.phase === 'CHOOSE') { this.turn -= 1; this._spin(); } return undefined;
@@ -153,8 +168,8 @@ export class VeriteGame extends BaseGame {
       playerId: this.playerId,
       kind: this.kind,
       prompt: this.prompt,
-      canSwap: this.log.at(-1)?.swap !== this.turn,
-      spinMs: this.options.order === 'turn' ? 0 : SPIN_MS,
+      canSwap: this.swaps < this.options.swaps,
+      spinMs: this.spinMs,
       players: this.ranking().map(({ id, pseudo, avatar }) => ({ id, pseudo, avatar })),
       ranking: this.ranking(),
     };

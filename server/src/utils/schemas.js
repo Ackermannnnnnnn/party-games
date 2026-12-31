@@ -33,6 +33,7 @@ export const schemas = {
     gameId:  z.string().min(1).max(40).optional(),
     options: z.record(z.any()).optional(),
   }),
+  gameTune: z.object({ options: z.record(z.any()) }),
   gameAction: z.object({
     type: z.string().min(1).max(40),
     payload: z.any().optional(),

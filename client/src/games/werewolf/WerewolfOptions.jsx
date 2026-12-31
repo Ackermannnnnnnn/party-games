@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import '@fontsource/cinzel/600.css';
 import { socket } from '../../lib/socket.js';
+import { More } from '../kit/kit.jsx';
 import { useGameOptions } from '../../hooks/useGameOptions.js';
 import { CardFront } from './RoleCard.jsx';
 import { role } from './roles.js';
@@ -18,7 +19,7 @@ const DEFAULT_OPTS = {
 const SPECIALS = ['voyante', 'sorciere', 'chasseur', 'garde', 'cupidon', 'petite_fille', 'ancien', 'idiot', 'renard', 'corbeau', 'montreur_ours', 'joueur_flute', 'loup_blanc'];
 const fmtDuration = (s) => (s < 60 ? `${s} s` : `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60}` : ''}`);
 
-export default function WerewolfOptions({ playerCount, onStart }) {
+export default function WerewolfOptions({ playerCount, together, onStart }) {
   const [manifest, setManifest] = useState(null);
   const [opts, setOpts, isHost] = useGameOptions('werewolf', DEFAULT_OPTS);
   const [info, setInfo] = useState(null);
@@ -44,6 +45,9 @@ export default function WerewolfOptions({ playerCount, onStart }) {
   else if (wolfCards >= n - wolfCards) problem = 'Trop de loups : ils gagneraient dès le début.';
   const suggestion = manifest?.suggestions?.[Math.max(5, Math.min(18, n))];
   const applySuggestion = () => { if (suggestion && isHost) setOpts((cur) => ({ ...DEFAULT_OPTS, ...cur, wolves: suggestion.wolves, roles: suggestion.roles })); };
+
+  // composition impossible pour ce nombre de joueurs (la soirée commence, quelqu'un part…) : on prend la conseillée
+  useEffect(() => { if (n >= 5 && problem) applySuggestion(); }, [n, !!suggestion]);
 
   const deck = [...Array(o.wolves).fill('loup_garou'), ...SPECIALS.filter((r) => o.roles.includes(r)), ...Array(Math.max(0, villagers)).fill('villageois')];
 
@@ -142,6 +146,8 @@ export default function WerewolfOptions({ playerCount, onStart }) {
         🗣️ L'appli fait le meneur de jeu : un narrateur vocal annonce chaque étape sur le téléphone de l'hôte (activable sur chaque appareil avec 🤐/🗣️).
         Jouez dans la même pièce ou en vocal : la nuit, chacun garde les yeux sur son écran… ou fermés !
       </p>
+
+      <More game="werewolf" o={opts} setO={setOpts} isHost={isHost} ctx={{ together, n: playerCount }} />
 
       {isHost && (
         <button type="button" onClick={() => onStart({ ...o })} disabled={!!problem} className="lg-btn w-full text-base sm:text-lg">

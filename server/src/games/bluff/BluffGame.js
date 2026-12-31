@@ -1,18 +1,19 @@
 import { TableGame } from '../kit/TableGame.js';
 import { FACTS } from './facts.js';
+import { oneOf } from '../kit/settings.js';
 
 /**
  * Le Bluff : une phrase vraie avec un trou. Chacun invente une fausse réponse crédible (WRITE),
  * puis tout le monde cherche la vraie parmi les propositions (VOTE) → REVEAL → … → GAME_OVER.
- * Trouver la vérité : 2 points. Chaque joueur piégé par ton bluff : 1 point.
+ * Trouver la vérité et piéger les autres rapportent des points (réglables).
  */
-const ROUNDS = [5, 8, 12];
-const SECS = [45, 60, 90];
-const VOTE_MS = 45_000;
+const ROUNDS = [3, 5, 8, 12, 20];
+const SECS = [30, 45, 60, 90, 120];
+const VOTE_SECS = [20, 30, 45, 60, 90];
+const FILLS = [0, 4, 5, 6]; // réponses au minimum : le jeu complète avec des fausses
 const REVEAL_MS = 60_000;
-const MIN_CHOICES = 4;
 const MAX_LEN = 60;
-const DEFAULTS = { rounds: 8, writeSec: 60 };
+const DEFAULTS = { rounds: 8, writeSec: 60, voteSec: 45, fill: 4, truthPts: 2, trapPts: 1 };
 
 export const norm = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe')
   .replace(/^\s*(d'|l'|un |une |des |du |de la |de l'|de |le |la |les |au |aux |en |a la |a )+/g, '').replace(/[^a-z0-9]/g, '');
@@ -22,13 +23,21 @@ export class BluffGame extends TableGame {
   static label = 'Le Bluff';
   static minPlayers = 2;
   static maxPlayers = 14;
+  static live = ['writeSec', 'voteSec', 'fill', 'truthPts', 'trapPts'];
 
   static getOptionsManifest() { return { defaults: DEFAULTS, rounds: ROUNDS, writeSecs: SECS, facts: FACTS.length }; }
 
+  static sanitize(raw) {
+    const o = { ...DEFAULTS, ...(raw || {}) };
+    return {
+      rounds: oneOf(o.rounds, ROUNDS, DEFAULTS.rounds), writeSec: oneOf(o.writeSec, SECS, DEFAULTS.writeSec), voteSec: oneOf(o.voteSec, VOTE_SECS, DEFAULTS.voteSec),
+      fill: oneOf(o.fill, FILLS, DEFAULTS.fill), truthPts: oneOf(o.truthPts, [1, 2, 3], DEFAULTS.truthPts), trapPts: oneOf(o.trapPts, [1, 2, 3], DEFAULTS.trapPts),
+    };
+  }
+
   constructor(room, options = {}) {
     super(room, options);
-    const o = { ...DEFAULTS, ...(options || {}) };
-    this.options = { rounds: ROUNDS.includes(Number(o.rounds)) ? Number(o.rounds) : 8, writeSec: SECS.includes(Number(o.writeSec)) ? Number(o.writeSec) : 60 };
+    this.options = BluffGame.sanitize(options);
     this._clear();
   }
 
@@ -62,12 +71,12 @@ export class BluffGame extends TableGame {
     }
     const list = [...byKey.values()].map((c) => ({ ...c, truth: false }));
     for (const d of this.shuffle(this.fact.decoys)) {
-      if (list.length + 1 >= MIN_CHOICES) break;
+      if (list.length + 1 >= Math.max(2, this.options.fill)) break; // il faut toujours au moins un piège
       if (!byKey.has(norm(d))) list.push({ text: d, by: [], truth: false });
     }
     list.push({ text: this.fact.answer, by: [], truth: true });
     this.choices = this.shuffle(list);
-    this.until(VOTE_MS, () => this._reveal());
+    this.until(this.options.voteSec * 1000, () => this._reveal());
     this.setPhase('VOTE');
   }
 
@@ -77,8 +86,8 @@ export class BluffGame extends TableGame {
     const give = (id, n) => { this.add(id, n); this.gains[id] = (this.gains[id] || 0) + n; };
     for (const [id, i] of this.votes) {
       const c = this.choices[i];
-      if (c.truth) give(id, 2);
-      else for (const a of c.by) { give(a, 1); this.fooled.set(a, (this.fooled.get(a) || 0) + 1); }
+      if (c.truth) give(id, this.options.truthPts);
+      else for (const a of c.by) { give(a, this.options.trapPts); this.fooled.set(a, (this.fooled.get(a) || 0) + 1); }
     }
     this.until(REVEAL_MS, () => this._next());
     this.setPhase('REVEAL');

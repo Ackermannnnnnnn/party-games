@@ -1,10 +1,11 @@
+import { More } from '../kit/kit.jsx';
 import { useGameOptions } from '../../hooks/useGameOptions.js';
 import { unlockSound } from './sfx.js';
 
 const DEFAULT_OPTS = { accuseMode: 'next', devilCard: false, turnSec: 30, view: '2d' };
 const TURN_SECS = [0, 15, 20, 30, 45, 60];
 
-export default function LiarsBarOptions({ playerCount, onStart }) {
+export default function LiarsBarOptions({ playerCount, together, onStart }) {
   const [rawOpts, setOpts, isHost] = useGameOptions('liarsbar', DEFAULT_OPTS);
   const opts = { ...DEFAULT_OPTS, ...rawOpts };
   const set = (k, v) => isHost && setOpts((o) => ({ ...DEFAULT_OPTS, ...o, [k]: v }));
@@ -14,7 +15,7 @@ export default function LiarsBarOptions({ playerCount, onStart }) {
     <div className="space-y-5">
       <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-100 space-y-1">
         <p><strong>Le principe :</strong> une carte de table est tirée (Rois, Dames ou As). À ton tour, pose 1 à 3 cartes <em>face cachée</em> en prétendant que ce sont des cartes de table. Les Jokers valent tout.</p>
-        <p>Quelqu'un crie <strong>« Menteur ! »</strong> : on retourne. Mensonge → le menteur tire. Vérité → l'accusateur tire. Revolver à 6 chambres, 1 balle. Dernier en vie gagne.</p>
+        <p>Quelqu'un crie <strong>« Menteur ! »</strong> : on retourne. Mensonge → le menteur tire. Vérité → l'accusateur tire. Revolver à 6 chambres. Dernier en vie gagne.</p>
       </div>
 
       <section>
@@ -46,7 +47,9 @@ export default function LiarsBarOptions({ playerCount, onStart }) {
         </div>
       </section>
 
-      <p className="text-[11px] text-slate-500 text-center">2 à 6 joueurs · le paquet s'adapte au nombre de joueurs (5 cartes chacun).</p>
+      <p className="text-[11px] text-slate-500 text-center">2 à 6 joueurs · le paquet s'adapte au nombre de joueurs.</p>
+
+      <More game="liarsbar" o={opts} setO={setOpts} isHost={isHost} ctx={{ together, n: playerCount }} />
 
       {isHost && (
         <>

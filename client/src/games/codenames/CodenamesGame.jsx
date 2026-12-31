@@ -27,8 +27,8 @@ function Mini({ avatar, className = '' }) {
 // ───────── Récap des équipes (pendant la partie) ─────────
 function TeamsRecap({ state, playerId }) {
   return (
-    <div className="grid grid-cols-2 gap-2">
-      {['red', 'blue'].map((team) => {
+    <div className={`grid gap-2 ${state.coop ? '' : 'grid-cols-2'}`}>
+      {(state.coop ? ['red'] : ['red', 'blue']).map((team) => {
         const t = TEAM[team];
         const members = state.players.filter((p) => p.team === team);
         const spy = members.find((p) => p.role === 'spy');
@@ -45,7 +45,7 @@ function TeamsRecap({ state, playerId }) {
         return (
           <div key={team} data-team-recap={team}
             className={`rounded-xl border px-2 py-1.5 sm:px-3 sm:py-2 transition ${t.soft} ${active ? `ring-2 ${t.ring}` : 'opacity-80'}`}>
-            <p className={`text-[10px] sm:text-[11px] uppercase tracking-wider font-semibold mb-1 ${t.text}`}>{t.dot} {t.name}</p>
+            <p className={`text-[10px] sm:text-[11px] uppercase tracking-wider font-semibold mb-1 ${t.text}`}>{state.coop ? 'Votre équipe' : `${t.dot} ${t.name}`}</p>
             <ul className="space-y-1">
               {spy ? <Person p={spy} spyRole /> : <li className="text-xs text-slate-500 italic">🕵️ pas d'espion</li>}
               {agents.map((p) => <Person key={p.id} p={p} />)}
@@ -60,7 +60,7 @@ function TeamsRecap({ state, playerId }) {
 
 // ───────── Choix des équipes ─────────
 function TeamColumn({ team, state, playerId }) {
-  const t = TEAM[team];
+  const t = state.coop ? { ...TEAM[team], name: 'Votre équipe', dot: '' } : TEAM[team];
   const members = state.players.filter((p) => p.team === team);
   const spy = members.find((p) => p.role === 'spy');
   const agents = members.filter((p) => p.role !== 'spy');
@@ -70,11 +70,12 @@ function TeamColumn({ team, state, playerId }) {
       <h3 className={`font-display text-3xl tracking-wider ${t.text}`}>{t.dot} {t.name}</h3>
       <div>
         <p className="text-[11px] uppercase tracking-wider text-slate-400 mb-1">🕵️ Maître-espion</p>
-        {spy ? (
+        {spy && (
           <div className="flex items-center gap-2"><Avatar id={spy.avatar} size="sm" /><span className="font-semibold">{spy.pseudo}{spy.id === playerId && ' (toi)'}</span></div>
-        ) : (
-          <button className="text-sm underline decoration-dotted text-slate-200" style={{ minHeight: 0 }}
-            onClick={() => api.gameAction('joinTeam', { team, role: 'spy' })}>Devenir maître-espion</button>
+        )}
+        {(!spy || (state.coop && spy.id !== playerId)) && (
+          <button className="tv-hide text-sm underline decoration-dotted text-slate-200" style={{ minHeight: 0 }}
+            onClick={() => api.gameAction('joinTeam', { team, role: 'spy' })}>{spy ? 'Prendre sa place' : 'Devenir maître-espion'}</button>
         )}
       </div>
       <div>
@@ -87,9 +88,9 @@ function TeamColumn({ team, state, playerId }) {
         </ul>
       </div>
       {!(me?.team === team && me?.role === 'agent') && (
-        <button className="w-full rounded-xl bg-white/10 hover:bg-white/15 py-2 text-sm font-semibold"
+        <button className="tv-hide w-full rounded-xl bg-white/10 hover:bg-white/15 py-2 text-sm font-semibold"
           onClick={() => api.gameAction('joinTeam', { team, role: 'agent' })}>
-          Rejoindre les {t.name} comme agent
+          {state.coop ? 'Je préfère deviner' : `Rejoindre les ${t.name} comme agent`}
         </button>
       )}
     </div>
@@ -101,19 +102,22 @@ function TeamsPhase({ state, playerId, isHost }) {
   return (
     <div className="space-y-4">
       <p className="text-center text-slate-300 text-sm">
-        Deux équipes. Dans chacune, un <strong>maître-espion</strong> voit les cartes secrètes et donne des indices d'un mot ;
-        ses <strong>agents</strong> devinent. Attention à l'assassin 💀 !
+        {state.coop ? (
+          <>Tous ensemble contre le jeu. Un <strong>maître-espion</strong> voit les cartes secrètes et donne des indices d'un mot, les autres devinent les cartes rouges. À la fin de chaque tour, le jeu découvre une carte bleue : trouvez tout avant lui.</>
+        ) : (
+          <>Deux équipes. Dans chacune, un <strong>maître-espion</strong> voit les cartes secrètes et donne des indices d'un mot ; ses <strong>agents</strong> devinent. Attention à l'assassin 💀 !</>
+        )}
       </p>
-      <div className="grid sm:grid-cols-2 gap-3">
+      <div className={`grid gap-3 ${state.coop ? 'max-w-md mx-auto' : 'sm:grid-cols-2'}`}>
         <TeamColumn team="red" state={state} playerId={playerId} />
-        <TeamColumn team="blue" state={state} playerId={playerId} />
+        {!state.coop && <TeamColumn team="blue" state={state} playerId={playerId} />}
       </div>
       {unassigned.length > 0 && (
         <p className="text-center text-sm text-slate-400">Sans équipe : {unassigned.map((p) => p.pseudo).join(', ')}</p>
       )}
       {isHost ? (
         <div className="flex flex-col sm:flex-row justify-center gap-3">
-          <button className="btn btn-ghost" onClick={() => api.gameAction('randomTeams', {})}>🎲 Équipes au hasard</button>
+          <button className="btn btn-ghost" onClick={() => api.gameAction('randomTeams', {})}>🎲 {state.coop ? 'Un espion au hasard' : 'Équipes au hasard'}</button>
           <button className="btn btn-primary disabled:opacity-50" disabled={!state.teamsReady} onClick={() => api.gameAction('startRound', {})}>
             🕵️ Commencer
           </button>
@@ -122,7 +126,7 @@ function TeamsPhase({ state, playerId, isHost }) {
         <p className="text-center text-slate-400 italic text-sm">L'hôte lance la partie quand les équipes sont prêtes.</p>
       )}
       {!state.teamsReady && (
-        <p className="text-center text-xs text-amber-300">Il faut un maître-espion et au moins un agent dans chaque équipe.</p>
+        <p className="text-center text-xs text-amber-300">{state.coop ? 'Il faut un maître-espion et au moins une personne pour deviner.' : 'Il faut un maître-espion et au moins un agent dans chaque équipe.'}</p>
       )}
     </div>
   );
@@ -145,7 +149,7 @@ function Board({ state, keyColors, canGuess, playerId }) {
   };
 
   return (
-    <div className="grid grid-cols-5 gap-1 sm:gap-2">
+    <div className={`grid ${state.board.length === 16 ? 'grid-cols-4' : 'grid-cols-5'} gap-1 sm:gap-2`}>
       {state.board.map((c, i) => {
         const key = keyColors?.[i];
         let cls = 'cn-card-hidden';
@@ -236,13 +240,13 @@ function CluePanel({ state, me, isMySpyTurn, isMyGuessTurn }) {
         </form>
       );
     }
-    return <p className="text-center text-slate-300">🕵️ Le maître-espion des <strong className={t.text}>{t.name}</strong> réfléchit à un indice…</p>;
+    return <p className="text-center text-slate-300">🕵️ {state.coop ? 'Le maître-espion' : <>Le maître-espion des <strong className={t.text}>{t.name}</strong></>} réfléchit à un indice…</p>;
   }
 
   const c = turn.clue;
   return (
     <div className="space-y-2 text-center">
-      <p className="text-slate-300 text-sm">Indice des <strong className={t.text}>{t.name}</strong></p>
+      {!state.coop && <p className="text-slate-300 text-sm">Indice des <strong className={t.text}>{t.name}</strong></p>}
       <p className="font-display text-4xl tracking-wider">
         {c.word ? c.word.toUpperCase() : '🗣️ Indice donné'} <span className={t.text}>· {c.count === -1 ? '∞' : c.count}</span>
       </p>
@@ -255,7 +259,7 @@ function CluePanel({ state, me, isMySpyTurn, isMyGuessTurn }) {
           <button className="btn btn-ghost text-sm" onClick={() => api.gameAction('endTurn', {})}>⏭ Fin du tour</button>
         </div>
       ) : (
-        <p className="text-sm text-slate-400">{me?.team === turn.team && me?.role === 'spy' ? 'Tes agents cherchent…' : `Les agents ${t.short.toLowerCase()}s cherchent…`}</p>
+        <p className="text-sm text-slate-400">{me?.team === turn.team && me?.role === 'spy' ? 'Tes agents cherchent…' : state.coop ? 'Les agents cherchent…' : `Les agents ${t.short.toLowerCase()}s cherchent…`}</p>
       )}
     </div>
   );
@@ -324,7 +328,7 @@ export default function CodenamesGame() {
           </h2>
           {me?.team && state.phase !== 'TEAMS' && (
             <span className={`text-[10px] sm:text-xs whitespace-nowrap shrink-0 rounded-full px-2 sm:px-2.5 py-1 border ${TEAM[me.team].soft} ${TEAM[me.team].text}`}>
-              {me.role === 'spy' ? '🕵️ Espion' : '🔎 Agent'} {TEAM[me.team].short.toLowerCase()}
+              {me.role === 'spy' ? '🕵️ Espion' : '🔎 Agent'}{state.coop ? '' : ` ${TEAM[me.team].short.toLowerCase()}`}
             </span>
           )}
         </div>
@@ -338,18 +342,18 @@ export default function CodenamesGame() {
               {['red', 'blue'].map((team) => (
                 <div key={team} className={`rounded-2xl px-2.5 sm:px-3 py-1.5 sm:py-2 border ${TEAM[team].soft} ${state.phase === 'PLAYING' && turn?.team === team ? `ring-2 ${TEAM[team].ring}` : ''} ${team === 'blue' ? 'order-3 text-right' : ''}`}>
                   <p className={`font-display text-3xl sm:text-4xl leading-none ${TEAM[team].text}`}>{state.remaining[team]}</p>
-                  <p className="text-[9px] sm:text-[10px] uppercase tracking-wider text-slate-400 whitespace-nowrap"><span className="hidden sm:inline">cartes </span>{TEAM[team].short.toLowerCase()}s</p>
+                  <p className="text-[9px] sm:text-[10px] uppercase tracking-wider text-slate-400 whitespace-nowrap">{state.coop ? (team === 'red' ? 'à trouver' : 'au jeu') : <><span className="hidden sm:inline">cartes </span>{TEAM[team].short.toLowerCase()}s</>}</p>
                 </div>
               ))}
               <div className="order-2 text-center flex-1 min-w-0">
                 {state.phase === 'PLAYING' ? (
                   <>
-                    <p className={`font-display text-xl sm:text-3xl leading-tight tracking-wider ${TEAM[turn.team].text}`}>Au tour des {TEAM[turn.team].name}</p>
+                    <p className={`font-display text-xl sm:text-3xl leading-tight tracking-wider ${TEAM[turn.team].text}`}>{state.coop ? (state.rival ? `Le jeu a découvert « ${state.rival} »` : 'À vous de jouer') : `Au tour des ${TEAM[turn.team].name}`}</p>
                     <StepTimer endsAt={turn.endsAt} />
                   </>
                 ) : (
                   <motion.p initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className={`font-display text-2xl sm:text-4xl leading-tight tracking-wider ${TEAM[state.winner].text}`}>
-                    🏆 Les {TEAM[state.winner].name} gagnent !
+                    {state.coop ? (state.winner === 'red' ? '🏆 Vous avez gagné !' : 'Le jeu a gagné') : `🏆 Les ${TEAM[state.winner].name} gagnent !`}
                   </motion.p>
                 )}
               </div>
@@ -357,7 +361,9 @@ export default function CodenamesGame() {
 
             {state.phase === 'GAME_OVER' && (
               <p className="text-center text-sm text-slate-300 -mt-2">
-                {state.reason === 'ASSASSIN' ? "L'autre équipe a touché l'assassin 💀" : 'Toutes leurs cartes ont été trouvées.'}
+                {state.coop
+                  ? (state.winner === 'red' ? 'Toutes vos cartes sont trouvées.' : state.reason === 'ASSASSIN' ? 'Vous avez touché l\'assassin 💀' : 'Il a découvert toutes ses cartes avant vous.')
+                  : state.reason === 'ASSASSIN' ? 'L\'autre équipe a touché l\'assassin 💀' : 'Toutes leurs cartes ont été trouvées.'}
               </p>
             )}
 
@@ -388,8 +394,8 @@ export default function CodenamesGame() {
 
             {state.phase === 'GAME_OVER' && (isHost ? (
               <div className="flex flex-col sm:flex-row justify-center gap-3">
-                <button className="btn btn-primary" onClick={() => api.gameAction('newBoard', {})}>🔁 Nouvelle partie (mêmes équipes)</button>
-                <button className="btn btn-ghost" onClick={() => api.gameAction('changeTeams', {})}>👥 Changer les équipes</button>
+                <button className="btn btn-primary" onClick={() => api.gameAction('newBoard', {})}>🔁 {state.coop ? 'Nouvelle grille' : 'Nouvelle partie (mêmes équipes)'}</button>
+                <button className="btn btn-ghost" onClick={() => api.gameAction('changeTeams', {})}>👥 {state.coop ? 'Changer d\'espion' : 'Changer les équipes'}</button>
                 <button className="btn btn-ghost" onClick={() => api.gameAction('endGame', {})}>🏠 Lobby</button>
               </div>
             ) : (
@@ -399,7 +405,7 @@ export default function CodenamesGame() {
             {isHost && state.phase === 'PLAYING' && (
               <div className="text-right">
                 <button className="text-xs text-slate-500 hover:text-rose-300" style={{ minHeight: 0 }} onClick={() => api.gameAction('changeTeams', {})}>
-                  👥 Revenir au choix des équipes
+                  👥 {state.coop ? 'Revenir au choix de l\'espion' : 'Revenir au choix des équipes'}
                 </button>
               </div>
             )}

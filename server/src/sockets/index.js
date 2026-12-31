@@ -340,6 +340,8 @@ export function registerSocketHandlers(io, socket) {
       }
     }
     if (GameClass.inPerson && !room.together) room.setTogether(true); // ces jeux ne se jouent que dans la même pièce
+    const { custom: _c, customOnly: _o, ...kept } = parsed.options || {}; // les cartes écrites par l'hôte restent chez lui
+    room.gameOptions[gameId] = kept;
     room.startGame(GameClass, parsed.options);
   });
 
@@ -356,6 +358,17 @@ export function registerSocketHandlers(io, socket) {
       socket.emit('error', { code: 'SERVER_ERROR', message: 'Action impossible pour le moment, réessaie.' });
       room.emitGameState();
     }
+  });
+
+  // L'hôte change un réglage sans arrêter la partie (temps, points…)
+  on('game:tune', (data) => {
+    const parsed = validate(socket, schemas.gameTune, data);
+    if (!parsed) return;
+    const { room, player } = _getContext(socket);
+    if (!room || !player) return socket.emit('error', { code: 'NOT_IN_ROOM' });
+    if (player.id !== room.hostId) return socket.emit('error', { code: 'NOT_HOST', message: 'Seul l\'hôte peut changer les réglages.' });
+    if (!room.gameInstance) return socket.emit('error', { code: 'NO_GAME' });
+    room.tune(parsed.options);
   });
 
   // L'hôte arrête la partie en cours : tout le monde revient ensemble à la salle d'attente

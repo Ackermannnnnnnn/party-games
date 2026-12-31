@@ -1,4 +1,5 @@
 import { TableGame } from '../kit/TableGame.js';
+import { oneOf, yes } from '../kit/settings.js';
 
 /**
  * Dés menteurs : chacun cache ses dés et annonce « il y a au moins N dés de valeur F sur la table ».
@@ -6,9 +7,9 @@ import { TableGame } from '../kit/TableGame.js';
  * Les 1 sont des jokers. Celui qui se trompe perd un dé ; le dernier qui a des dés gagne.
  * BID → REVEAL → BID … → GAME_OVER
  */
-const TURN_SECS = [0, 30, 45, 60];
+const TURN_SECS = [0, 20, 30, 45, 60, 90];
 const REVEAL_MS = 14_000;
-const DEFAULTS = { dice: 0, turnSec: 45, wild: true, exact: true };
+const DEFAULTS = { dice: 0, turnSec: 45, wild: true, exact: true, loss: 'un', gain: 'reprend', memory: true };
 
 /** Nombre minimum pour annoncer la valeur `face` après l'annonce `last`. */
 export function minCount(last, face, wild) {
@@ -29,18 +30,26 @@ export class DesGame extends TableGame {
   static label = 'Dés menteurs';
   static minPlayers = 2;
   static maxPlayers = 8;
+  static live = ['turnSec', 'exact', 'loss', 'gain', 'memory'];
 
   static getOptionsManifest() { return { defaults: DEFAULTS, turnSecs: TURN_SECS, maxPlayers: 8 }; }
 
+  static sanitize(raw) {
+    const o = { ...DEFAULTS, ...(raw || {}) };
+    return {
+      dice: parseInt(o.dice, 10) ? Math.max(2, Math.min(6, parseInt(o.dice, 10))) : 0, // 0 : selon le nombre de joueurs
+      turnSec: oneOf(o.turnSec, TURN_SECS, DEFAULTS.turnSec),
+      wild: yes(o.wild, DEFAULTS.wild),
+      exact: yes(o.exact, DEFAULTS.exact),
+      loss: oneOf(o.loss, ['un', 'ecart'], DEFAULTS.loss),        // celui qui se trompe perd un dé, ou autant que l'écart
+      gain: oneOf(o.gain, ['reprend', 'autres'], DEFAULTS.gain),  // « Pile ! » juste : on reprend un dé, ou tous les autres en perdent un
+      memory: yes(o.memory, DEFAULTS.memory),                     // les annonces précédentes restent affichées
+    };
+  }
+
   constructor(room, options = {}) {
     super(room, options);
-    const o = { ...DEFAULTS, ...(options || {}) };
-    this.options = {
-      dice: parseInt(o.dice, 10) ? Math.max(2, Math.min(6, parseInt(o.dice, 10))) : 0, // 0 : selon le nombre de joueurs
-      turnSec: TURN_SECS.includes(Number(o.turnSec)) ? Number(o.turnSec) : 45,
-      wild: o.wild !== false,
-      exact: o.exact !== false,
-    };
+    this.options = DesGame.sanitize(options);
     this._clear();
   }
 
@@ -104,15 +113,20 @@ export class DesGame extends TableGame {
     this.endsAt = null;
     const all = [...this.dice.values()].flat();
     const real = countFace(all, this.bid.face, this.options.wild);
-    let loser; let gain = null;
-    if (exact) {
-      if (real === this.bid.count) { loser = null; if (this.count.get(pid) < this.startDice) { gain = pid; } } else loser = pid;
-    } else loser = real >= this.bid.count ? pid : this.bid.id;
-    if (loser) this.count.set(loser, this.count.get(loser) - 1);
+    let loser = null; let gain = null; let others = [];
+    if (exact && real === this.bid.count) {
+      if (this.options.gain === 'autres') others = this.alive().filter((id) => id !== pid);
+      else if (this.count.get(pid) < this.startDice) gain = pid;
+    } else loser = exact || real >= this.bid.count ? pid : this.bid.id;
+    // l'écart entre l'annonce et la réalité coûte plus cher si l'hôte l'a voulu
+    const lost = loser && this.options.loss === 'ecart' ? Math.max(1, Math.min(this.count.get(loser), Math.abs(real - this.bid.count))) : 1;
+    for (const id of loser ? [loser] : others) {
+      this.count.set(id, this.count.get(id) - (loser ? lost : 1));
+      if (this.count.get(id) === 0) this.out.push(id);
+    }
     if (gain) this.count.set(gain, this.count.get(gain) + 1);
     const eliminated = !!loser && this.count.get(loser) === 0;
-    if (eliminated) this.out.push(loser);
-    this.result = { callerId: pid, exact, bid: this.bid, real, loserId: loser, gainId: gain, eliminated };
+    this.result = { callerId: pid, exact, bid: this.bid, real, loserId: loser, lost, gainId: gain, othersLose: others.length > 0, eliminated };
     this.room.broadcast('game:event', { type: 'dice', payload: { ok: loser !== pid } });
     const next = loser || pid;
     this.until(REVEAL_MS, () => this._resume(next));
@@ -168,7 +182,7 @@ export class DesGame extends TableGame {
       players: this.order.map((id) => ({ ...this.person(id), here: this.room.players.get(id)?.connected ?? false, dice: this.count.get(id) || 0, shown: show ? this.dice.get(id) || [] : null })),
       turnId: this.phase === 'BID' ? this.turnId : null,
       total: this.phase === 'REVEAL' ? [...this.dice.values()].flat().length : this.total(),
-      bid: this.bid, bids: this.bids.slice(-6),
+      bid: this.bid, bids: this.options.memory ? this.bids.slice(-6) : [],
       mins: this.phase === 'BID' ? [1, 2, 3, 4, 5, 6].map((f) => minCount(this.bid, f, this.options.wild)) : null,
       result: show ? this.result : null,
       nextFirst: show ? this.nextFirst : null,

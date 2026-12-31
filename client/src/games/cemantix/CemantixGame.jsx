@@ -107,7 +107,7 @@ function Feed({ feed, players }) {
 function Reveal({ state, playerId, isHost }) {
   const ranking = [...state.players].sort((a, b) =>
     (a.foundRank ?? 99) - (b.foundRank ?? 99) || (b.bestTemp ?? -99) - (a.bestTemp ?? -99));
-  const reasons = { ALL_FOUND: 'Tout le monde a trouvé !', FOUND: "L'équipe a trouvé !", TIME: 'Temps écoulé.', HOST: "L'hôte a révélé le mot." };
+  const reasons = { ALL_FOUND: 'Tout le monde a trouvé !', FOUND: "L'équipe a trouvé !", FIRST: 'Premier arrivé !', TIME: 'Temps écoulé.', HOST: "L'hôte a révélé le mot." };
   return (
     <div className="space-y-6 text-center">
       <div className="space-y-2">
@@ -153,6 +153,24 @@ function Reveal({ state, playerId, isHost }) {
         </div>
       ) : (
         <p className="text-slate-400 italic text-sm">En attente de l'hôte…</p>
+      )}
+    </div>
+  );
+}
+
+/** Mots offerts par le jeu, de plus en plus proches du secret. */
+function OfferedWords({ hints, nextHintAt }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { if (!nextHintAt) return undefined; const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, [nextHintAt]);
+  if (!hints?.length && !nextHintAt) return null;
+  const s = nextHintAt ? Math.max(0, Math.ceil((nextHintAt - now) / 1000)) : null;
+  return (
+    <div className="rounded-2xl bg-white/[0.05] px-3 py-2.5 space-y-1.5">
+      <p className="text-sm text-slate-300">{hints.length ? 'Mots offerts' : 'Premier mot offert'}{s !== null && <> {hints.length ? '· prochain ' : ''}dans <span className="tabular-nums font-semibold text-white">{Math.floor(s / 60)}:{String(s % 60).padStart(2, '0')}</span></>}</p>
+      {hints.length > 0 && (
+        <ul className="flex flex-wrap gap-1.5">
+          {[...hints].reverse().map((h) => <li key={h.word} className="rounded-full bg-black/30 px-2.5 py-1 text-sm font-semibold">{h.word} <span style={{ color: tempColor(h.temp) }} className="tabular-nums">{formatTemp(h.temp)}</span></li>)}
+        </ul>
       )}
     </div>
   );
@@ -232,6 +250,7 @@ export default function CemantixGame() {
 
         <div className="space-y-3">
           <PlayersPanel players={state.players} playerId={playerId} mode={state.mode} />
+          <OfferedWords hints={state.hints} nextHintAt={state.nextHintAt} />
           <Feed feed={state.feed} players={state.players} />
         </div>
 

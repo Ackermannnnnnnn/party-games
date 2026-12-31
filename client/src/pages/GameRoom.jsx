@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useGameStore } from '../store/gameStore.js';
 import { api } from '../hooks/useSocket.js';
@@ -11,6 +11,7 @@ import InvitePanel from '../components/InvitePanel.jsx';
 import { FILTERS } from '../games/library.js';
 import TogetherCard from '../components/TogetherCard.jsx';
 import { useWakeLock } from '../hooks/useWakeLock.js';
+import LiveSettings, { hasLiveSettings } from '../components/LiveSettings.jsx';
 import MatchProgress from '../components/MatchProgress.jsx';
 import { PartyBar, PartyBoard, PartyBuilder } from '../components/Party.jsx';
 
@@ -18,6 +19,8 @@ export default function GameRoom() {
   const navigate = useNavigate();
   const { room, playerId, gameState, resetRoom, connected } = useGameStore();
   const [inviting, setInviting] = useState(false);
+  const [tuning, setTuning] = useState(false);
+  useEffect(() => { if (!gameState) setTuning(false); }, [!gameState]);
   const [mobileTab, setMobileTab] = useState('game');
   // un téléphone qui se verrouille perd la partie : on garde l'écran allumé
   useWakeLock(!!room && (!!gameState || !!room.together));
@@ -45,8 +48,8 @@ export default function GameRoom() {
       {/* Bandeau de la room : code à partager, joueurs, quitter */}
       <div className={`${compact ? 'px-1 lg:card lg:!py-3' : 'card !py-3 !px-3'} sm:!px-4 flex items-center gap-2 sm:gap-3 mb-3 lg:mb-4 lg:col-span-2`}>
         <button onClick={() => setInviting(true)} className="ticket group" style={{ minHeight: 0 }} title="Inviter : QR code et lien">
-          <span className="ticket-code text-xl sm:text-2xl">{room.code}</span>
-          <span className="rounded-lg bg-black/10 px-2 py-1 text-xs font-semibold group-hover:bg-black/15 transition">
+          <span className={`ticket-code text-xl sm:text-2xl ${inGame && isHost ? 'pr-1.5 sm:pr-0' : ''}`}>{room.code}</span>
+          <span className={`${inGame && isHost ? 'hidden sm:inline' : ''} rounded-lg bg-black/10 px-2 py-1 text-xs font-semibold group-hover:bg-black/15 transition`}>
             Inviter
           </span>
         </button>
@@ -60,6 +63,12 @@ export default function GameRoom() {
           {inGame ? `${getGame(room.gameId)?.icon || ''} ${getGame(room.gameId)?.label || ''}` : `${room.players.length} joueur${room.players.length > 1 ? 's' : ''} dans la room`}
         </p>
         <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+          {inGame && isHost && hasLiveSettings(room.gameId) && (
+            <button type="button" onClick={() => setTuning(true)} aria-label="Réglages de la partie" title="Réglages de la partie" className="btn btn-ghost text-sm !px-2.5 sm:!px-3 !py-2 !min-h-0">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="2.6" /><circle cx="8" cy="17" r="2.6" /></svg>
+              <span className="hidden sm:inline">Réglages</span>
+            </button>
+          )}
           {inGame && isHost && <StopGameButton />}
           <button onClick={leave} className="btn btn-ghost text-sm !px-2.5 sm:!px-3 !py-2 !min-h-0">
             Quitter
@@ -81,6 +90,7 @@ export default function GameRoom() {
 
       {inGame && room.party && <PartyBar party={room.party} isHost={isHost} me={room.players.find((p) => p.id === playerId)?.pseudo} />}
       {inviting && <InvitePanel code={room.code} onClose={() => setInviting(false)} />}
+      {tuning && inGame && isHost && <LiveSettings room={room} options={gameState.public?.options} onClose={() => setTuning(false)} />}
       <MatchProgress />
 
       {/* Tabs mobile */}
@@ -158,6 +168,7 @@ function TabBtn({ active, onClick, children }) {
 
 function Lobby({ room, isHost }) {
   const [building, setBuilding] = useState(false);
+  const setup = useRef(null);
   const [filter, setFilter] = useState('tous');
   useEffect(() => { setFilter(room.together ? 'reunis' : 'tous'); }, [room.together]);
   const party = room.party;
@@ -235,8 +246,9 @@ function Lobby({ room, isHost }) {
       </section>
       )}
 
+      {selected && isHost && !party && <JumpToGame target={setup} game={selected} />}
       {selected && (
-        <section className="card">
+        <section className="card scroll-mt-20" ref={setup}>
           {!isHost && !party && <p className="text-sm text-slate-400 mb-3">L'hôte a choisi :</p>}
           <div className="flex items-center gap-3 mb-4">
             <span className="text-4xl leading-none" aria-hidden="true">{selected.icon}</span>
@@ -275,6 +287,24 @@ function Lobby({ room, isHost }) {
         </section>
       )}
     </div>
+  );
+}
+
+/** Sur téléphone, les réglages sont sous la liste des jeux : une barre y mène directement. */
+function JumpToGame({ target, game }) {
+  const [below, setBelow] = useState(false);
+  useEffect(() => {
+    if (!target.current) return undefined;
+    const io = new IntersectionObserver(([e]) => setBelow(!e.isIntersecting && e.boundingClientRect.top > 0), { rootMargin: '0px 0px -120px 0px' });
+    io.observe(target.current);
+    return () => io.disconnect();
+  }, []);
+  if (!below) return null;
+  return (
+    <button type="button" onClick={() => target.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+      className="lg:hidden fixed z-40 bottom-3 inset-x-3 btn btn-token shadow-xl" style={{ marginBottom: 'env(safe-area-inset-bottom)' }}>
+      <span aria-hidden="true">{game.icon}</span> <span className="truncate">Régler et lancer {game.label}</span>
+    </button>
   );
 }
 

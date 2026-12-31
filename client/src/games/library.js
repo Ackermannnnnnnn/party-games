@@ -31,10 +31,11 @@ export const LIBRARY = {
     'Trouve le mot secret en proposant des mots.',
     'La température dit si ton mot est proche par le sens, pas par l\'orthographe.',
     'En course, le premier gagne ; en équipe, on cherche ensemble.'] },
-  codenames: { tags: ['reunis', 'distance', 'equipe', 'mots'], time: '15 à 20 min', rules: [
+  codenames: { tags: ['reunis', 'distance', 'duo', 'equipe', 'mots'], time: '15 à 20 min', rules: [
     'Chaque maître-espion voit quelles cartes appartiennent à son équipe.',
     'Il donne un mot et un nombre : ses agents touchent les cartes qui s\'y rapportent.',
-    'Première équipe à trouver toutes ses cartes. Toucher l\'assassin fait perdre tout de suite.'] },
+    'Première équipe à trouver toutes ses cartes. Toucher l\'assassin fait perdre tout de suite.',
+    'À deux ou trois, vous jouez ensemble contre le jeu : il découvre une de ses cartes après chaque tour.'] },
   blindtest: { tags: ['reunis', 'distance', 'duo', 'culture'], time: '10 min', rules: [
     'Un extrait se lance : trouve le film, la série, l\'anime ou la chanson.',
     'Plus tu réponds vite, plus tu marques.',

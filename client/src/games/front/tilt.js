@@ -12,7 +12,7 @@ export function useTilt(active, onTilt) {
   const cb = useRef(onTilt);
   cb.current = onTilt;
   useEffect(() => {
-    if (!active) return undefined;
+    if (!active) { setWorks(false); return undefined; }
     const step = createTilt();
     const on = (e) => {
       if (e.beta === null || e.gamma === null) return;

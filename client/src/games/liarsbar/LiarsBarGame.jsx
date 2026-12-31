@@ -78,6 +78,7 @@ function RouletteOverlay({ p, person }) {
   const who = person(shot.playerId);
   const revealed = !!shot.revealed || now >= shot.revealAt;
   const remaining = 6 - shot.chamber;
+  const bullets = p.options?.bullets || 1;
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
       className={`absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 rounded-[2rem] bg-black/80 backdrop-blur-sm ${revealed && shot.fired ? 'lb-shake' : ''}`}>
@@ -87,7 +88,7 @@ function RouletteOverlay({ p, person }) {
         <Avatar id={who.avatar} size="lg" className={revealed && shot.fired ? 'grayscale' : ''} />
         <div>
           <p className="text-xl sm:text-2xl font-bold">{who.pseudo}</p>
-          <p className="text-sm text-slate-300">Tir n°{shot.chamber + 1} · 1 chance sur {remaining}</p>
+          <p className="text-sm text-slate-300">Tir n°{shot.chamber + 1} · {bullets} chance{bullets > 1 ? 's' : ''} sur {remaining}</p>
         </div>
       </div>
       <Revolver shots={shot.chamber} spinning={!revealed} fired={shot.fired} revealed={revealed} />
@@ -124,7 +125,7 @@ function Seat({ s, pos, isCurrent, isMe, lastPlay, turnFrac }) {
       {s.alive && (
         <div className="flex items-center gap-1.5">
           <span className="flex -space-x-2" title={`${s.cards} carte(s)`}>
-            {Array.from({ length: Math.min(s.cards, 5) }).map((_, i) => <span key={i} className="lb-mini-back" />)}
+            {Array.from({ length: Math.min(s.cards, 6) }).map((_, i) => <span key={i} className="lb-mini-back" />)}
             {s.cards === 0 && <span className="text-[10px] text-slate-500">0</span>}
           </span>
           <span className="flex gap-0.5" title={`${s.shots}/6 tirs`}>
@@ -375,7 +376,7 @@ function Hud3D({ p, person, tableCard, now, turnFrac, myTurn, canAccuse, selecte
             <Avatar id={person(shot.playerId).avatar} size="md" className={revealed && shot.fired ? 'grayscale' : ''} />
             <div className="text-left">
               <p className="font-bold text-amber-50">{person(shot.playerId).pseudo} · balle n°{shot.chamber + 1}</p>
-              {!revealed ? <p className="text-xs text-amber-100/80">1 chance sur {6 - shot.chamber}…</p>
+              {!revealed ? <p className="text-xs text-amber-100/80">{p.options?.bullets || 1} chance{p.options?.bullets > 1 ? 's' : ''} sur {6 - shot.chamber}…</p>
                 : shot.fired ? <p className="lb-title text-4xl text-red-500 leading-none">BANG</p>
                   : <p className="lb-title text-3xl text-emerald-300 leading-none">*clic*</p>}
             </div>

@@ -2,6 +2,7 @@ import { BaseGame } from '../../core/BaseGame.js';
 import { pickPair, isValidTheme, listThemes, THEMES } from './themes.js';
 import { sameWord } from './wordRules.js';
 import { logger } from '../../utils/logger.js';
+import { between, oneOf } from '../kit/settings.js';
 
 /**
  * Phases :
@@ -30,7 +31,6 @@ const PHASES = {
 };
 
 /** Révélation du mot : on attend que chacun ait vu son mot (« Prêt »), au plus ce délai. */
-const REVEAL_MAX_MS = 25_000;
 const REVEAL_ALL_READY_MS = 1200;
 const MR_WHITE_GUESS_DURATION_MS = 45_000;
 /** Mr White s'ajoute aux imposteurs : il faut 1 imposteur + Mr White + 2 civils. */
@@ -53,6 +53,9 @@ const DEFAULT_OPTIONS = {
   mrWhiteEnabled: false,  // Si true : un joueur EN PLUS des imposteurs est "Mr White" (sans mot)
   clueMode: 'ecrit',      // ecrit : on tape son indice · oral : on le dit à voix haute
   showTheme: true,        // le thème du mot est affiché à tout le monde
+  revealSec: 25,          // temps pour lire son mot
+  clueRounds: 0,          // tours d'indices avant le vote ; 0 = on décide après chaque tour
+  tie: 'imposteur',       // égalité au vote : l'imposteur s'en sort, ou on revote une fois
 };
 
 /** Joueur le plus voté d'un décompte. `id` vaut null s'il y a égalité ou aucun vote. */
@@ -68,6 +71,7 @@ function topOf(tally) {
 
 export class ImposterGame extends BaseGame {
   static id = 'imposter';
+  static live = ['themes', 'level', 'imposterCount', 'mrWhiteEnabled', 'voteDurationSec', 'turnDurationSec', 'revealSec', 'clueRounds', 'tie'];
   static label = "Jeu de l'imposteur";
   static minPlayers = 3;
   static maxPlayers = 12;
@@ -140,6 +144,9 @@ export class ImposterGame extends BaseGame {
     o.turnDurationSec = Math.max(0, Math.min(120, parseInt(o.turnDurationSec, 10) || 0));
     o.mrWhiteEnabled  = !!o.mrWhiteEnabled;
     o.showTheme       = o.showTheme !== false;
+    o.revealSec       = oneOf(o.revealSec, [15, 25, 40, 60], 25);
+    o.clueRounds      = between(o.clueRounds, 0, 4, 0);
+    o.tie             = o.tie === 'revote' ? 'revote' : 'imposteur';
     return o;
   }
 
@@ -153,9 +160,9 @@ export class ImposterGame extends BaseGame {
 
   _startReveal() {
     this.readyIds.clear();
-    this.revealEndsAt = Date.now() + REVEAL_MAX_MS;
+    this.revealEndsAt = Date.now() + this.options.revealSec * 1000;
     this.setPhase(PHASES.REVEAL);
-    this.setTimer(REVEAL_MAX_MS, () => {
+    this.setTimer(this.options.revealSec * 1000, () => {
       if (this.phase === PHASES.REVEAL) this._startSpeakingRound();
     });
   }
@@ -206,6 +213,7 @@ export class ImposterGame extends BaseGame {
     this.guessEndsAt = null;
     this.lastResult = null;
     this.speakingRound = 0;
+    this.revoted = false;
     this.currentSpeakerIdx = 0;
     this.turnEndsAt = null;
     for (const id of ids) if (!this.scores.has(id)) this.scores.set(id, 0);
@@ -253,10 +261,7 @@ export class ImposterGame extends BaseGame {
     if (!this._isCurrentSpeakerActionable()) {
       this._advanceSpeaker(false);
     }
-    if (this.currentSpeakerIdx >= this.speakingOrder.length) {
-      this.setPhase(PHASES.ROUND_END);
-      return;
-    }
+    if (this.currentSpeakerIdx >= this.speakingOrder.length) return this._roundEnd();
     this._armTurnTimer();
     this.setPhase(PHASES.DESCRIBE);
   }
@@ -294,8 +299,7 @@ export class ImposterGame extends BaseGame {
       this.currentSpeakerIdx += 1;
       if (this.currentSpeakerIdx >= this.speakingOrder.length) {
         this.turnEndsAt = null;
-        this.setPhase(PHASES.ROUND_END);
-        return;
+        return this._roundEnd();
       }
       if (this._isCurrentSpeakerActionable()) {
         this._armTurnTimer();
@@ -303,6 +307,13 @@ export class ImposterGame extends BaseGame {
         return;
       }
     }
+  }
+
+  /** Tous ont parlé : au vote si le nombre de tours prévu est atteint, sinon on enchaîne (ou on demande). */
+  _roundEnd() {
+    const n = this.options.clueRounds;
+    if (!n || !this._requiredVoterIds().length) return this.setPhase(PHASES.ROUND_END);
+    return this.speakingRound >= n ? this._startVotePhase() : this._startSpeakingRound();
   }
 
   /** Vrai si le joueur est spectateur (a rejoint en cours, pas dans la partie). */
@@ -552,6 +563,11 @@ export class ImposterGame extends BaseGame {
     }
     const imp = topOf(tallyImp);
     const mw = this.mrWhiteActive ? topOf(tallyMW) : { id: null, tied: false };
+    if (this.options.tie === 'revote' && !this.revoted && imp.tied) {
+      this.revoted = true;
+      this.room.broadcast('room:notice', { code: 'REVOTE', message: 'Égalité : on revote, une dernière fois.' });
+      return this._startVotePhase();
+    }
     this.voteOutcome = { tallyImp, tallyMW, imp, mw };
     // Le plus voté de chaque décompte est éliminé (personne en cas d'égalité).
     this.eliminatedIds = new Set([imp.id, mw.id].filter(Boolean));

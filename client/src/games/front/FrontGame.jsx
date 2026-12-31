@@ -31,18 +31,20 @@ export default function FrontGame() {
 function Ready({ p, playerId, person, isHost, tv }) {
   const mine = p.holderId === playerId;
   const who = person(p.holderId);
-  const go = async () => { await askTilt(); act('go'); };
+  const go = async () => { if (p.options.tilt) await askTilt(); act('go'); };
   const lend = !mine && p.starters.includes(playerId); // il n'a pas de téléphone sous la main
   return (
     <>
       <div className="flex flex-col items-center gap-3"><Avatar id={who.avatar} size="xl" /><p className="font-display text-4xl text-slate-50">{mine ? 'À toi de deviner' : `${who.pseudo} va deviner`}</p></div>
       {mine ? (
         <>
-          <ol className="mx-auto max-w-sm text-left space-y-1.5 text-slate-200 list-decimal pl-5">
-            <li>Touche le bouton, puis pose le téléphone sur ton front, écran vers les autres.</li>
-            <li>Mot trouvé : penche l'écran vers le <strong>sol</strong>.</li>
-            <li>Mot trop dur : penche l'écran vers le <strong>plafond</strong>.</li>
-          </ol>
+          {p.options.tilt ? (
+            <ol className="mx-auto max-w-sm text-left space-y-1.5 text-slate-200 list-decimal pl-5">
+              <li>Touche le bouton, puis pose le téléphone sur ton front, écran vers les autres.</li>
+              <li>Mot trouvé : penche l'écran vers le <strong>sol</strong>.</li>
+              <li>Mot trop dur : penche l'écran vers le <strong>plafond</strong>.</li>
+            </ol>
+          ) : <p className="text-slate-200">Touche le bouton, puis pose le téléphone sur ton front, écran vers les autres. Ils valident depuis leur téléphone.</p>}
           <button type="button" className="btn btn-token w-full !text-2xl !py-6" onClick={go}>C'est parti</button>
         </>
       ) : <p className={`${tv ? 'text-2xl' : ''} text-slate-300`}>Vous lui ferez deviner le mot affiché sur son front : parlez, mimez, tout est permis sauf le mot.</p>}
@@ -60,14 +62,14 @@ function Forehead({ p, priv }) {
   const left = useSeconds(p.endsAt);
   const timer = useRef(null);
   const mark = (ok) => {
-    if (serverNow() < p.startsAt) return;
+    if (serverNow() < p.startsAt || (!ok && p.passesLeft === 0)) return;
     act('mark', { ok, no: p.cardNo });
     navigator.vibrate?.(ok ? 80 : [40, 60, 40]);
     setFlash(ok ? 'ok' : 'pass');
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setFlash(null), 700);
   };
-  const works = useTilt(true, (dir) => mark(dir === 'down'));
+  const works = useTilt(p.options.tilt, (dir) => mark(dir === 'down'));
   const bg = flash === 'ok' ? 'bg-emerald-500' : flash === 'pass' ? 'bg-amber-500' : 'bg-[#4b35d6]';
   const word = priv.card?.w || '';
   return (
@@ -83,7 +85,7 @@ function Forehead({ p, priv }) {
         )}
         {started && !works && !flash && (
           <div className="absolute bottom-3 inset-x-4 grid grid-cols-2 gap-3">
-            <button type="button" className="btn bg-black/25 text-white" onClick={() => mark(false)}>Passer</button>
+            <button type="button" className="btn bg-black/25 text-white disabled:opacity-30" disabled={p.passesLeft === 0} onClick={() => mark(false)}>Passer</button>
             <button type="button" className="btn bg-white text-slate-900" onClick={() => mark(true)}>Trouvé</button>
           </div>
         )}
@@ -105,10 +107,10 @@ function Watch({ p, priv, person, tv, isHost }) {
         <>
           <div className="rounded-2xl bg-slate-50 text-slate-900 px-4 py-8"><p className="text-sm text-slate-500">Fais-lui deviner</p><p className="font-display text-4xl leading-tight break-words">{priv.card.w}</p></div>
           <div className="grid grid-cols-[1fr_2fr] gap-2">
-            <button type="button" className="btn btn-ghost" onClick={() => act('mark', { ok: false, no: p.cardNo })}>Passer</button>
+            <button type="button" className="btn btn-ghost disabled:opacity-30" disabled={p.passesLeft === 0} onClick={() => act('mark', { ok: false, no: p.cardNo })}>Passer{p.passesLeft > 0 ? ` (${p.passesLeft})` : ''}</button>
             <button type="button" className="btn bg-emerald-500 hover:bg-emerald-600 text-white" onClick={() => act('mark', { ok: true, no: p.cardNo })}>Trouvé</button>
           </div>
-          <p className="text-xs text-slate-400">Utile si le téléphone de {who.pseudo} ne détecte pas l'inclinaison.</p>
+          {p.options.tilt && <p className="text-xs text-slate-400">Utile si le téléphone de {who.pseudo} ne détecte pas l'inclinaison.</p>}
         </>
       )}
       <p className={`${tv ? 'text-3xl' : ''} text-emerald-200`}>{found} trouvé{found > 1 ? 's' : ''}</p>

@@ -35,6 +35,8 @@ export default function PhaseReveal() {
               +{mine.points} pts{mine.doubled ? ' (×2)' : ''}{mine.streak >= 2 ? ` · 🔥 série de ${mine.streak}` : ''}{mine.fast ? ' · ⚡ éclair' : ''}
             </p>
           )}
+          {!mine.correct && mine.points < 0 && <p className="text-sm font-semibold">{mine.points} pts</p>}
+          {mine.lifeLost && !mine.justEliminated && !mine.saved && <p className="text-sm font-bold text-rose-200 mt-1">Tu perds une vie.</p>}
           {mine.justEliminated && <p className="text-sm font-bold text-rose-200 mt-1">💀 Tu es éliminé !</p>}
           {mine.saved && <p className="text-sm text-amber-200 mt-1">😅 Tout le monde s'est trompé : personne n'est éliminé.</p>}
         </motion.div>
@@ -89,6 +91,8 @@ export default function PhaseReveal() {
                 <span className="w-5 text-center text-sm">{['🥇', '🥈', '🥉'][i] || i + 1}</span>
                 <Avatar id={pl.avatar} size="xs" />
                 <span className="flex-1 truncate text-sm font-semibold">{pl.pseudo}{pl.eliminated ? ' 💀' : ''}</span>
+                {pl.lives > 0 && <span className="text-xs" aria-label={`${pl.lives} vies`}>{'❤️'.repeat(pl.lives)}</span>}
+                {res?.points < 0 && <span className="text-xs font-bold text-rose-300">{res.points}</span>}
                 {res?.points > 0 && <span className="text-xs font-bold text-emerald-300">+{res.points}</span>}
                 {pl.streak >= 2 && <span className="text-xs">🔥{pl.streak}</span>}
                 <span className="font-mono text-sm font-bold tabular-nums">{pl.points}</span>
@@ -99,7 +103,7 @@ export default function PhaseReveal() {
       </div>
 
       <div className="flex items-center gap-3">
-        <div className="flex-1"><TimeBar endsAt={p.phaseEndsAt} totalMs={7000} /></div>
+        <div className="flex-1"><TimeBar endsAt={p.phaseEndsAt} totalMs={p.revealMs || 7000} /></div>
         {isHost && (
           <button type="button" className="btn btn-primary !py-2 text-sm" onClick={() => api.gameAction('next', {})}>{last ? '🏆 Résultats' : 'Suivante ⏭'}</button>
         )}

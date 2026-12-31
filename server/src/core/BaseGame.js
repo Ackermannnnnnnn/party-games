@@ -17,6 +17,8 @@ export class BaseGame {
   static label = 'Base Game';
   /** Accepte des joueurs sans téléphone (on se prête celui d'un autre). */
   static guests = false;
+  /** Réglages que l'hôte peut changer sans arrêter la partie (ils servent dès le tour ou la manche d'après). */
+  static live = [];
 
   constructor(room, options = {}) {
     this.room = room;
@@ -34,6 +36,19 @@ export class BaseGame {
   getPrivateStateFor(_playerId) { return {}; }
   /** Un téléphone vient de se déconnecter ou de revenir : ne pas attendre sa réponse. */
   onPresence(_playerId) {}
+
+  /** Réglages vérifiés à partir de valeurs brutes. */
+  _clean(raw) { return this.constructor.sanitize ? this.constructor.sanitize(raw) : this._sanitizeOptions(raw); }
+
+  /** Change des réglages en cours de partie ; renvoie ceux qui ont vraiment changé. */
+  tune(patch) {
+    const keys = this.constructor.live.filter((k) => Object.hasOwn(patch || {}, k));
+    const clean = this._clean({ ...this.options, ...Object.fromEntries(keys.map((k) => [k, patch[k]])) });
+    const changed = keys.filter((k) => JSON.stringify(clean[k]) !== JSON.stringify(this.options[k]));
+    for (const k of changed) this.options[k] = clean[k];
+    if (changed.length) this.room.emitGameState();
+    return Object.fromEntries(changed.map((k) => [k, this.options[k]]));
+  }
 
   // ───────── Helpers FSM ─────────
   setPhase(newPhase) {

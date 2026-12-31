@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { socket } from '../../lib/socket.js';
+import { More } from '../kit/kit.jsx';
 import { useGameOptions } from '../../hooks/useGameOptions.js';
 
 const DEFAULT_OPTS = { writeSec: 60, drawSec: 90, guessSec: 45, turns: 0 };
@@ -18,7 +19,7 @@ function ReadOnly({ value }) {
 }
 
 /** Options de Gartic Phone, synchronisées en temps réel entre l'hôte et les joueurs. */
-export default function TelephoneOptions({ playerCount, onStart }) {
+export default function TelephoneOptions({ playerCount, together, onStart }) {
   const [manifest, setManifest] = useState(null);
   const [opts, setOpts, isHost] = useGameOptions('telephone', DEFAULT_OPTS);
 
@@ -90,6 +91,8 @@ export default function TelephoneOptions({ playerCount, onStart }) {
         À la fin, on découvre ensemble comment chaque phrase a déraillé.
         {playerCount >= 3 && <> Avec {playerCount} joueurs : {steps} étapes, environ {maxMinutes} min au maximum.</>}
       </p>
+
+      <More game="telephone" o={opts} setO={setOpts} isHost={isHost} ctx={{ together, n: playerCount }} />
 
       {isHost && (
         <button

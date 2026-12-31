@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { socket } from '../../lib/socket.js';
+import { More } from '../kit/kit.jsx';
 import { useGameOptions } from '../../hooks/useGameOptions.js';
 
 const DEFAULT_OPTS = {
@@ -12,7 +13,7 @@ const DEFAULT_OPTS = {
   hardLetters: false,
 };
 
-export default function PetitBacOptions({ playerCount, onStart }) {
+export default function PetitBacOptions({ playerCount, together, onStart }) {
   const [manifest, setManifest] = useState(null);
   const [opts, setOpts, isHost] = useGameOptions('petitbac', DEFAULT_OPTS);
   const [newCustom, setNewCustom] = useState('');
@@ -212,6 +213,8 @@ export default function PetitBacOptions({ playerCount, onStart }) {
           </div>
         )}
       </div>
+
+      <More game="petitbac" o={opts} setO={setOpts} isHost={isHost} ctx={{ together, n: playerCount }} />
 
       {isHost && (
         <button

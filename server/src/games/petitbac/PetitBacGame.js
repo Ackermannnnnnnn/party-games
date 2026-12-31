@@ -5,6 +5,7 @@ import {
   listCategories, getCategoryById,
 } from './categories.js';
 import { logger } from '../../utils/logger.js';
+import { oneOf, yes } from '../kit/settings.js';
 
 const PHASES = {
   ROUND_INTRO: 'ROUND_INTRO',
@@ -15,8 +16,6 @@ const PHASES = {
 };
 
 const ROUND_INTRO_DURATION_MS = 4000;
-const STOP_GRACE_MS = 10_000;
-const VALIDATION_TIMER_MS = 60_000;
 
 const DEFAULT_OPTIONS = {
   categoryIds: DEFAULT_CATEGORY_IDS,
@@ -26,6 +25,10 @@ const DEFAULT_OPTIONS = {
   validationMode: 'collective',  // 'collective' | 'auto' | 'host'
   stopMode: 'anyFull',           // 'disabled' | 'anyFull' | 'host'
   hardLetters: false,
+  stopSec: 10,                   // temps laissé aux autres après le STOP
+  samePts: 5,                    // points quand quelqu'un d'autre a la même réponse
+  solo: false,                   // 15 points quand on est seul à avoir trouvé
+  fullBonus: 10,                 // grille complète et valable
 };
 
 function normalize(s) {
@@ -41,6 +44,7 @@ export class PetitBacGame extends BaseGame {
   static label = 'Petit Bac';
   static minPlayers = 3;
   static maxPlayers = 12;
+  static live = ['nbRounds', 'timePerRoundSec', 'stopMode', 'stopSec', 'hardLetters', 'samePts', 'solo', 'fullBonus'];
 
   static getOptionsManifest() {
     return {
@@ -101,6 +105,10 @@ export class PetitBacGame extends BaseGame {
     o.validationMode = ['collective', 'auto', 'host'].includes(o.validationMode) ? o.validationMode : 'collective';
     o.stopMode = ['disabled', 'anyFull', 'host'].includes(o.stopMode) ? o.stopMode : 'anyFull';
     o.hardLetters = !!o.hardLetters;
+    o.stopSec = oneOf(o.stopSec, [0, 5, 10, 20], 10);
+    o.samePts = oneOf(o.samePts, [0, 5, 10], 5);
+    o.solo = yes(o.solo, false);
+    o.fullBonus = oneOf(o.fullBonus, [0, 10, 20], 10);
     return o;
   }
 
@@ -220,6 +228,7 @@ export class PetitBacGame extends BaseGame {
     }
 
     const duplicateMap = new Map();
+    const aloneMap = new Map(); // seul à avoir une réponse valable dans la catégorie
     for (const cat of cats) {
       const groups = new Map();
       for (const pid of playerIds) {
@@ -229,6 +238,8 @@ export class PetitBacGame extends BaseGame {
         if (!groups.has(key)) groups.set(key, []);
         groups.get(key).push(pid);
       }
+      const found = [...groups.values()].flat();
+      if (found.length === 1 && playerIds.length > 1) aloneMap.set(`${found[0]}_${cat.id}`, true);
       for (const [_, pids] of groups) {
         if (pids.length > 1) for (const pid of pids) duplicateMap.set(`${pid}_${cat.id}`, true);
       }
@@ -243,7 +254,7 @@ export class PetitBacGame extends BaseGame {
         const dup = !!duplicateMap.get(`${pid}_${cat.id}`);
         let points = 0;
         if (v.valid) {
-          points = dup ? 5 : 10;
+          points = dup ? this.options.samePts : this.options.solo && aloneMap.get(`${pid}_${cat.id}`) ? 15 : 10;
           validCount += 1;
         }
         perCategory[cat.id] = {
@@ -252,7 +263,7 @@ export class PetitBacGame extends BaseGame {
         };
         total += points;
       }
-      if (validCount === cats.length && cats.length > 0) total += 10;
+      if (validCount === cats.length && cats.length > 0) total += this.options.fullBonus;
       this.scores.set(pid, (this.scores.get(pid) || 0) + total);
       result[pid] = { perCategory, total, fullClear: validCount === cats.length };
     }
@@ -342,7 +353,7 @@ export class PetitBacGame extends BaseGame {
     this.submittedIds.add(playerId);
     this.clearAllTimers();
     const remaining = Math.max(0, this.writingEndsAt - Date.now());
-    const newRemaining = Math.min(remaining, STOP_GRACE_MS);
+    const newRemaining = Math.min(remaining, this.options.stopSec * 1000);
     this.writingEndsAt = Date.now() + newRemaining;
     this.setTimer(newRemaining, () => {
       if (this.phase === PHASES.WRITING) this._endWriting();

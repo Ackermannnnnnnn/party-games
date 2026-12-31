@@ -1,29 +1,42 @@
 import { TableGame, customCards } from '../kit/TableGame.js';
 import { PREFERE, QUI } from './questions.js';
+import { oneOf, yes } from '../kit/settings.js';
 
 /**
  * Qui de nous ? : on vote en secret pour un joueur (« Qui de nous arriverait en retard… ? »)
  * ou entre deux choix (« Tu préfères… »). Voter comme la majorité rapporte un point.
  * VOTE → RESULT → … → GAME_OVER
  */
-const COUNTS = [10, 15, 20, 30];
+const COUNTS = [5, 10, 15, 20, 30, 50];
 const MODES = ['qui', 'prefere', 'mix'];
-const VOTE_MS = 40_000;
+const VOTE_SECS = [15, 25, 40, 60];
+const SCORING = ['majorite', 'minorite', 'aucun'];
 const RESULT_MS = 60_000;
-const DEFAULTS = { mode: 'mix', count: 15, custom: '', customOnly: false };
+const DEFAULTS = { mode: 'mix', count: 15, voteSec: 40, open: true, self: true, scoring: 'majorite' };
 
 export class QuiDeNousGame extends TableGame {
   static id = 'quidenous';
   static label = 'Qui de nous ?';
   static minPlayers = 3;
   static maxPlayers = 20;
+  static live = ['voteSec', 'open', 'self', 'scoring'];
 
   static getOptionsManifest() { return { defaults: DEFAULTS, counts: COUNTS, total: { qui: QUI.length, prefere: PREFERE.length } }; }
 
+  static sanitize(raw) {
+    const o = { ...DEFAULTS, ...(raw || {}) };
+    return {
+      mode: oneOf(o.mode, MODES, DEFAULTS.mode), count: oneOf(o.count, COUNTS, DEFAULTS.count), voteSec: oneOf(o.voteSec, VOTE_SECS, DEFAULTS.voteSec),
+      open: yes(o.open, DEFAULTS.open),   // on montre qui a voté quoi
+      self: yes(o.self, DEFAULTS.self),   // on peut voter pour soi
+      scoring: oneOf(o.scoring, SCORING, DEFAULTS.scoring),
+    };
+  }
+
   constructor(room, options = {}) {
     super(room, options);
-    const o = { ...DEFAULTS, ...(options || {}) };
-    this.options = { mode: MODES.includes(o.mode) ? o.mode : 'mix', count: COUNTS.includes(Number(o.count)) ? Number(o.count) : 15 };
+    const o = options || {};
+    this.options = QuiDeNousGame.sanitize(o);
     this.mine = customCards(o.custom, { len: 140 });
     this.onlyMine = o.customOnly === true && this.mine.length > 0;
     this._clear();
@@ -62,7 +75,7 @@ export class QuiDeNousGame extends TableGame {
     this.n += 1;
     this.votes = new Map(); this.result = null;
     this.targets = this.here();
-    this.until(VOTE_MS, () => this._show());
+    this.until(this.options.voteSec * 1000, () => this._show());
     this.setPhase('VOTE');
   }
 
@@ -74,9 +87,11 @@ export class QuiDeNousGame extends TableGame {
     const top = [...tally].filter(([, c]) => c === max).map(([v]) => v);
     // il faut une vraie majorité relative : un vote éparpillé ne rapporte rien
     const winners = max >= 2 ? top : [];
-    for (const [id, v] of this.votes) if (winners.includes(v)) this.add(id, 1);
+    // minorité : le point va à ceux qui ont voté autrement que les autres
+    const scored = this.options.scoring === 'majorite' ? (v) => winners.includes(v) : this.options.scoring === 'minorite' ? (v) => winners.length > 0 && !winners.includes(v) : () => false;
+    for (const [id, v] of this.votes) if (scored(v)) this.add(id, 1);
     if (this.q.t === 'qui') for (const id of winners) this.named.set(id, (this.named.get(id) || 0) + 1);
-    this.result = { tally: Object.fromEntries(tally), top: winners, votes: Object.fromEntries(this.votes) };
+    this.result = { tally: Object.fromEntries(tally), top: winners, votes: this.options.open ? Object.fromEntries(this.votes) : {}, scored: [...this.votes].filter(([, v]) => scored(v)).map(([id]) => id) };
     this.until(RESULT_MS, () => this._next());
     this.setPhase('RESULT');
   }
@@ -98,7 +113,7 @@ export class QuiDeNousGame extends TableGame {
     if (this.common(pid, type)) return;
     if (type === 'vote' && this.phase === 'VOTE') {
       const v = String(payload?.v ?? '');
-      if (this.q.t === 'prefere' ? !['a', 'b'].includes(v) : !this.targets.includes(v)) return;
+      if (this.q.t === 'prefere' ? !['a', 'b'].includes(v) : !this.targets.includes(v) || (!this.options.self && v === pid)) return;
       this.know(pid);
       this.votes.set(pid, v);
       return this._check();

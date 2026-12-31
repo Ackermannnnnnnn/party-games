@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { socket } from '../../lib/socket.js';
+import { More } from '../kit/kit.jsx';
 import { useGameOptions } from '../../hooks/useGameOptions.js';
 import { unlockAudio } from './audio.js';
 
@@ -31,7 +32,7 @@ const ANSWER_MODES = [
   { id: 'buzzer', label: '🔔 Buzzer', desc: 'Le premier qui buzze met en pause et répond.' },
 ];
 
-export default function BlindTestOptions({ playerCount, onStart }) {
+export default function BlindTestOptions({ playerCount, together, onStart }) {
   const [manifest, setManifest] = useState(null);
   const [rawOpts, setOpts, isHost] = useGameOptions('blindtest', DEFAULT_OPTS);
 
@@ -143,6 +144,8 @@ export default function BlindTestOptions({ playerCount, onStart }) {
       </section>
 
       <p className="text-[11px] text-slate-500 text-center">Extraits de 30 s fournis par Deezer · plus tu trouves vite, plus tu marques.</p>
+
+      <More game="blindtest" o={opts} setO={setOpts} isHost={isHost} ctx={{ together, n: playerCount }} />
 
       {isHost && (
         <>

@@ -32,7 +32,7 @@ export default function VeriteGame() {
 
   return (
     <div className="card !p-4 sm:!p-6 space-y-5 text-center">
-      <p className="text-sm text-slate-400">Tour {p.turn} sur {p.options.turns} · {p.level?.icon} {p.level?.label}</p>
+      <p className="text-sm text-slate-400">Tour {p.turn}{p.options.turns ? ` sur ${p.options.turns}` : ''} · {p.level?.icon} {p.level?.label}</p>
       {p.phase === 'SPIN' && <Spin p={p} />}
       {p.phase !== 'SPIN' && (
         <div className="flex flex-col items-center gap-2"><Avatar id={who.avatar} size={p.phase === 'CHOOSE' || tv ? 'xl' : 'lg'} /><p className="font-display text-4xl text-slate-50">{mine ? 'À toi !' : who.pseudo}</p></div>
@@ -58,10 +58,10 @@ export default function VeriteGame() {
           {(mine || isHost) && (
             <div className="space-y-2">
               <div className="grid grid-cols-[1fr_2fr] gap-2">
-                <button type="button" className="btn btn-ghost" onClick={() => act('done', { ok: false })}>Refuser</button>
+                <button type="button" className="btn btn-ghost" onClick={() => act('done', { ok: false })}>Refuser{p.options.refusal ? ` (−${p.options.refusal})` : ''}</button>
                 <button type="button" className="btn btn-token" onClick={() => act('done', { ok: true })}>C'est fait (+{p.kind === 'verite' ? 1 : 2})</button>
               </div>
-              {p.canSwap && <button type="button" className="text-sm text-slate-300 underline" onClick={() => act('another')}>Une autre (une seule fois)</button>}
+              {p.canSwap && <button type="button" className="text-sm text-slate-300 underline" onClick={() => act('another')}>Une autre carte</button>}
             </div>
           )}
         </>

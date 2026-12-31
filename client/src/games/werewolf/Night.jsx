@@ -204,7 +204,7 @@ function Guard({ ctx }) {
   return (
     <div className="space-y-3">
       <YourTurn icon="🛡️" title="Le garde" text={`Qui protèges-tu des loups cette nuit ?${priv.guardLast ? ` (pas ${name(priv.guardLast)}, déjà protégé hier)` : ''}`} />
-      <Village players={s.players} meId={playerId} known={known} tags={tags} canPick={(p) => p.alive && p.id !== priv.guardLast} picked={sel} onPick={toggle}
+      <Village players={s.players} meId={playerId} known={known} tags={tags} canPick={(p) => p.alive && p.id !== priv.guardLast && (p.id !== playerId || s.options.guardSelf !== false)} picked={sel} onPick={toggle}
         center={<Campfire icon="🛡️" label={sel[0] ? name(sel[0]) : 'Choisis un joueur'} />} />
       <ActionBar>
         <button type="button" className="lg-btn" disabled={!sel[0]} onClick={() => act('guard', { targetId: sel[0] })}>🛡️ Protéger {sel[0] ? name(sel[0]) : ''}</button>

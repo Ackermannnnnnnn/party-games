@@ -1,5 +1,6 @@
 import { BaseGame } from '../../core/BaseGame.js';
 import { logger } from '../../utils/logger.js';
+import { between, oneOf, yes } from '../kit/settings.js';
 import { DIFFICULTIES, examplesFor, getDictionary, isValidWord, pickSyllable, wordKey } from './dictionary.js';
 
 /**
@@ -18,9 +19,7 @@ const PHASES = { COUNTDOWN: 'COUNTDOWN', PLAYING: 'PLAYING', GAME_OVER: 'GAME_OV
 
 const COUNTDOWN_MS = 3000;
 /** Même si la mèche est presque consumée, chaque joueur a au moins ce temps pour répondre. */
-const MIN_TURN_MS = 5000;
-/** Nombre d'explosions sur la même syllabe avant d'en changer. */
-const PROMPT_LIFE = 2;
+const MIN_TURNS = [3, 5, 8];
 const MAX_INPUT = 30;
 const HISTORY_SIZE = 8;
 /** Lettres à utiliser pour gagner une vie (comme le BombParty français : sans K, W, X, Y, Z). */
@@ -31,16 +30,18 @@ const FUSES = {
   court:  { label: 'Courte (7 à 14 s)',  min: 7,  max: 14 },
   normal: { label: 'Normale (10 à 22 s)', min: 10, max: 22 },
   long:   { label: 'Longue (15 à 32 s)', min: 15, max: 32 },
+  xl:     { label: 'Très longue (25 à 50 s)', min: 25, max: 50 },
 };
 
 const SAID_MIN_MS = 700;
 
-const DEFAULT_OPTIONS = { lives: 2, difficulty: 'normal', fuse: 'normal' };
+const DEFAULT_OPTIONS = { lives: 2, difficulty: 'normal', fuse: 'normal', minTurn: 5, promptLife: 2, minLen: 0, bonus: true, order: 'cercle', shrink: false };
 
 const REASONS = {
   EMPTY: 'Tape un mot.',
   NO_SYLLABLE: 'Le mot ne contient pas la syllabe.',
   USED: 'Ce mot a déjà été utilisé.',
+  SHORT: 'Mot trop court.',
   UNKNOWN: "Ce mot n'est pas dans le dictionnaire.",
 };
 
@@ -49,25 +50,36 @@ export class BombPartyGame extends BaseGame {
   static label = 'BombParty';
   static minPlayers = 2;
   static maxPlayers = 12;
+  static live = ['difficulty', 'fuse', 'minTurn', 'promptLife', 'minLen', 'bonus', 'order', 'shrink'];
 
   static getOptionsManifest() {
     return {
       defaults: DEFAULT_OPTIONS,
-      limits: { lives: { min: 1, max: 5 } },
+      limits: { lives: { min: 1, max: 8 } },
       difficulties: Object.entries(DIFFICULTIES).map(([id, d]) => ({ id, label: d.label })),
       fuses: Object.entries(FUSES).map(([id, f]) => ({ id, label: f.label })),
     };
   }
 
-  constructor(room, options = {}) {
-    super(room, options);
-    const o = { ...DEFAULT_OPTIONS, ...(options || {}) };
-    this.options = {
-      lives: Math.max(1, Math.min(5, parseInt(o.lives, 10) || DEFAULT_OPTIONS.lives)),
+  static sanitize(raw) {
+    const o = { ...DEFAULT_OPTIONS, ...(raw || {}) };
+    return {
+      lives: between(o.lives, 1, 8, DEFAULT_OPTIONS.lives),
       difficulty: DIFFICULTIES[o.difficulty] ? o.difficulty : DEFAULT_OPTIONS.difficulty,
       fuse: FUSES[o.fuse] ? o.fuse : DEFAULT_OPTIONS.fuse,
+      minTurn: oneOf(o.minTurn, MIN_TURNS, DEFAULT_OPTIONS.minTurn),
+      promptLife: between(o.promptLife, 1, 4, DEFAULT_OPTIONS.promptLife), // explosions sur une syllabe avant d'en changer
+      minLen: oneOf(o.minLen, [0, 4, 5, 6, 7], DEFAULT_OPTIONS.minLen),
+      bonus: yes(o.bonus, DEFAULT_OPTIONS.bonus),
+      order: oneOf(o.order, ['cercle', 'hasard'], DEFAULT_OPTIONS.order),
+      shrink: yes(o.shrink, DEFAULT_OPTIONS.shrink), // la mèche raccourcit au fil des explosions
       oral: o.oral === true,           // mode Réunis : on dit le mot, les autres peuvent le refuser
     };
+  }
+
+  constructor(room, options = {}) {
+    super(room, options);
+    this.options = BombPartyGame.sanitize(options);
     this.maxLives = Math.max(3, this.options.lives);
     this.round = 0;
     this._reset();
@@ -81,6 +93,7 @@ export class BombPartyGame extends BaseGame {
     this.syllableCount = 0;
     this.recentSyllables = [];
     this.failsOnSyllable = 0;
+    this.booms = 0;
     this.used = new Set();
     this.lastSaid = null;         // mode Réunis : dernier mot dit { playerId, syllable, against }
     this.input = '';
@@ -99,8 +112,12 @@ export class BombPartyGame extends BaseGame {
   _aliveIds() { return this.order.filter(id => this.stats.get(id).alive); }
   isSpectator(playerId) { return !this.stats.has(playerId); }
 
-  /** Prochain joueur encore en vie après `fromId`, dans l'ordre du cercle. */
+  /** Prochain joueur encore en vie après `fromId`, dans l'ordre du cercle (ou au hasard). */
   _nextAlive(fromId) {
+    if (this.options.order === 'hasard') {
+      const others = this._aliveIds().filter((id) => id !== fromId);
+      if (others.length) return this.pickRandom(others);
+    }
     const n = this.order.length;
     const start = this.order.indexOf(fromId);
     for (let k = 1; k <= n; k++) {
@@ -135,7 +152,8 @@ export class BombPartyGame extends BaseGame {
     const now = Date.now();
     this.bombStartedAt = now;
     this.turnStartedAt = now;
-    this.fuseEndsAt = now + (min + Math.random() * (max - min)) * 1000;
+    const k = this.options.shrink ? Math.max(0.45, 1 - 0.07 * this.booms) : 1;
+    this.fuseEndsAt = now + (min + Math.random() * (max - min)) * 1000 * k;
     this._armExplosion(this.fuseEndsAt);
   }
 
@@ -145,7 +163,7 @@ export class BombPartyGame extends BaseGame {
     this.holderId = nextId;
     this.input = '';
     this.turnStartedAt = now;
-    this._armExplosion(Math.max(this.fuseEndsAt, now + MIN_TURN_MS));
+    this._armExplosion(Math.max(this.fuseEndsAt, now + this.options.minTurn * 1000));
   }
 
   // ───────── Lifecycle ─────────
@@ -202,8 +220,9 @@ export class BombPartyGame extends BaseGame {
     const syllable = this.syllable;
     const gameOver = this._aliveIds().length <= 1;
     this.failsOnSyllable += 1;
-    // Le joueur suivant garde la même syllabe tant qu'elle n'a pas explosé PROMPT_LIFE fois
-    const syllableChanges = gameOver || this.failsOnSyllable >= PROMPT_LIFE;
+    this.booms += 1;
+    // Le joueur suivant garde la même syllabe tant qu'elle n'a pas assez explosé
+    const syllableChanges = gameOver || this.failsOnSyllable >= this.options.promptLife;
     this._event('boom', {
       playerId: victimId,
       syllable,
@@ -287,11 +306,12 @@ export class BombPartyGame extends BaseGame {
     let reason = null;
     if (!key) reason = 'EMPTY';
     else if (!key.includes(this.syllable)) reason = 'NO_SYLLABLE';
+    else if (key.length < this.options.minLen) reason = 'SHORT';
     else if (this.used.has(key)) reason = 'USED';
     else if (!isValidWord(key)) reason = 'UNKNOWN';
 
     if (reason) {
-      this._event('fail', { playerId, word, reason, message: REASONS[reason] });
+      this._event('fail', { playerId, word, reason, message: reason === 'SHORT' ? `Il faut au moins ${this.options.minLen} lettres.` : REASONS[reason] });
       this.room.emitGameState();
       return;
     }
@@ -301,7 +321,7 @@ export class BombPartyGame extends BaseGame {
     this.used.add(key);
     s.words += 1;
     if (wordKey(word).length > wordKey(s.longest).length) s.longest = word;
-    for (const ch of key) if (BONUS_LETTERS.includes(ch)) s.letters.add(ch);
+    if (this.options.bonus) for (const ch of key) if (BONUS_LETTERS.includes(ch)) s.letters.add(ch);
     let bonus = false;
     if (s.letters.size === BONUS_LETTERS.length) {
       s.letters = new Set();
@@ -382,7 +402,7 @@ export class BombPartyGame extends BaseGame {
       round: this.round,
       players,
       maxLives: this.maxLives,
-      bonusLetters: BONUS_LETTERS,
+      bonusLetters: this.options.bonus && !this.options.oral ? BONUS_LETTERS : [],
       options: this.options,
       lastEvent: this.lastEvent,
       history: this.history,

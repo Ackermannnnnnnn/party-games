@@ -39,6 +39,7 @@ drivers.mimes = (g, x) => {
     const lag = byActor ? (mode === 'mime' ? [2, 4] : [0.7, 1.5]) : [0.5, 1.2];
     const base = give ? x.rnd(10, 16) : m.t;
     const who = byActor ? [g.actorId] : g.judges();
+    if (give && g.passesLeft?.() === 0) return { live: true, busy: set(all(g)) }; // plus le droit de passer : on cherche jusqu'au bout
     return { live: true, busy: set(g._members(g.turnTeam).concat(byActor ? [] : who)), acts: [{ any: who, type: give ? 'pass' : 'found', t: [base + lag[0], base + lag[1]], busy: byActor, key: `c${g.cardNo}`, run: (id) => { e[give ? 'passees' : 'trouvees'] += 1; g.handleAction(id, give ? 'pass' : 'found', { no: g.cardNo }); } }] };
   }
   if (g.phase === 'ROUND_END') return { acts: [next(g, 'next', [5, 10], `re${g.roundIdx}`)] };
@@ -51,7 +52,7 @@ drivers.mimes.options = (n) => ({ teams: 2 });
 drivers.front = (g, x) => {
   const e = (x.memo.extra ||= { trouvees: 0 });
   if (g.phase === 'READY') return { acts: [{ any: x.version === 'avant' ? [g.holderId] : g.starters?.() || [g.holderId], type: 'go', t: [3, 7], kind: 'admin' }] };
-  if (g.phase === 'TURN') return { live: true, busy: set(all(g)), acts: [{ pid: g.holderId, type: 'mark', t: [4, 9], key: `f${g.cardNo}`, run: (id) => { const ok = R() < 0.75; if (ok) e.trouvees += 1; g.handleAction(id, 'mark', { ok, no: g.cardNo }); } }] };
+  if (g.phase === 'TURN') return { live: true, busy: set(all(g)), acts: [{ pid: g.holderId, type: 'mark', t: [4, 9], key: `f${g.cardNo}`, run: (id) => { const ok = R() < 0.75 || g.passesLeft?.() === 0; if (ok) e.trouvees += 1; g.handleAction(id, 'mark', { ok, no: g.cardNo }); } }] };
   if (g.phase === 'RECAP') return { acts: [{ any: [...new Set([g.holderId, ...lead(g)])], type: 'next', t: [4, 9], kind: 'admin' }] };
   return { over: g.phase === 'GAME_OVER' };
 };
@@ -61,6 +62,7 @@ drivers.verite = (g, x) => {
   const can = (id) => [...new Set([id, ...lead(g)])];
   if (g.phase === 'SPIN') return { live: true, busy: set(all(g)) };
   if (g.phase === 'CHOOSE') return { live: true, busy: set(all(g)), acts: [{ pid: g.playerId, type: 'choose', t: [2, 6], payload: { kind: pick(['verite', 'action']) }, key: `ch${g.turn}` }] };
+  if (g.phase === 'PROMPT' && g.turn > 40) return { live: true, busy: set(all(g)), acts: [{ any: lead(g), type: 'finish', t: [5, 15], key: 'fin' }] }; // sans fin : on arrête quand on en a assez
   if (g.phase === 'PROMPT') return { live: true, busy: set(all(g)), acts: [{ any: can(g.playerId), type: 'done', t: [15, 45], payload: { ok: R() < 0.85 }, key: `pr${g.turn}` }] };
   return { over: g.phase === 'GAME_OVER' };
 };
@@ -71,6 +73,7 @@ const UNKNOWN = (card, v) => { const p = card.char ? (v === 'avant' ? 0.4 : 0.08
 drivers.quisuisje = (g, x) => {
   const m = x.memo; const e = (m.extra ||= { trouvees: 0, arretees: 0 });
   if (g.phase === 'TEAMS') return { acts: [next(g, 'begin', [15, 30])] };
+  if (g.phase === 'PREP' && !g.masterId) return { live: true, busy: set(all(g)), acts: g.teams.map((_, i) => i).filter((i) => !g.picked.has(i)).map((i) => ({ any: here(g).filter((id) => g._picks(id).includes(i)), type: 'pickDone', t: [10, 30], key: `pk${g.round}${i}` })) };
   if (g.phase === 'PREP') return { live: false, busy: set([g.masterId]), acts: [{ pid: g.masterId, type: 'ready', t: [15, 45], kind: 'admin', key: `p${g.round}` }] };
   if (g.phase === 'RESULT') return { acts: [next(g, 'next', [5, 10], `n${g.round}`)] };
   if (g.phase === 'GAME_OVER') return { over: true };
@@ -93,11 +96,12 @@ drivers.quisuisje.options = () => ({});
 /** Réunis, version refaite : les équipes parlent chacune à leur tour, les indices font avancer, un seul appui à la fin. */
 drivers.quisuisjeV2 = (g, x) => {
   const m = x.memo; const e = m.extra;
-  if (m.round !== g.round) { m.round = g.round; m.last = x.now(); m.done = g.teams.map(() => 0); m.unknown = g.teams.map((t) => UNKNOWN(t.card, 'apres')); m.need = g.teams.map(() => x.rnd(45, 130) * 1000); }
+  if (m.round !== g.round) { m.round = g.round; m.start = x.now(); m.last = x.now(); m.done = g.teams.map(() => 0); m.unknown = g.teams.map((t) => UNKNOWN(t.card, 'apres')); m.need = g.teams.map(() => x.rnd(45, 130) * 1000); }
   const dt = x.now() - m.last; m.last = x.now();
   // la catégorie est donnée d'entrée ; chaque indice accélère la recherche
   const speed = [1.25, 2, 3.2, 6][g.hint];
   const acts = [];
+  if (x.now() - m.start > 480_000) acts.push({ any: lead(g), type: 'stop', t: [5, 20], key: `st${g.round}` }); // sans indice ni limite : on abandonne
   g.teams.forEach((t, i) => {
     if (!m.unknown[i] || g.hint >= 3) m.done[i] += (dt / g.teams.length) * speed;
     if (m.done[i] >= m.need[i]) acts.push({ any: all(g).filter((id) => id !== t.guesserId), type: 'answer', t: [1.5, 4], key: `ok${g.round}${i}`, run: (id) => { e.trouvees += 1; g.handleAction(id, 'answer', { t: i, v: 'found' }); } });
@@ -107,7 +111,7 @@ drivers.quisuisjeV2 = (g, x) => {
 
 // ───────── Qui de nous ? · Le Bluff · Dés · Dessin ─────────
 drivers.quidenous = (g) => {
-  if (g.phase === 'VOTE') return { live: true, busy: set(all(g)), acts: here(g).filter((id) => !g.votes.has(id)).map((id) => ({ pid: id, type: 'vote', t: [3, 11], key: `v${g.n ?? g.i ?? ''}${id}`, run: (p) => { const q = g.getPublicState(); g.handleAction(p, 'vote', { v: q.question.t === 'qui' ? pick(q.targets) : pick(['a', 'b']) }); } })) };
+  if (g.phase === 'VOTE') return { live: true, busy: set(all(g)), acts: here(g).filter((id) => !g.votes.has(id)).map((id) => ({ pid: id, type: 'vote', t: [3, 11], key: `v${g.n ?? g.i ?? ''}${id}`, run: (p) => { const q = g.getPublicState(); g.handleAction(p, 'vote', { v: q.question.t === 'qui' ? pick(q.targets.filter((id) => g.options.self !== false || id !== p)) : pick(['a', 'b']) }); } })) };
   if (g.phase === 'RESULT') return talk(g, 'next', [6, 14], `r${g.getPublicState().n}`);
   return { over: g.phase === 'GAME_OVER' };
 };
@@ -169,6 +173,7 @@ drivers.imposter = (g, x) => {
 drivers.quiz = (g) => {
   const p = g.getPublicState();
   if (g.phase === 'QUESTION') return { live: true, busy: set(all(g)), acts: here(g).filter((id) => p.expectedIds.includes(id) && !p.answeredIds.includes(id)).map((id) => ({ pid: id, type: 'answer', t: [4, 15], payload: { idx: Math.floor(R() * p.answers.length) }, key: `q${p.currentIdx}${id}` })) };
+  if (g.phase === 'REVEAL' && !g.revealMs) return talk(g, 'next', [5, 12], `q${p.currentIdx}`); // on passe à la main
   return { live: g.phase !== 'PODIUM', busy: set(all(g)), over: g.phase === 'PODIUM' };
 };
 drivers.petitbac = (g, x) => {
@@ -275,7 +280,7 @@ drivers.werewolf = (g, x) => {
     const k = `n${p.night}${p.step}`; const act = (ids, type, pay, t = [5, 14]) => ({ live: true, busy: set(ids), acts: ids.filter((id) => here(g).includes(id)).map((id) => ({ pid: id, type, t, key: k + id, run: (q) => g.handleAction(q, type, pay(q)) })) });
     if (m.night !== k) { m.night = k; m.acted = new Set(); }
     const todo = (ids) => ids.filter((id) => !m.acted.has(id)); const once = (f) => (q) => { m.acted.add(q); return f(q); };
-    if (p.step === 'WOLVES') { const w = alive.filter((id) => ['loup', 'loup_blanc'].includes(g.assignments.get(id))); m.victim = m.vk === k ? m.victim : any(w); m.vk = k; return act(todo(w), 'wolfVote', once(() => ({ targetId: m.victim }))); }
+    if (p.step === 'WOLVES') { const w = alive.filter((id) => ['loup_garou', 'loup_blanc'].includes(g.assignments.get(id))); m.victim = m.vk === k ? m.victim : any(w); m.vk = k; return act(todo(w), 'wolfVote', once(() => ({ targetId: m.victim }))); }
     if (p.step === 'SEER') return act(todo(role('voyante')), 'seer', once((q) => ({ targetId: any([q]) })));
     if (p.step === 'WITCH') return act(todo(role('sorciere')), 'witch', once(() => ({ heal: false, killId: null })));
     if (p.step === 'GUARD') return act(todo(role('garde')), 'guard', once((q) => ({ targetId: any([g.guardLast]) })));

@@ -3,6 +3,7 @@ import { cardsFor, cleanCategories, listCategories } from '../mimes/words.js';
 import { matches } from '../blindtest/BlindTestGame.js';
 import { sanitizeStrokes, MAX_STROKES } from '../telephone/drawing.js';
 import { freshOrder, markSeen } from '../kit/fresh.js';
+import { KINDS, between, ofKind, oneOf } from '../kit/settings.js';
 
 /**
  * Dessine, devine : un joueur dessine en direct, les autres tapent ce qu'ils reconnaissent.
@@ -11,30 +12,42 @@ import { freshOrder, markSeen } from '../kit/fresh.js';
  *
  * Le dessin voyage trait par trait (événement « draw ») : le renvoyer en entier à chaque réponse serait trop lourd.
  */
-const SECS = [60, 80, 100, 120];
+const SECS = [40, 60, 80, 100, 120, 180];
+const HINTS = { 0: [], 1: [0.45, 0.65, 0.82], 2: [0.25, 0.4, 0.55, 0.7, 0.82, 0.92] };
+const TOOLS = ['tout', 'mono', 'trait']; // défis : une seule couleur, ou sans annuler ni effacer
 const CHOOSE_MS = 20_000;
 const REVEAL_MS = 8_000;
 const GALLERY = 18;
-const DEFAULTS = { laps: 1, drawSec: 80, hints: true, categories: [], custom: '', customOnly: false };
+const DEFAULTS = { laps: 1, drawSec: 80, hints: 1, categories: [], choices: 3, stop: 'tous', tools: 'tout', kind: 'tout' };
 
 export class DessinGame extends TableGame {
   static id = 'dessin';
   static label = 'Dessine, devine';
   static minPlayers = 2;
   static maxPlayers = 14;
+  static live = ['drawSec', 'hints', 'choices', 'stop', 'tools'];
 
   static getOptionsManifest() { return { defaults: DEFAULTS, drawSecs: SECS, categories: listCategories() }; }
 
-  constructor(room, options = {}) {
-    super(room, options);
-    const o = { ...DEFAULTS, ...(options || {}) };
-    this.options = {
-      laps: Math.max(1, Math.min(4, parseInt(o.laps, 10) || 1)),
-      drawSec: SECS.includes(Number(o.drawSec)) ? Number(o.drawSec) : 80,
-      hints: o.hints !== false,
+  static sanitize(raw) {
+    const o = { ...DEFAULTS, ...(raw || {}) };
+    return {
+      laps: between(o.laps, 1, 5, 1),
+      drawSec: oneOf(o.drawSec, SECS, DEFAULTS.drawSec),
+      hints: o.hints === false ? 0 : o.hints === true ? 1 : oneOf(o.hints, [0, 1, 2], DEFAULTS.hints),
       categories: cleanCategories(o.categories),
+      choices: between(o.choices, 1, 5, DEFAULTS.choices),
+      stop: oneOf(o.stop, ['tous', 'premier'], DEFAULTS.stop), // on s'arrête quand tout le monde a trouvé, ou au premier
+      tools: oneOf(o.tools, TOOLS, DEFAULTS.tools),
+      kind: oneOf(o.kind, KINDS, DEFAULTS.kind),
       oral: o.oral === true,
     };
+  }
+
+  constructor(room, options = {}) {
+    super(room, options);
+    const o = options || {};
+    this.options = DessinGame.sanitize(o);
     this.mine = customCards(o.custom, { len: 40 });
     this.onlyMine = o.customOnly === true && this.mine.length >= 3;
     this._clear();
@@ -57,7 +70,7 @@ export class DessinGame extends TableGame {
 
   _refill() {
     const own = this.mine.map((w) => ({ w, icon: '✍️' }));
-    this.pile = freshOrder(this.room, this.onlyMine ? [] : cardsFor(this.options.categories), own, { spread: true });
+    this.pile = freshOrder(this.room, this.onlyMine ? [] : ofKind(cardsFor(this.options.categories), this.options.kind), own, { spread: true });
   }
 
   _next() {
@@ -67,9 +80,13 @@ export class DessinGame extends TableGame {
     if (this.room.players.get(this.drawerId)?.connected === false) return this._next();
     this.turn += 1; this.key += 1;
     this.word = null; this.ops = []; this.found = new Map(); this.feed = []; this.revealed = new Set(); this.gains = {};
-    if (this.pile.length < 3) this._refill();
-    this.choices = this.pile.splice(0, 3);
+    if (this.pile.length < this.options.choices) this._refill();
+    this.choices = this.pile.splice(0, this.options.choices);
     markSeen(this.room, this.choices.map((c) => c.w));
+    if (this.choices.length === 1) { // rien à choisir : le temps de voir qui dessine
+      this.until(4000, () => this._choose(0));
+      return this.setPhase('CHOOSE');
+    }
     this.until(CHOOSE_MS, () => this._choose(0));
     this.setPhase('CHOOSE');
   }
@@ -79,16 +96,17 @@ export class DessinGame extends TableGame {
     const c = this.choices[i] || this.choices[0];
     this.word = c.w; this.icon = c.icon;
     this.startedAt = Date.now();
-    this.until(this.options.drawSec * 1000, () => this._reveal());
-    if (this.options.hints) for (const f of [0.45, 0.65, 0.82]) this.setTimer(this.options.drawSec * 1000 * f, () => this._hint());
+    this.drawMs = this.options.drawSec * 1000;
+    this.until(this.drawMs, () => this._reveal());
+    for (const f of HINTS[this.options.hints]) this.setTimer(this.drawMs * f, () => this._hint());
     this.setPhase('DRAW');
   }
 
-  /** Révèle une lettre de plus (jamais plus du tiers du mot). */
+  /** Révèle une lettre de plus (jamais plus du tiers du mot, ou de la moitié si l'hôte veut beaucoup d'indices). */
   _hint() {
     const letters = [...this.word].map((ch, i) => (/[\p{L}\p{N}]/u.test(ch) ? i : -1)).filter((i) => i >= 0);
     const left = letters.filter((i) => !this.revealed.has(i));
-    if (this.revealed.size + 1 > letters.length / 3 || !left.length) return;
+    if (this.revealed.size + 1 > letters.length / (this.options.hints === 2 ? 2 : 3) || !left.length) return;
     this.revealed.add(this.pickRandom(left));
     this.room.emitGameState();
   }
@@ -96,7 +114,7 @@ export class DessinGame extends TableGame {
   /** « _ _ u _   _ _ _ » : les espaces, tirets et apostrophes sont visibles. */
   mask() { return this.word ? [...this.word].map((ch, i) => (/[\p{L}\p{N}]/u.test(ch) && !this.revealed.has(i) ? '_' : ch)) : null; }
 
-  _frac() { return Math.max(0, Math.min(1, (this.endsAt - Date.now()) / (this.options.drawSec * 1000))); }
+  _frac() { return Math.max(0, Math.min(1, (this.endsAt - Date.now()) / this.drawMs)); }
 
   _hit(id) {
     const pts = 50 + Math.round(100 * this._frac());
@@ -124,7 +142,7 @@ export class DessinGame extends TableGame {
 
   _checkAll() {
     const g = this._guessers();
-    if (this.phase === 'DRAW' && (!g.length || g.every((id) => this.found.has(id)))) this._reveal();
+    if (this.phase === 'DRAW' && (!g.length || g.every((id) => this.found.has(id)) || (this.options.stop === 'premier' && this.found.size))) this._reveal();
     else this.room.emitGameState();
   }
 
@@ -162,7 +180,7 @@ export class DessinGame extends TableGame {
       case 'set': { // annuler, tout effacer
         if (!mine || this.phase !== 'DRAW' || payload?.key !== this.key) return;
         const ok = sanitizeStrokes(payload?.ops);
-        if (ok) { this.ops = ok; this._push({ ops: ok }); }
+        if (ok && !(this.options.tools === 'trait' && ok.length < this.ops.length)) { this.ops = ok; this._push({ ops: ok }); }
         return;
       }
       case 'sync': this.room.emitToPlayer(pid, 'game:event', { type: 'draw', payload: { key: this.key, ops: this.ops } }); return;
@@ -192,7 +210,7 @@ export class DessinGame extends TableGame {
   getPublicState() {
     const over = this.phase === 'GAME_OVER';
     return {
-      phase: this.phase, options: this.options, serverNow: Date.now(), endsAt: this.endsAt, drawMs: this.options.drawSec * 1000,
+      phase: this.phase, options: this.options, serverNow: Date.now(), endsAt: this.endsAt, drawMs: this.drawMs || this.options.drawSec * 1000,
       turn: this.turn, turnsLeft: this.queue.length,
       drawerId: this.drawerId, nextId: this.queue[0] || null,
       key: this.key, opCount: this.ops.length,

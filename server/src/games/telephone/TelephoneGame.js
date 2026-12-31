@@ -1,5 +1,6 @@
 import { BaseGame } from '../../core/BaseGame.js';
 import { logger } from '../../utils/logger.js';
+import { oneOf } from '../kit/settings.js';
 import { randomPrompts } from './prompts.js';
 import { sanitizeStrokes } from './drawing.js';
 
@@ -32,6 +33,7 @@ const DEFAULT_OPTIONS = {
   drawSec: 90,    // temps pour dessiner
   guessSec: 45,   // temps pour décrire un dessin
   turns: 0,       // nombre d'étapes ; 0 = automatique (autant que de joueurs)
+  tools: 'tout',  // défis de dessin : une seule couleur, ou sans annuler ni effacer
 };
 
 const LIMITS = {
@@ -59,6 +61,7 @@ export class TelephoneGame extends BaseGame {
   static label = 'Gartic Phone';
   static minPlayers = 3;
   static maxPlayers = 12;
+  static live = ['writeSec', 'drawSec', 'guessSec', 'tools'];
 
   static getOptionsManifest() {
     return { defaults: DEFAULT_OPTIONS, limits: LIMITS };
@@ -96,6 +99,7 @@ export class TelephoneGame extends BaseGame {
     o.guessSec = clampInt(o.guessSec, LIMITS.guessSec, DEFAULT_OPTIONS.guessSec);
     const turns = parseInt(o.turns, 10);
     o.turns = turns > 0 ? clampInt(turns, LIMITS.turns, 0) : 0;
+    o.tools = oneOf(o.tools, ['tout', 'mono', 'trait'], 'tout');
     return o;
   }
 
@@ -405,6 +409,7 @@ export class TelephoneGame extends BaseGame {
       ...base,
       stepEndsAt: this.stepEndsAt,
       stepDurationSec: this.stepDurationSec,
+      options: this.options,
       doneIds: [...this.doneIds],
       requiredIds: this._requiredIds(),
     };

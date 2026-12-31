@@ -11,7 +11,7 @@ const sameStart = (a, b, n) => {
   return true;
 };
 
-const TOOLS = [
+const ALL_TOOLS = [
   { id: 'pen',    icon: '✏️', label: 'Crayon' },
   { id: 'fill',   icon: '🪣', label: 'Pot de peinture' },
   { id: 'eraser', icon: '🧽', label: 'Gomme' },
@@ -25,7 +25,12 @@ const TOOLS = [
  * terminé ou remplissage. Les opérations déjà faites sont gardées dans un canvas en mémoire :
  * un nouveau trait ne redessine pas tout le dessin (les remplissages coûtent cher).
  */
-export default function DrawingCanvas({ strokes, onChange, onLive, disabled = false, layout = 'desktop' }) {
+export default function DrawingCanvas({ strokes, onChange, onLive, disabled = false, layout = 'desktop', challenge = 'tout' }) {
+  // défi choisi par l'hôte : une seule couleur, ou aucun retour en arrière
+  const mono = challenge === 'mono';
+  const noUndo = challenge === 'trait';
+  const TOOLS = ALL_TOOLS.filter((t) => !(mono && t.id === 'fill') && !(noUndo && t.id === 'eraser'));
+  const PALETTE = mono ? [] : noUndo ? COLORS.filter((c) => c.value !== PAPER) : COLORS;
   const liveAt = useRef(0);           // dernier aperçu envoyé du trait en cours
   const mobile = layout === 'mobile';
   const canvasRef = useRef(null);
@@ -232,7 +237,7 @@ export default function DrawingCanvas({ strokes, onChange, onLive, disabled = fa
           style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
         >
           <div className="grid grid-cols-8 landscape:grid-cols-4 gap-1.5 justify-items-center" role="group" aria-label="Couleur">
-            {COLORS.map((c) => (
+            {PALETTE.map((c) => (
               <button
                 key={c.value}
                 type="button"
@@ -259,7 +264,7 @@ export default function DrawingCanvas({ strokes, onChange, onLive, disabled = fa
                 style={{ width: 4 + size / 2.4, height: 4 + size / 2.4, background: tool === 'eraser' ? '#e2e8f0' : color, boxShadow: '0 0 0 1px rgba(255,255,255,0.4)' }}
               />
             </button>
-            <div className="flex gap-1.5">
+            <div className={`${noUndo ? 'hidden' : 'flex'} gap-1.5`}>
               <button type="button" onClick={undo} disabled={!canUndo} className="gp-tool w-11 px-0 text-lg" aria-label="Annuler">↩️</button>
               <button type="button" onClick={clearAll} disabled={strokes.length === 0} className="gp-tool w-11 px-0 text-lg" aria-label="Tout effacer">🗑️</button>
             </div>
@@ -280,7 +285,7 @@ export default function DrawingCanvas({ strokes, onChange, onLive, disabled = fa
       role="group"
       aria-label="Couleur"
     >
-      {COLORS.map((c) => (
+      {PALETTE.map((c) => (
         <button
           key={c.value}
           type="button"
@@ -353,7 +358,7 @@ export default function DrawingCanvas({ strokes, onChange, onLive, disabled = fa
 
           <span className="hidden sm:block w-px h-8 bg-white/10" aria-hidden="true" />
 
-          <div className="flex gap-1.5">
+          <div className={`${noUndo ? 'hidden' : 'flex'} gap-1.5`}>
             <button type="button" onClick={undo} disabled={!canUndo} className="gp-tool" title="Annuler" aria-label="Annuler">
               ↩️ <span className="hidden sm:inline">Annuler</span>
             </button>

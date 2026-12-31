@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { socket } from '../../lib/socket.js';
+import { More } from '../kit/kit.jsx';
 import { useGameOptions } from '../../hooks/useGameOptions.js';
 
 const DEFAULT_OPTS = {
@@ -14,7 +15,7 @@ const DEFAULT_OPTS = {
 const COUNTS = [5, 10, 15, 20, 25, 30, 40];
 const TIMES = [10, 15, 20, 30, 45, 60];
 
-export default function QuizOptions({ playerCount, onStart }) {
+export default function QuizOptions({ playerCount, together, onStart }) {
   const [manifest, setManifest] = useState(null);
   const [rawOpts, setOpts, isHost] = useGameOptions('quiz', DEFAULT_OPTS);
 
@@ -99,6 +100,8 @@ export default function QuizOptions({ playerCount, onStart }) {
       </section>
 
       <p className="text-[11px] text-slate-500 text-center">Points : base selon la difficulté + bonus de rapidité + 🔥 bonus de série.</p>
+
+      <More game="quiz" o={opts} setO={setOpts} isHost={isHost} ctx={{ together, n: playerCount }} />
 
       {isHost && (
         <button type="button" onClick={() => onStart(opts)} disabled={available === 0} className="btn btn-token w-full text-lg disabled:opacity-40">

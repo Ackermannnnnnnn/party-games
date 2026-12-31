@@ -37,7 +37,7 @@ function Countdown({ endsAt, oral }) {
 
 /** Lettres à utiliser pour gagner une vie. */
 function BonusLetters({ me, letters, maxLives }) {
-  if (!me) return null;
+  if (!me || !letters.length) return null;
   const used = new Set(me.letters);
   const missing = letters.length - used.size;
   return (

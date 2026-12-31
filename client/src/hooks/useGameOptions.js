@@ -2,6 +2,15 @@ import { useEffect, useState, useRef } from 'react';
 import { useGameStore } from '../store/gameStore.js';
 import { socket } from '../lib/socket.js';
 
+/** Réglages gardés sur l'appareil de l'hôte : la prochaine soirée reprend les mêmes. Le Loup-Garou se compose selon le nombre de joueurs. */
+const NOT_KEPT = { werewolf: ['wolves', 'roles'] };
+const keyOf = (gameId) => `reglages:${gameId}`;
+function saved(gameId) { try { return JSON.parse(localStorage.getItem(keyOf(gameId)) || 'null') || {}; } catch { return {}; } }
+function keep(gameId, opts) {
+  const kept = Object.fromEntries(Object.entries(opts).filter(([k]) => !(NOT_KEPT[gameId] || []).includes(k)));
+  try { localStorage.setItem(keyOf(gameId), JSON.stringify(kept)); } catch { /* stockage plein */ }
+}
+
 /**
  * Sync les options d'un jeu côté lobby entre l'hôte et les autres joueurs.
  *
@@ -19,7 +28,7 @@ export function useGameOptions(gameId, defaults) {
   const isHost = !!(playerId && room?.hostId === playerId);
   const serverOpts = room?.gameOptions?.[gameId];
 
-  const [opts, setOpts] = useState(() => ({ ...defaults, ...(serverOpts || {}) }));
+  const [opts, setOpts] = useState(() => ({ ...defaults, ...(serverOpts || (isHost ? saved(gameId) : {})) }));
   const isFirstSync = useRef(true);
 
   // Non-host : recopier ce que dit le serveur
@@ -42,6 +51,7 @@ export function useGameOptions(gameId, defaults) {
     clearTimeout(emitTimer.current);
     emitTimer.current = setTimeout(() => {
       socket.emit('room:setOptions', { gameId, options: opts });
+      keep(gameId, opts);
     }, 250);
     return () => clearTimeout(emitTimer.current);
   }, [opts, isHost, gameId]);

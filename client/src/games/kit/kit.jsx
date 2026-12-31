@@ -3,6 +3,7 @@ import { api } from '../../hooks/useSocket.js';
 import { socket } from '../../lib/socket.js';
 import { useGameStore } from '../../store/gameStore.js';
 import { roughSync, serverNow, syncClock } from '../blindtest/audio.js';
+import { SETTINGS, itemsOf, visible } from '../settings.js';
 import Avatar from '../../components/Avatar.jsx';
 import { canLead } from '../../lib/lead.js';
 
@@ -66,6 +67,57 @@ export function Choices({ label, value, items, onChange, disabled }) {
 export function Categories({ label, list, value, onChange, disabled }) {
   const toggle = (id) => onChange(value.includes(id) ? value.filter((x) => x !== id) : [...value, id]);
   return <Choices label={label || (value.length ? 'Catégories' : 'Catégories (aucune choisie : toutes)')} value={value} items={list} onChange={toggle} disabled={disabled} />;
+}
+
+// ───────── Réglages décrits dans games/settings.js ─────────
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+function Field({ f, o, ctx, onChange, disabled }) {
+  return (
+    <div>
+      <Choices label={f.label} value={o[f.k]} items={itemsOf(f, ctx).map(([id, label]) => ({ id, label }))} onChange={onChange} disabled={disabled} />
+      {f.note && <p className="mt-1.5 text-xs text-slate-400">{f.note}</p>}
+    </div>
+  );
+}
+
+/** Réglages principaux d'un jeu. */
+export function Fields({ game, o, setO, isHost, ctx }) {
+  const all = { ...SETTINGS[game].defaults, ...o };
+  const list = visible(game, o, ctx, (f) => !f.more && !f.own);
+  return (
+    <div className="grid sm:grid-cols-2 gap-4">
+      {list.map((f) => <Field key={f.k} f={f} o={all} ctx={ctx} disabled={!isHost} onChange={(v) => setO((c) => ({ ...c, [f.k]: v }))} />)}
+    </div>
+  );
+}
+
+/** Le reste, replié : combien ont été changés, et un retour aux réglages d'origine. */
+export function More({ game, o, setO, isHost, ctx }) {
+  const { defaults } = SETTINGS[game];
+  const all = { ...defaults, ...o };
+  const list = visible(game, o, ctx, (f) => f.more);
+  const changed = list.filter((f) => !same(all[f.k], defaults[f.k])).length;
+  if (!list.length) return null;
+  return (
+    <details className="rounded-xl bg-white/[0.03] ring-1 ring-white/[0.06] px-3 py-2.5">
+      <summary className="cursor-pointer text-sm font-semibold text-slate-200">Plus de réglages {changed > 0 && <span className="font-normal text-token">· {changed} modifié{changed > 1 ? 's' : ''}</span>}</summary>
+      <div className="mt-3 grid sm:grid-cols-2 gap-4">
+        {list.map((f) => <Field key={f.k} f={f} o={all} ctx={ctx} disabled={!isHost} onChange={(v) => setO((c) => ({ ...c, [f.k]: v }))} />)}
+      </div>
+      {isHost && changed > 0 && <button type="button" className="mt-3 text-sm text-slate-300 underline" style={{ minHeight: 0 }} onClick={() => setO((c) => ({ ...c, ...Object.fromEntries(list.map((f) => [f.k, defaults[f.k]])) }))}>Remettre comme au début</button>}
+    </details>
+  );
+}
+
+/** Pendant la partie : ce que l'hôte peut changer sans l'arrêter. */
+export function LiveFields({ game, o, ctx, onChange }) {
+  const all = { ...SETTINGS[game]?.defaults, ...o };
+  return (
+    <div className="space-y-4">
+      {visible(game, o, ctx, (f) => f.live).map((f) => <Field key={f.k} f={f} o={all} ctx={ctx} onChange={(v) => onChange(f.k, v)} />)}
+    </div>
+  );
 }
 
 /** Cartes écrites par l'hôte : gardées sur son appareil, envoyées au lancement de la partie. */
@@ -146,5 +198,5 @@ export function HostLink({ show, onClick, children }) {
 }
 
 export function Start({ isHost, disabled, onClick, children }) {
-  return isHost ? <button type="button" className="btn btn-token w-full text-lg disabled:opacity-40" disabled={disabled} onClick={onClick}>{children}</button> : null;
+  return isHost ? <button type="button" className="btn btn-token w-full text-lg disabled:opacity-40 sticky bottom-3 z-10" disabled={disabled} onClick={onClick}>{children}</button> : null;
 }

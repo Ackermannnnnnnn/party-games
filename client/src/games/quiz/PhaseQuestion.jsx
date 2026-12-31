@@ -45,7 +45,7 @@ export default function PhaseQuestion() {
   return (
     <div className="space-y-4">
       <QuestionHeader />
-      <TimeBar endsAt={p.questionEndsAt} totalMs={(p.options?.timePerQuestionSec || 20) * 1000} />
+      <TimeBar endsAt={p.questionEndsAt} totalMs={p.questionMs || 20000} />
 
       <motion.div initial={{ scale: 0.97, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="rounded-2xl bg-white/[0.06] border border-white/10 px-4 py-5 sm:py-7 text-center">
         <p className="text-lg sm:text-2xl font-bold leading-snug">{p.question}</p>
