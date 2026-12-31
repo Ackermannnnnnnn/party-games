@@ -55,7 +55,12 @@ drivers.mimes.options = () => ({});
 drivers.front = (g, x) => {
   const e = (x.memo.extra ||= { trouvees: 0 });
   if (g.phase === 'READY') return { acts: [{ any: x.version === 'avant' ? [g.holderId] : g.starters?.() || [g.holderId], type: 'go', t: [3, 7], kind: 'admin' }] };
-  if (g.phase === 'TURN') return { live: true, busy: set(all(g)), acts: [{ pid: g.holderId, type: 'mark', t: [4, 9], key: `f${g.cardNo}`, run: (id) => { const ok = R() < 0.75 || g.passesLeft?.() === 0; if (ok) e.trouvees += 1; g.handleAction(id, 'mark', { ok, no: g.cardNo }); } }] };
+  if (g.phase === 'TURN') { // un mot sur vingt est dit par erreur : une autre équipe l'annule
+    const foes = g.lineup ? here(g).filter((id) => !g.sameTeam(id, g.holderId)) : [];
+    if (x.memo.f !== g.cardNo) { x.memo.f = g.cardNo; x.memo.said = foes.length > 0 && R() < 0.05; }
+    if (x.memo.said) return { live: true, busy: set(all(g)), acts: [{ any: foes, type: 'fault', t: [2, 6], key: `f${g.cardNo}`, run: (id) => g.handleAction(id, 'fault', { no: g.cardNo }) }] };
+    return { live: true, busy: set(all(g)), acts: [{ pid: g.screenId || g.holderId, type: 'mark', t: [4, 9], key: `f${g.cardNo}`, run: (id) => { const ok = R() < 0.75 || g.passesLeft?.() === 0; if (ok) e.trouvees += 1; g.handleAction(id, 'mark', { ok, no: g.cardNo }); } }] };
+  }
   if (g.phase === 'RECAP') return { acts: [{ any: [...new Set([g.holderId, ...lead(g)])], type: 'next', t: [4, 9], kind: 'admin' }] };
   return { over: g.phase === 'GAME_OVER' };
 };

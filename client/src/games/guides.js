@@ -74,11 +74,11 @@ export const GUIDES = {
     goal: 'Devine un maximum de mots pendant que le téléphone est sur ton front.',
     steps: some([
       ['Pose le téléphone sur ton front', 'L\'écran vers les autres : ils voient le mot, pas toi.'],
-      [c.teams ? 'Ton équipe te fait deviner' : 'Les autres te font deviner', `Avec des phrases, des gestes, des bruits, mais sans dire le mot.${c.teams ? ' L\'autre équipe regarde et vérifie.' : ''}`],
+      [c.teams ? 'Ton équipe te fait deviner' : 'Les autres te font deviner', `Avec des phrases, des gestes, des bruits, mais sans dire le mot.${c.teams ? ' Les autres équipes écoutent : si quelqu\'un dit le mot, elles l\'annulent.' : ''}`],
       ['Trouvé : penche l\'écran vers le sol', `Trop dur : penche-le vers le plafond pour passer${c.o.malus ? ' (un point en moins)' : ''}.${c.o.tilt === false ? ' Ou touche les boutons.' : ''}`],
       ['Au suivant', `Chacun a ${time(c.o.turnSec)}, ${c.o.laps > 1 ? `${c.o.laps} fois` : 'une fois'}.`],
     ]),
-    win: `Un point par mot trouvé.${teamPoints(c)}`,
+    win: `Un point par mot trouvé.${c.o.tie === false ? '' : ' Égalité à la fin : un tour décisif de 30 s.'}${teamPoints(c)}`,
   }),
 
   imposter: (c) => ({

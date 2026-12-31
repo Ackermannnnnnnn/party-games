@@ -24,7 +24,7 @@ export default class Rescue extends Component {
   restart = () => { clearTimeout(this.timer); this.setState((s) => ({ error: null, run: s.run + 1 })); };
 
   render() {
-    if (!this.state.error) return <div key={this.state.run} className="contents">{this.props.children}</div>;
+    if (!this.state.error) return <div key={this.state.run}>{this.props.children}</div>;
     return (
       <div className="card text-center space-y-3 py-8" role="alert">
         <p className="font-display text-2xl text-slate-50">L'écran a eu un souci</p>

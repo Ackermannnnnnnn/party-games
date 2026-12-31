@@ -380,3 +380,20 @@ test('Prop Hunt en équipes : 6 manches au plus, un point par demi-minute tenue,
   t.mock.timers.tick(125_000); assert.equal(g.phase, 'ROUND_END'); assert.equal(pts(second), 10, '6 demi-minutes et 4 points pour qui n\'est jamais trouvé'); assert.equal(rest.length, 2);
   assert.equal(g.result.fell[first].by, h); assert.ok(g.result.fell[first].sec >= 30); g.cleanup();
 });
+
+test('Sur le front en duos : le partenaire valide, les autres annulent un mot dit, et un tour décisif départage', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const { room, g, ids } = play('front', 9, { plan: 4, watch: [0], opts: { turnSec: 60, passes: 1 } }); const gm = ids[0]; const pts = () => g.teamBoard().map((x) => x.score);
+  const mateOf = (id) => g.teamIds(g.teamOf(id)).find((x) => x !== id); const foeOf = (id) => ids.slice(1).find((x) => !g.sameTeam(x, id));
+  const go = () => { g.handleAction(g.holderId, 'go'); t.mock.timers.tick(3600); }; const mark = (id, ok = true, type = 'mark') => g.handleAction(id, type, { ok, no: g.cardNo });
+  go(); const h = g.holderId; assert.deepEqual(g.getPublicState().givers, [mateOf(h)]);
+  mark(foeOf(h)); assert.equal(g.list.length, 0, 'une autre équipe ne valide pas'); mark(mateOf(h)); room.act(gm, 'mark', { ok: true, no: g.cardNo }); assert.equal(g.scoreOf(h), 2);
+  mark(h, true, 'fault'); mark(foeOf(h), false, 'fault'); assert.deepEqual([g.list.length, g.scoreOf(h), g.passesLeft()], [3, 2, 1], 'mot dit : ni point, ni « passer » en moins');
+  t.mock.timers.tick(61_000); assert.equal(g.phase, 'RECAP'); room.act(gm, 'fix', { i: 2 }); assert.equal(g.scoreOf(h), 3, 'annulé à tort : le maître du jeu corrige');
+  g.handleAction(gm, 'next'); let n = 1; const best = g.teamOf(h);
+  while (g.queue.length || g.phase !== 'RECAP') { const x = g.holderId; go(); if (g.teamOf(x) === (best + 1) % 4 && n < 5) for (let i = 0; i < 3; i++) mark(x); t.mock.timers.tick(61_000); n += 1; if (g.queue.length) g.handleAction(gm, 'next'); }
+  assert.equal(n, 8); assert.deepEqual(pts().sort(), [0, 0, 3, 3]); g.handleAction(gm, 'next');
+  assert.equal(g.phase, 'READY'); assert.equal(g.getPublicState().tie, true); assert.equal(g.queue.length, 1); assert.equal(g.teamOf(g.holderId) === best || g.teamOf(g.holderId) === (best + 1) % 4, true);
+  go(); assert.equal(g.turnMs, 30_000); mark(g.holderId); t.mock.timers.tick(31_000); g.handleAction(gm, 'next'); go(); t.mock.timers.tick(31_000); g.handleAction(gm, 'next');
+  assert.equal(g.phase, 'GAME_OVER'); assert.equal(Math.max(...pts()), 4); g.cleanup();
+});

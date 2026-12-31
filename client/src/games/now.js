@@ -157,10 +157,10 @@ export const NOW = {
     if (p.phase === 'ROUND_END') return say('Manche finie. La règle change à la suivante.');
     return null;
   },
-  front: ({ p, id, name, tv }) => {
-    if (p.phase === 'READY') return p.holderId === id ? you('C\'est à toi. Lance, puis pose le téléphone sur ton front.') : say(`${name(p.holderId)} va deviner.`);
-    if (p.phase === 'TURN') return p.holderId === id ? null : tv ? say(`Faites deviner le mot à ${name(p.holderId)}, sans le dire.`) : you(`Fais deviner le mot à ${name(p.holderId)}, sans le dire.`);
-    if (p.phase === 'RECAP') return say('Une carte mal comptée ? Touche-la pour corriger.');
+  front: ({ p, id, name, tv, watching, lineup }) => {
+    const giver = !lineup || p.givers?.includes(id); // en équipes, les autres écoutent
+    if (p.phase === 'READY') return p.holderId === id ? null : giver && !tv && !watching ? you(`Mets-toi en face de ${name(p.holderId)} : tu vas faire deviner.`) : null;
+    if (p.phase === 'TURN') return p.holderId === id || tv || watching ? null : giver ? you(`Fais deviner le mot à ${name(p.holderId)}, sans le dire.`) : say('Écoute bien : le mot ne doit pas être dit.');
     return null;
   },
   verite: ({ p, id, name }) => {

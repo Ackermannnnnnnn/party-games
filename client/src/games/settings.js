@@ -51,10 +51,11 @@ export const SETTINGS = {
     ],
   },
   front: {
-    defaults: { turnSec: 60, laps: 1, categories: [], passes: -1, malus: false, bonus: 0, tilt: true, kind: 'tout' },
+    defaults: { turnSec: 60, laps: 1, categories: [], passes: -1, malus: false, bonus: 0, tilt: true, kind: 'tout', tie: true },
     fields: [
       { k: 'turnSec', label: 'Temps par tour', items: sec(30, 45, 60, 90, 120), live: true },
       { k: 'laps', label: 'Tours par joueur', items: num(1, 2, 3, 4, 5) },
+      { k: 'tie', label: 'Égalité à la fin : un tour décisif', note: '30 secondes pour chaque ex æquo.', items: YES, more: true, live: true },
       { k: 'bonus', label: 'Un mot trouvé rallonge le tour', note: 'Jusqu\'au double du temps, pas plus.', items: [[0, 'Non'], [2, '+2 s'], [5, '+5 s']], more: true, live: true },
       { k: 'malus', label: 'Passer coûte un point', items: YES, more: true, live: true },
       { k: 'tilt', label: 'Pencher le téléphone pour valider', note: 'Mets « Non » s\'il valide tout seul : il reste les boutons.', items: YES, more: true, live: true },

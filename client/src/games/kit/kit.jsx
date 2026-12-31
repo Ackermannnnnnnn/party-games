@@ -166,8 +166,9 @@ export function Waiting({ players, doneIds, label }) {
 }
 
 export function Ranking({ rows, playerId, unit = '' }) {
+  const tv = useGameStore((s) => s.tv); // vu de loin : deux colonnes, en grand
   return (
-    <ol className="max-w-lg mx-auto w-full space-y-1.5 text-left">
+    <ol className={`mx-auto w-full text-left ${tv ? `grid gap-2 text-2xl ${rows.length > 4 ? 'grid-cols-2' : 'max-w-2xl'}` : 'max-w-lg space-y-1.5'}`}>
       {rows.map((r) => {
         const rank = 1 + rows.filter((o) => o.score > r.score).length;
         return (
@@ -175,7 +176,7 @@ export function Ranking({ rows, playerId, unit = '' }) {
             <span className={`w-6 text-center font-bold ${rank === 1 ? 'text-token' : 'text-slate-400'}`}>{rank}</span>
             <Avatar id={r.avatar} size="sm" />
             <span className="flex-1 min-w-0 truncate font-semibold">{r.pseudo}</span>
-            <span className="font-display text-2xl tabular-nums">{r.score}{unit}</span>
+            <span className={`font-display tabular-nums ${tv ? 'text-4xl' : 'text-2xl'}`}>{r.score}{unit}</span>
           </li>
         );
       })}
