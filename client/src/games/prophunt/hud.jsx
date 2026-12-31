@@ -2,18 +2,19 @@
  * Prop Hunt — interface par-dessus la 3D : annonce des rôles, chrono, vie, munitions, soundboard,
  * fil des éliminations, tableau des scores, fin de manche, menu, commandes tactiles.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { socket } from '../../lib/socket.js';
-import { MODELS, WEAPONS, WEAPON_ORDER } from './shared.js';
+import { MODELS, WEAPONS, WEAPON_ORDER, modelBounds, getMap } from './shared.js';
 import { setVolume, getVolume } from './sfx.js';
+import { teamName, teamStyle } from '../../lib/teams.js';
 
 const panel = 'rounded-2xl bg-black/45 backdrop-blur-md ring-1 ring-white/10';
 export const fmt = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 /** Annonce du rôle au début de chaque manche. */
-export function RoleIntro({ role, map, round, total, isTouch }) {
-  const hunter = role === 'hunter';
+export function RoleIntro({ role, map, round, total, isTouch, team }) {
+  const hunter = role === 'hunter'; const many = team !== undefined;
   return (
     <motion.div className="absolute inset-0 flex items-center justify-center px-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
       <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/40 to-black/70" />
@@ -21,10 +22,11 @@ export function RoleIntro({ role, map, round, total, isTouch }) {
         className={`relative w-[min(92vw,520px)] overflow-hidden rounded-3xl ring-1 ${hunter ? 'ring-rose-400/40 bg-gradient-to-br from-rose-950/90 to-slate-950/90' : 'ring-teal-300/40 bg-gradient-to-br from-teal-950/90 to-slate-950/90'} p-6 text-center shadow-2xl`}>
         <p className="text-[11px] uppercase tracking-[0.25em] text-white/60">Manche {round}/{total} · {map}</p>
         <p className="mt-3 text-6xl">{hunter ? '🔫' : '🫥'}</p>
-        <p className={`mt-2 font-display text-4xl sm:text-5xl ${hunter ? 'text-rose-300' : 'text-teal-200'}`}>{hunter ? 'Tu es chasseur' : 'Tu es caché'}</p>
+        <p className={`mt-2 font-display text-4xl sm:text-5xl ${hunter ? 'text-rose-300' : 'text-teal-200'}`}>{many ? (hunter ? 'Vous chassez' : 'Vous vous cachez') : hunter ? 'Tu es chasseur' : 'Tu es caché'}</p>
+        {many && <p className={`mt-1 font-semibold ${teamStyle(team).text}`}>{teamName(team)}</p>}
         <p className="mt-3 text-sm text-slate-200/90">
-          {hunter ? 'Les cachés se transforment en objets. Trouve-les et tire — mais chaque tir sur un vrai objet te coûte de la vie.'
-            : 'Transforme-toi en objet de la map et fonds-toi dans le décor. Survis jusqu\'à la fin du chrono.'}
+          {hunter ? 'Les cachés sont devenus des objets. Trouve-les et tire. Un tir sur un vrai objet te coûte de la vie.'
+            : 'Deviens un objet, puis ne bouge plus. Un point par demi-minute tenue, 4 de plus si on ne te trouve pas.'}
         </p>
         {!isTouch && (
           <div className="mt-4 flex flex-wrap justify-center gap-1.5 text-[11px] text-slate-300">
@@ -66,8 +68,20 @@ export function TopBar({ p, left, mapName }) {
           {hunters.map((x) => <span key={x.id} className={`h-2.5 w-2.5 rotate-45 ${x.alive ? 'bg-rose-400 shadow-[0_0_6px_#fb7185]' : 'bg-white/15'}`} />)}
         </div>
       </div>
-      <p className="mt-1 text-[11px] text-slate-100/90 drop-shadow">{hiding ? '🙈 Cachez-vous !' : p.phase === 'HUNT' ? '🔎 La chasse est ouverte' : ''} · Manche {p.round}/{p.totalRounds} · {mapName}</p>
+      <p className="mt-1 whitespace-nowrap rounded-full bg-black/45 px-2.5 py-0.5 text-[11px] text-slate-100">{hiding ? 'Cachez-vous ! ' : ''}Manche {p.round}/{p.totalRounds} · {mapName}</p>
+      <TeamLine p={p} />
     </div>
+  );
+}
+
+/** Score des deux équipes, en une ligne. */
+function TeamLine({ p, big = false }) {
+  const l = p.lineup; if (!l?.board) return null;
+  const [a, b] = [...l.board].sort((x, y) => x.t - y.t); if (!b) return null;
+  return (
+    <p className={`${big ? 'mt-3 text-2xl' : 'mt-1 whitespace-nowrap rounded-full bg-black/45 px-2.5 py-0.5 text-xs'} font-semibold tabular-nums`}>
+      <span className={teamStyle(a.t).text}>{teamName(a.t)} {a.score}</span><span className="mx-1.5 text-white/50">contre</span><span className={teamStyle(b.t).text}>{b.score} {teamName(b.t)}</span>
+    </p>
   );
 }
 
@@ -151,18 +165,18 @@ export function AmmoCard({ hud, isTouch }) {
 }
 
 /** Armes du chasseur : 1 mitraillette · 2 fusil à pompe · 3 grenades · 4 couteau (molette pour changer). */
-export function WeaponBar({ hud, isTouch }) {
+export function WeaponBar({ hud, isTouch, input }) {
   return (
-    <div className={`absolute ${isTouch ? 'top-36 right-2 flex-col' : 'bottom-3 left-1/2 -translate-x-1/2'} flex gap-1.5`}>
+    <div className={`absolute ${isTouch ? 'top-[7rem] left-2 gap-1' : 'bottom-3 left-1/2 -translate-x-1/2 gap-1.5'} flex`}>
       {WEAPON_ORDER.map((id, i) => {
         const W = WEAPONS[id]; const on = hud.weapon === id;
         const count = id === 'grenade' ? hud.ammoAll?.grenade ?? 0 : null;
         return (
-          <div key={id} className={`relative ${panel} !rounded-xl px-2.5 py-1.5 text-center min-w-[54px] transition-all ${on ? '!bg-amber-300/25 ring-amber-300/60 scale-105' : 'opacity-70'} ${count === 0 ? '!opacity-30' : ''}`}>
+          <button type="button" key={id} aria-label={W.name} tabIndex={isTouch ? 0 : -1} onPointerDown={isTouch ? (e) => { e.preventDefault(); e.stopPropagation(); input.push(`num:${i + 1}`); } : undefined} className={`relative !min-h-0 ${panel} !rounded-xl text-center transition-all ${isTouch ? 'pointer-events-auto w-[2.6rem] py-1.5' : 'px-2.5 py-1.5 min-w-[54px]'} ${on ? '!bg-amber-300/25 ring-amber-300/60 scale-105' : 'opacity-70'} ${count === 0 ? '!opacity-30' : ''}`}>
             {!isTouch && <span className="absolute top-0.5 left-1.5 text-[9px] text-slate-400">{i + 1}</span>}
             <span className="text-lg">{W.icon}</span>
             {count !== null && <span className="absolute bottom-0.5 right-1.5 text-[10px] font-bold text-amber-200">×{count}</span>}
-          </div>
+          </button>
         );
       })}
     </div>
@@ -241,19 +255,22 @@ export function DamageIndicator({ angle, at }) {
 export function RoundEnd({ p, person, left }) {
   const r = p.result;
   const hunters = r.winner === 'hunters';
+  const props = p.players.filter((x) => x.role === 'prop' || r.fell?.[x.id]).sort((a, b) => (r.fell?.[b.id]?.sec ?? 1e9) - (r.fell?.[a.id]?.sec ?? 1e9));
   const top = [...p.players].sort((a, b) => b.score - a.score).slice(0, 3);
   return (
-    <div className="absolute inset-0 flex items-center justify-center bg-black/55 px-4">
-      <motion.div initial={{ y: 30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className={`w-full max-w-md rounded-3xl ring-1 p-6 text-center ${hunters ? 'ring-rose-400/40 bg-gradient-to-br from-rose-950/95 to-slate-950/95' : 'ring-teal-300/40 bg-gradient-to-br from-teal-950/95 to-slate-950/95'}`}>
-        <p className="text-5xl">{hunters ? '🔫' : '🫥'}</p>
-        <p className={`mt-2 font-display text-3xl sm:text-4xl ${hunters ? 'text-rose-300' : 'text-teal-200'}`}>{hunters ? 'Les chasseurs gagnent' : 'Les cachés gagnent'}</p>
-        {r.survivors?.length > 0 && <p className="mt-2 text-slate-200">Survivants : {r.survivors.map((id) => person(id).pseudo).join(', ')} <span className="text-teal-300">(+4)</span></p>}
-        <div className="mt-4 space-y-1">
-          {top.map((x, i) => (
-            <p key={x.id} className="flex items-center justify-between rounded-xl bg-white/[0.06] px-3 py-1.5 text-sm"><span>{['🥇', '🥈', '🥉'][i]} {x.pseudo}</span><b className="tabular-nums">{x.score}</b></p>
-          ))}
-        </div>
-        <p className="mt-4 text-xs text-slate-400">{p.round >= p.totalRounds ? 'Dernière manche terminée…' : `Les rôles changent · manche suivante dans ${Math.max(0, Math.ceil(left / 1000))} s`}</p>
+    <div className="absolute inset-0 flex items-center justify-center overflow-y-auto bg-black/55 px-4 py-2">
+      <motion.div initial={{ y: 30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className={`m-auto w-full max-w-xl rounded-3xl ring-1 p-4 sm:p-6 text-center ${hunters ? 'ring-rose-400/40 bg-gradient-to-br from-rose-950/95 to-slate-950/95' : 'ring-teal-300/40 bg-gradient-to-br from-teal-950/95 to-slate-950/95'}`}>
+        <p className={`font-display text-3xl sm:text-4xl ${hunters ? 'text-rose-300' : 'text-teal-200'}`}>{hunters ? 'Tous trouvés !' : `${r.survivors.length} ${r.survivors.length > 1 ? 'cachés ont' : 'caché a'} tenu`}</p>
+        <TeamLine p={p} big />
+        <ul className="mt-3 grid gap-1.5 sm:grid-cols-2 text-left">
+          {props.map((x) => { const f = r.fell?.[x.id]; return (
+            <li key={x.id} className="flex items-center gap-2 rounded-xl bg-white/[0.06] px-3 py-1.5 text-sm">
+              <span className="min-w-0 flex-1 truncate"><b>{x.pseudo}</b>{f ? <span className="text-slate-300">, par {person(f.by).pseudo}</span> : <span className="text-teal-200">, jamais trouvé</span>}</span>
+              <span className="tabular-nums text-slate-200">{f ? fmt(f.sec * 1000) : '+4'}</span>
+            </li>); })}
+        </ul>
+        {!p.lineup && <p className="mt-3 text-sm text-slate-300">En tête : {top.map((x) => `${x.pseudo} ${x.score}`).join(', ')}</p>}
+        <p className="mt-3 text-sm text-slate-300">{p.round >= p.totalRounds ? 'C\'était la dernière manche.' : `On échange les rôles. Manche suivante dans ${Math.max(0, Math.ceil(left / 1000))} s.`}</p>
       </motion.div>
     </div>
   );
@@ -271,6 +288,7 @@ export function Scoreboard({ p, playerId }) {
   return (
     <div className={`absolute left-1/2 top-16 -translate-x-1/2 w-[min(94vw,560px)] ${panel} !bg-slate-950/85 p-3`}>
       <p className="text-sm font-semibold text-slate-200 mb-2">Scores · manche {p.round}/{p.totalRounds}</p>
+      <TeamLine p={p} />
       <div className="grid grid-cols-2 gap-3">
         <div><p className="text-xs text-rose-300 mb-1">🔫 Chasseurs</p><ul className="space-y-0.5">{team('hunter').map((x) => <Row key={x.id} x={x} />)}</ul></div>
         <div><p className="text-xs text-teal-200 mb-1">🫥 Cachés</p><ul className="space-y-0.5">{team('prop').map((x) => <Row key={x.id} x={x} />)}</ul></div>
@@ -280,7 +298,7 @@ export function Scoreboard({ p, playerId }) {
   );
 }
 
-export function Menu({ isHost, onClose, input, quality, setQuality }) {
+export function Menu({ isHost, onClose, input, quality, setQuality, onPlay }) {
   const [vol, setVol] = useState(getVolume());
   const [sens, setSens] = useState(input.sensitivity);
   const full = () => {
@@ -305,6 +323,7 @@ export function Menu({ isHost, onClose, input, quality, setQuality }) {
         </div>
       </div>
       <button type="button" className="btn btn-ghost w-full !py-2" onClick={full}>⛶ Plein écran</button>
+      {onPlay && <button type="button" className="btn btn-ghost w-full !py-2" onClick={() => { onPlay(); onClose(); }}>Jouer à la prochaine manche</button>}
       {isHost && <button type="button" className="btn btn-ghost w-full !py-2" onClick={() => { socket.emit('game:action', { type: 'skipRound', payload: {} }); onClose(); }}>Terminer la manche</button>}
       {isHost && <button type="button" className="btn btn-ghost w-full !py-2 text-rose-300" onClick={() => { socket.emit('game:stop'); onClose(); }}>Arrêter la partie</button>}
       <button type="button" className="btn btn-primary w-full !py-2" onClick={onClose}>Reprendre</button>
@@ -351,6 +370,56 @@ export function TouchControls({ input, role, alive, stick, decoysLeft, hud, phas
         ) : btn('Suivant', 'next', '!w-20 !h-12 !text-sm')}
       </div>
     </>
+  );
+}
+
+// ───────────────────────── Regarder la partie ─────────────────────────
+/** Qui on suit, et comment passer au suivant. */
+export function WatchBar({ who, onPrev, onNext, dead }) {
+  const role = who?.role === 'hunter' ? 'chasseur' : who?.disguise ? `caché en ${MODELS[who.disguise.m]?.name || 'objet'}` : 'caché';
+  const arrow = 'pointer-events-auto w-11 h-11 !min-h-0 shrink-0 rounded-full bg-white/10 text-xl text-white active:bg-white/25';
+  return (
+    <div className={`absolute bottom-3 left-3 flex items-center gap-2 ${panel} !bg-slate-950/70 p-1.5`}>
+      <button type="button" className={arrow} onClick={onPrev} aria-label="Joueur précédent">‹</button>
+      <p className="min-w-[8.5rem] text-center leading-tight">
+        {dead && <span className="block text-[11px] text-slate-300">Éliminé : tu suis ton camp</span>}
+        <b className="block text-base text-white">{who?.pseudo || 'Personne en jeu'}</b>
+        {who && <span className={`block text-xs ${who.role === 'hunter' ? 'text-rose-300' : 'text-teal-200'}`}>{role}, {who.hp} de vie</span>}
+      </p>
+      <button type="button" className={arrow} onClick={onNext} aria-label="Joueur suivant">›</button>
+    </div>
+  );
+}
+
+/** Le plan de la map vu du dessus : le maître du jeu voit tout le monde bouger, et touche un joueur pour le suivre. */
+export function WatchMap({ p, shown, follow, onFollow, host, now }) {
+  const [open, setOpen] = useState(true);
+  const map = getMap(p.mapId);
+  const [x1, x2, z1, z2] = map.area;
+  const walls = useMemo(() => map.solids.filter((s) => !s.ghost && !s.inv && s.h > 0.9 && s.y - s.h / 2 < 2.4 && s.w * s.d < 260).map((s) => `M${(s.x - s.w / 2).toFixed(1)} ${(s.z - s.d / 2).toFixed(1)}h${Math.max(0.25, s.w).toFixed(2)}v${Math.max(0.25, s.d).toFixed(2)}h${-Math.max(0.25, s.w).toFixed(2)}z`).join(''), [map]);
+  const big = useMemo(() => map.objects.map((o) => ({ o, s: (modelBounds(o.m)?.size || [0, 0, 0]).map((v) => v * (o.s || 1)) })).filter(({ s }) => Math.max(s[0], s[2]) > 1.7).map(({ o, s }) => ({ x: o.x, z: o.z, w: s[0], d: s[2], r: -((o.ry || 0) * 180) / Math.PI })), [map]);
+  const k = (x2 - x1) / 72; // mêmes ronds et mêmes prénoms quelle que soit la taille de la map
+  const wait = Math.max(0, Math.ceil(((p.radarAt || 0) - now) / 1000));
+  const live = p.players.filter((x) => x.role && x.alive && shown.get(x.id));
+  return (
+    <div className={`pointer-events-auto absolute right-2 bottom-2 ${panel} !bg-slate-950/80 p-2 space-y-1.5`} style={{ width: open ? 'min(46vw, 320px, 62vh)' : 'auto' }}>
+      {open && (
+        <svg viewBox={`${x1} ${z1} ${x2 - x1} ${z2 - z1}`} className="block w-full rounded-xl bg-slate-900" role="img" aria-label="Plan de la map">
+          {big.map((o, i) => <rect key={i} x={-o.w / 2} y={-o.d / 2} width={o.w} height={o.d} fill="#334155" transform={`translate(${o.x} ${o.z}) rotate(${o.r})`} />)}
+          <path d={walls} fill="#64748b" />
+          {live.map((x) => { const q = shown.get(x.id).p; const on = x.id === follow; const c = x.role === 'hunter' ? '#fb7185' : '#5eead4'; return (
+            <g key={x.id} transform={`translate(${q[0]} ${q[2]}) scale(${k})`} onClick={() => onFollow(x.id)} style={{ cursor: 'pointer' }}>
+              <circle r="4.5" fill="transparent" />
+              <circle r={on ? 2 : 1.4} fill={c} stroke="#fff" strokeWidth={on ? 0.6 : 0.2} />
+              <text y="-2.6" textAnchor="middle" fontSize="3.4" fontWeight="700" fill="#fff" stroke="#020617" strokeWidth="0.7" paintOrder="stroke">{x.pseudo}</text>
+            </g>); })}
+        </svg>
+      )}
+      <div className="flex gap-1.5">
+        {host && p.phase === 'HUNT' && <button type="button" disabled={wait > 0} title="Les chasseurs voient où sont les cachés pendant 3 secondes" className="flex-1 !min-h-0 whitespace-nowrap rounded-lg bg-rose-500/80 px-2 py-2 text-xs font-semibold text-white disabled:opacity-40" onClick={() => socket.emit('game:action', { type: 'masterRadar', payload: {} })}>{wait ? `Radar dans ${wait} s` : 'Aider les chasseurs'}</button>}
+        <button type="button" className="!min-h-0 flex-1 whitespace-nowrap rounded-lg bg-white/10 px-2 py-2 text-xs text-white" onClick={() => setOpen(!open)}>{open ? 'Cacher le plan' : 'Voir le plan'}</button>
+      </div>
+    </div>
   );
 }
 

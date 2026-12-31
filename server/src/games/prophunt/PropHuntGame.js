@@ -26,6 +26,8 @@ const TAUNT_COOLDOWN_MS = 2500;
 const DISGUISE_COOLDOWN_MS = 1500;
 const HUNTER_HP = 100;
 const RESPAWN_MS = 3000;
+const HELD_MS = 30000; // un point par demi-minute tenue : se faire trouver tard vaut mieux que tout de suite
+const MASTER_RADAR_MS = 20000;
 const W_CODES = ['smg', 'shotgun', 'grenade', 'knife'];
 
 const DEFAULT_OPTIONS = { map: 'rotate', mode: 'classic', rounds: 0, huntSec: 240, hideSec: 45, hunters: 'auto', tauntSec: 45, decoys: 2 };
@@ -47,6 +49,7 @@ export class PropHuntGame extends BaseGame {
   static label = 'Prop Hunt';
   static minPlayers = 2;
   static maxPlayers = 16;
+  static masterActions = ['skipRound', 'masterRadar'];
   static teamsFor(o) { return o?.mode === 'infection' ? null : { solo: true, min: 2, max: 2, minSize: 1 }; }
 
   static getOptionsManifest() {
@@ -109,6 +112,10 @@ export class PropHuntGame extends BaseGame {
     this._allowed = new Set();
     this._seq = 0;
     this._radarAt = 0;
+    this._masterRadarAt = 0;
+    this._huntAt = 0;
+    this.held = new Map(); // caché → demi-minutes déjà payées
+    this.fell = new Map(); // caché trouvé → { by, sec }
   }
 
   clearAllTimers() {
@@ -131,7 +138,10 @@ export class PropHuntGame extends BaseGame {
     this.mapOffset = Math.floor(Math.random() * MAP_LIST.length);
     for (const id of ids) this._ensurePlayer(id);
     this.totalRounds = this.options.rounds || Math.min(8, Math.max(2, ids.length));
-    if (this.lineup && this.totalRounds % 2) this.totalRounds += 1; // chaque équipe chasse autant de fois
+    if (this.lineup) { // chaque équipe chasse autant de fois ; en automatique, 6 manches au plus : toutes les maps, sans y passer la soirée
+      if (!this.options.rounds) this.totalRounds = Math.min(6, this.totalRounds);
+      if (this.totalRounds % 2) this.totalRounds += 1;
+    }
     logger.info({ room: this.room.code, players: ids.length, opts: this.options }, 'Prop Hunt started');
     this._snap = setInterval(() => this._tick(), SNAP_MS);
     this._startRound();
@@ -173,7 +183,7 @@ export class PropHuntGame extends BaseGame {
     this.hp = new Map(); this.maxHp = new Map(); this.disguise = new Map(); this.decoys = []; this.feed = [];
     this.lastTaunt = new Map(); this.lastVentri = new Map(); this.tf = new Map(); this.spawns = {}; this.result = null;
     this.ammo = new Map(); this.reloadUntil = new Map(); this.shotTimes = new Map(); this.grenades = new Map(); this.roundKills = new Map();
-    this.respawnN = new Map(); this._radarAt = 0;
+    this.respawnN = new Map(); this._radarAt = 0; this._masterRadarAt = 0; this.held = new Map(); this.fell = new Map();
     this._hs = shuffle(map.spawns.hunters); const ps = shuffle(map.spawns.props);
     let hi = 0; let pi = 0;
     for (const id of present) {
@@ -203,7 +213,7 @@ export class PropHuntGame extends BaseGame {
 
   _startHunt() {
     this.endsAt = Date.now() + this.options.huntSec * 1000;
-    const now = Date.now();
+    const now = Date.now(); this._huntAt = now;
     for (const id of this._props()) this.lastTaunt.set(id, now);
     this.setPhase(PH.HUNT);
     this.room.broadcast('game:event', { type: 'release' });
@@ -224,12 +234,13 @@ export class PropHuntGame extends BaseGame {
     if (this.phase === PH.ROUND_END || this.phase === PH.GAME_OVER) return;
     this.clearAllTimers();
     this._snap = setInterval(() => this._tick(), SNAP_MS);
+    if (this.phase === PH.HUNT) this._payHeld(200);
     const survivors = this._props();
     for (const id of survivors) { this._add(id, 4); this.stats.get(id).survived += 1; }
     if (survivors.length === 1 && this._props(false).length >= 2) this.stats.get(survivors[0]).lastAlive = true;
     if (winner === 'hunters') for (const id of this._hunters(false)) this._add(id, 2);
     for (const [id, k] of this.roundKills) { const st = this.stats.get(id); if (st) st.bestRoundKills = Math.max(st.bestRoundKills, k); }
-    this.result = { winner, survivors, round: this.round };
+    this.result = { winner, survivors, round: this.round, fell: Object.fromEntries(this.fell) };
     this._push({ t: 'end', round: this.round, winner, survivors: survivors.map((id) => this._name(id)) });
     this.endsAt = Date.now() + ROUND_END_MS;
     this.setPhase(PH.ROUND_END);
@@ -262,6 +273,18 @@ export class PropHuntGame extends BaseGame {
     }).catch((e) => logger.error({ err: e?.message }, 'prophunt: award failed'));
   }
 
+  /** Un point aux cachés encore debout, à chaque demi-minute de chasse. */
+  _payHeld(slack = 0) {
+    const n = Math.floor((Date.now() - this._huntAt + slack) / HELD_MS); let any = false;
+    for (const id of this._props()) { const had = this.held.get(id) || 0; if (n > had) { this._add(id, n - had); this.held.set(id, n); any = true; } }
+    return any ? n : 0;
+  }
+
+  _radar(by = null) {
+    const pts = this._props().map((id) => this.tf.get(id)?.p).filter(Boolean);
+    if (pts.length) this.room.broadcast('game:event', { type: 'radar', pts, by });
+  }
+
   _add(id, pts) { this.scores.set(id, (this.scores.get(id) || 0) + pts); }
   _name(id) { return this.names.get(id)?.pseudo || '?'; }
   _push(e) { this.log.push({ ...e, at: Date.now() }); if (this.log.length > 400) this.log.shift(); }
@@ -278,9 +301,9 @@ export class PropHuntGame extends BaseGame {
     // radar : pendant la dernière minute, les chasseurs voient la direction des cachés
     if (this.phase === PH.HUNT && this.endsAt - now <= ABILITIES.radarFromMs && now - this._radarAt >= ABILITIES.radarEveryMs) {
       this._radarAt = now;
-      const pts = this._props().map((id) => this.tf.get(id)?.p).filter(Boolean);
-      if (pts.length) this.room.broadcast('game:event', { type: 'radar', pts });
+      this._radar();
     }
+    if (this.phase === PH.HUNT) { const n = this._payHeld(); if (n) { this.room.broadcast('game:event', { type: 'held', n }); this.room.emitGameState(); } }
     if (this.phase === PH.GAME_OVER) return;
     const s = [];
     for (const [id, t] of this.tf) {
@@ -476,6 +499,11 @@ export class PropHuntGame extends BaseGame {
       case 'skipRound':
         if (isHost && playing) this._endRound('props');
         return;
+      case 'masterRadar': // le maître du jeu donne un coup de pouce aux chasseurs
+        if (!isHost || role || this.phase !== PH.HUNT || Date.now() - this._masterRadarAt < MASTER_RADAR_MS) return;
+        this._masterRadarAt = Date.now();
+        this._radar('maitre');
+        return this.room.emitGameState();
       case 'endGame':
         if (!isHost) return;
         this.clearAllTimers();
@@ -499,6 +527,7 @@ export class PropHuntGame extends BaseGame {
     if (hp > 0) return this._emitLater();
     // trouvé !
     this.alive.delete(target);
+    this.fell.set(target, { by: hunter, sec: Math.round((Date.now() - this._huntAt) / 1000) });
     this.decoys = this.decoys.filter((d) => d.owner !== target);
     this._add(hunter, 3);
     const st = this.stats.get(hunter);
@@ -575,6 +604,7 @@ export class PropHuntGame extends BaseGame {
       spawns: this.spawns,
       decoys: this.decoys,
       feed: this.feed,
+      radarAt: this._masterRadarAt ? this._masterRadarAt + MASTER_RADAR_MS : 0, // prochain radar du maître du jeu
       result: this.result,
       progress: this.progress,
       ranking: this.phase === PH.GAME_OVER

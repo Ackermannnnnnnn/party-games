@@ -12,6 +12,7 @@ import { FILTERS } from '../games/library.js';
 import Briefing from '../components/Briefing.jsx';
 import Guide, { GuideModal } from '../components/Guide.jsx';
 import MasterPanel from '../components/MasterPanel.jsx';
+import Rescue from '../components/Rescue.jsx';
 import NowBar from '../components/NowBar.jsx';
 import TeamScores from '../components/TeamScores.jsx';
 import TogetherCard from '../components/TogetherCard.jsx';
@@ -121,7 +122,7 @@ export default function GameRoom() {
         {inGame && <MasterPanel />}
         {inGame && room.gameId !== 'prophunt' && <NowBar />}
         {inGame && <TeamScores />}
-        {inGame && ActiveGame && <div className={gameState.private?.watching ? 'watching' : ''}><ActiveGame /></div>}
+        {inGame && ActiveGame && <div className={gameState.private?.watching ? 'watching' : ''}><Rescue id={`${room.gameId}-${gameState.public?.phase}`}><ActiveGame /></Rescue></div>}
         {inGame && !ActiveGame && (
           <div className="card text-center text-rose-300">
             Jeu inconnu : <code>{room.gameId}</code>

@@ -1,3 +1,4 @@
+import { useGlRun } from '../../lib/gl.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -645,10 +646,11 @@ export default function LiarsBar3D({ p, playerId, ordered, myHand, selected, onT
   // re-rendu régulier pour les moments liés à l'horloge (retournement, résultat du tir)
   const [, setTick] = useState(0);
   useEffect(() => { const id = setInterval(() => setTick((t) => t + 1), 150); return () => clearInterval(id); }, []);
+  const [glRun, glReady] = useGlRun();
   return (
     <div className="lb-3d">
-      <Canvas shadows dpr={[1, 2]} camera={{ fov: 55, position: EYE.toArray(), near: 0.05, far: 40 }} gl={{ antialias: true }}
-        onCreated={({ gl }) => { gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = 1.35; }}>
+      <Canvas key={glRun} shadows dpr={[1, 2]} camera={{ fov: 55, position: EYE.toArray(), near: 0.05, far: 40 }} gl={{ antialias: true }}
+        onCreated={(st) => { glReady(st); const { gl } = st; gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = 1.35; }}>
         <Scene p={p} playerId={playerId} ordered={ordered} myHand={myHand} selected={selected} onToggle={onToggle} canSelect={canSelect} nowFn={serverNow} />
       </Canvas>
       <div className="lb-vignette" aria-hidden="true" />

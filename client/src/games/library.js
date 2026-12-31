@@ -15,7 +15,7 @@ export const LIBRARY = {
   liarsbar: { tags: ['reunis', 'distance', 'duo', 'bluff', 'equipe'], time: '10 min' },
   whoisit: { tags: ['reunis', 'distance', 'duo', 'equipe'], time: '5 à 10 min' },
   quisuisje: { tags: ['reunis', 'distance', 'equipe', 'duo'], time: '15 à 20 min' },
-  prophunt: { tags: ['distance', 'duo', 'equipe'], time: '10 à 15 min' },
+  prophunt: { tags: ['distance', 'duo', 'equipe'], time: '10 à 20 min' },
   mimes: { tags: ['reunis', 'equipe', 'mots'], time: '20 min' },
   front: { tags: ['reunis', 'duo', 'mots', 'equipe'], time: '10 min' },
   verite: { tags: ['reunis', 'distance', 'duo'], time: 'à volonté' },

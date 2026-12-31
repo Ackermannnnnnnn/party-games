@@ -3,12 +3,14 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { AnimatePresence } from 'framer-motion';
 import * as THREE from 'three';
 import { socket, SERVER_URL } from '../../lib/socket.js';
+import { api } from '../../hooks/useSocket.js';
 import { serverNow } from '../blindtest/audio.js';
+import { useGlRun } from '../../lib/gl.js';
 import { reloadForUpdate } from '../../lib/version.js';
 import { useGameStore } from '../../store/gameStore.js';
 import { getMap, hasMap, PLAYER, WEAPONS, WEAPON_ORDER, ABILITIES, TAUNTS, MODELS, modelBounds, canDisguiseAs } from './shared.js';
 import { World, buildMapMeshes, buildPhInstances, material, modelParts, rayModel, disguiseCollider, hitNormal, grenadePath, setQuality as setWorldQuality } from './world.js';
-import { createInput, attachDesktop, attachTouch, isTouch } from './controls.js';
+import { createInput, attachDesktop, attachTouch, attachWatch, isTouch } from './controls.js';
 import { sfx, loadCustomSounds } from './sfx.js';
 import { Environment } from './scene/env.jsx';
 import { PropModel, NameTag } from './scene/characters.jsx';
@@ -19,7 +21,7 @@ import { createViewmodel } from './scene/viewmodel.js';
 import { preloadAssets } from './assets3d.js';
 import {
   RoleIntro, HunterBlind, TopBar, KillFeed, Crosshair, HealthCard, AmmoCard, PropCard, Soundboard,
-  DamageIndicator, RoundEnd, Scoreboard, Menu, TouchControls, PortraitHint, WeaponBar, RadarMarkers,
+  DamageIndicator, RoundEnd, Scoreboard, Menu, TouchControls, PortraitHint, WeaponBar, RadarMarkers, WatchBar, WatchMap,
 } from './hud.jsx';
 
 /**
@@ -35,12 +37,15 @@ const QUALITY_STEPS = ['low', 'medium', 'high'];
 const AUTO_KEY = 'prophuntQualityAuto'; // qualité trouvée automatiquement (la touche du menu reste prioritaire)
 const defaultQuality = () => { try { return localStorage.getItem(QUALITY_KEY) || localStorage.getItem(AUTO_KEY) || (isTouch ? 'low' : 'medium'); } catch { return isTouch ? 'low' : 'medium'; } };
 
+/** Ceux qu'on peut suivre : tout le monde pour un spectateur, son propre camp pour un éliminé (il ne doit rien pouvoir dire aux siens). */
+const followable = (P, me) => { const l = P.players.filter((x) => x.alive && x.role && x.id !== me?.id); const own = me?.role ? l.filter((x) => x.role === me.role) : l; return own.length || !me?.role ? own : l; };
+
 export default function PropHunt3D({ p, playerId, isHost }) {
   const input = useMemo(() => createInput(), []);
   const fx = useMemo(() => createFx(), []);
   const net = useRef({ snaps: new Map(), shown: new Map(), hitAt: 0, hurtAt: 0, hurtAngle: null, radar: null, notice: null });
   const me = useRef({
-    pos: new THREE.Vector3(), vel: new THREE.Vector3(), onGround: false, lockedYaw: null, spawnKey: null, specIdx: 0,
+    pos: new THREE.Vector3(), vel: new THREE.Vector3(), onGround: false, lockedYaw: null, spawnKey: null, follow: null,
     safe: new THREE.Vector3(), safeAt: 0, colKey: '', ammo: { smg: WEAPONS.smg.mag, shotgun: WEAPONS.shotgun.mag, grenade: WEAPONS.grenade.mag }, weapon: 'smg', lastWeapon: 'shotgun',
     reloadUntil: 0, reloadW: null, lastShot: 0, spread: 0, emptyClick: false, lastTaunt: 0, lastVentri: 0, stepAt: 0, myGrenades: new Map(), shake: 0,
   });
@@ -58,6 +63,7 @@ export default function PropHunt3D({ p, playerId, isHost }) {
     useGameStore.getState().setNotice({ message: 'Image saccadée : qualité baissée pour que le jeu reste fluide (réglable dans ☰).' });
   };
   const [hud, setHud] = useState({ target: null, locked: false, ammo: WEAPONS.smg.mag, weapon: 'smg', ammoAll: {}, reloading: false, reloadPct: 0, spread: 0, noRoom: 0 });
+  const [glRun, glReady] = useGlRun();
   const [scoreboard, setScoreboard] = useState(false);
   const [menu, setMenu] = useState(false);
   const [board, setBoard] = useState(false);
@@ -69,8 +75,10 @@ export default function PropHunt3D({ p, playerId, isHost }) {
   const layerRef = useRef(null);
   const world = useMemo(() => (p.mapId ? new World(getMap(p.mapId)) : null), [p.mapId]);
   const worldRef = useRef(world); worldRef.current = world;
-  const self = p.players.find((x) => x.id === playerId);
-  if (import.meta.env.DEV && typeof window !== 'undefined') window.__ph = Object.assign(window.__ph || {}, { me, input, world, net });
+  const player = p.players.find((x) => x.id === playerId);
+  const watching = !player; // maître du jeu ou spectateur : il voit tout, sans jouer
+  const self = player || { id: null, role: null, alive: false };
+  if (import.meta.env.DEV && typeof window !== 'undefined') window.__ph = Object.assign(window.__ph || {}, { me, input, world, net, socket });
 
   // Map inconnue de ce client = onglet resté sur une ancienne version : on recharge (la room est rejointe automatiquement)
   useEffect(() => { if (p.mapId && !hasMap(p.mapId)) reloadForUpdate(); }, [p.mapId]);
@@ -170,10 +178,13 @@ export default function PropHunt3D({ p, playerId, isHost }) {
         if (e.by !== playerId) sfx.swish(n.shown.get(e.by)?.p, listener);
       } else if (e.type === 'radar') {
         const myRole = pRef.current.players.find((x) => x.id === playerId)?.role;
-        if (myRole === 'hunter') { n.radar = { pts: e.pts, at: performance.now() }; sfx.radar(); } else n.notice = { text: '📡 Radar : les chasseurs voient où vous êtes !', at: performance.now() };
+        if (myRole === 'hunter') { n.radar = { pts: e.pts, at: performance.now() }; sfx.radar(); } else n.notice = { text: myRole ? '📡 Radar : les chasseurs voient où vous êtes !' : '📡 Radar : les chasseurs voient les cachés.', at: performance.now() };
       } else if (e.type === 'infected') {
         sfx.infected();
         n.notice = { text: e.target === playerId ? '🧟 Tu as été infecté : chasse les autres !' : `🧟 ${pRef.current.players.find((x) => x.id === e.target)?.pseudo || '?'} rejoint les chasseurs`, at: performance.now() };
+      } else if (e.type === 'held') {
+        const mine = pRef.current.players.find((x) => x.id === playerId);
+        if (mine?.role === 'prop' && mine.alive) n.notice = { text: `Tu tiens depuis ${e.n % 2 ? `${e.n > 1 ? `${(e.n - 1) / 2} min ` : ''}30 s` : `${e.n / 2} min`} : +1`, at: performance.now() };
       } else if (e.type === 'release') sfx.horn();
     };
     socket.on('game:event', onEv);
@@ -184,13 +195,15 @@ export default function PropHunt3D({ p, playerId, isHost }) {
   useEffect(() => {
     const el = layerRef.current;
     if (!el) return undefined;
-    const offs = [attachDesktop(input, el, { onScoreboard: setScoreboard })];
-    if (isTouch) offs.push(attachTouch(input, el, setStick));
+    const offs = watching ? [attachWatch(input, el, { onScoreboard: setScoreboard })] : [attachDesktop(input, el, { onScoreboard: setScoreboard })];
+    if (isTouch && !watching) offs.push(attachTouch(input, el, setStick));
     const lockCheck = () => setLocked(document.pointerLockElement === el);
     document.addEventListener('pointerlockchange', lockCheck);
     return () => { offs.forEach((f) => f()); document.removeEventListener('pointerlockchange', lockCheck); };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [watching]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { input.enabled = !menu; if (menu && document.pointerLockElement) document.exitPointerLock?.(); }, [menu]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => { if (watching) input.pitch = -0.35; }, [watching]); // vue un peu plongeante
 
   // Bips du compte à rebours
   const [, force] = useState(0);
@@ -210,7 +223,7 @@ export default function PropHunt3D({ p, playerId, isHost }) {
   };
   const pickRef = useRef(pickTaunt); pickRef.current = pickTaunt;
 
-  if (!world || !self) return <div className="ph-screen flex items-center justify-center text-slate-300">Chargement de la map…</div>;
+  if (!world) return <div className="ph-screen flex items-center justify-center text-slate-300">Chargement de la map…</div>;
   const role = self.role;
   const alive = self.alive;
   const map = getMap(p.mapId);
@@ -223,10 +236,16 @@ export default function PropHunt3D({ p, playerId, isHost }) {
   const person = (id) => p.players.find((x) => x.id === id) || { pseudo: '?' };
   const tauntLeft = Math.max(0, TAUNT_CD - (Date.now() - me.current.lastTaunt));
   const playing = p.phase === 'HIDE' || p.phase === 'HUNT';
+  const spectating = playing && (!alive || !role);
+  const others = spectating ? followable(p, player) : [];
+  const followed = others.find((x) => x.id === me.current.follow) || (hiding && others.find((x) => x.role === 'prop')) || others[0]; // les chasseurs attendent : on regarde les cachés s'installer
+  if (spectating && followed) me.current.follow = followed.id;
+  const turn = (d) => { const i = others.findIndex((x) => x.id === followed?.id); me.current.follow = others[(i + d + others.length) % (others.length || 1)]?.id || null; force((x) => x + 1); };
+  const team = p.lineup?.of?.[playerId];
 
   return (
     <div className="ph-screen">
-      <Canvas key={quality} shadows={quality !== 'low'} dpr={quality === 'low' ? [1, 1] : quality === 'high' ? [1, 2] : [1, 1.5]}
+      <Canvas key={`${quality}-${glRun}`} onCreated={glReady} shadows={quality !== 'low'} dpr={quality === 'low' ? [1, 1] : quality === 'high' ? [1, 2] : [1, 1.5]}
         gl={{ antialias: quality !== 'low', powerPreference: 'high-performance' }}
         camera={{ fov: 74, near: 0.04, far: 400, position: [0, 2, 5] }}>
         {assetsReady === p.mapId && <FpsWatch quality={quality} onSlow={lowerQuality} />}
@@ -263,22 +282,20 @@ export default function PropHunt3D({ p, playerId, isHost }) {
 
         {alive && role && <HealthCard self={self} role={role} hud={hud} isTouch={isTouch} />}
         {alive && role === 'hunter' && !blind && <AmmoCard hud={hud} isTouch={isTouch} />}
-        {alive && role === 'hunter' && !blind && <WeaponBar hud={hud} isTouch={isTouch} />}
+        {alive && role === 'hunter' && !blind && <WeaponBar hud={hud} isTouch={isTouch} input={input} />}
         {alive && role === 'hunter' && net.current.radar && now - net.current.radar.at < 3500 && <RadarMarkers pts={net.current.radar.pts} me={me.current} yaw={input.yaw} at={net.current.radar.at} />}
-        {net.current.notice && now - net.current.notice.at < 3500 && <p className="absolute left-1/2 top-24 -translate-x-1/2 rounded-full bg-black/65 backdrop-blur px-4 py-1.5 text-sm text-amber-200 whitespace-nowrap">{net.current.notice.text}</p>}
+        {net.current.notice && now - net.current.notice.at < 3500 && <p className="absolute left-1/2 top-[6.6rem] -translate-x-1/2 rounded-full bg-black/65 backdrop-blur px-4 py-1.5 text-sm text-amber-200 whitespace-nowrap">{net.current.notice.text}</p>}
         {p.options?.mode === 'infection' && <p className="absolute left-1/2 top-[86px] -translate-x-1/2 text-[11px] text-lime-300/90 drop-shadow">🧟 Mode infection</p>}
         {alive && role === 'prop' && <PropCard hud={hud} decoysLeft={(p.options?.decoys || 0) - myDecoys} tauntLeft={tauntLeft} ventriLeft={Math.max(0, ABILITIES.ventriloquistMs - (Date.now() - me.current.lastVentri))} isTouch={isTouch} />}
-        {(!alive || !role) && playing && (
-          <p className="absolute bottom-24 left-1/2 -translate-x-1/2 rounded-full bg-black/60 backdrop-blur px-4 py-1.5 text-sm text-slate-200 whitespace-nowrap">
-            {role ? '💀 Éliminé' : '👀 Tu joues à la prochaine manche'} · {isTouch ? 'touche « Suivant »' : 'clic'} pour changer de joueur
-          </p>
-        )}
-        {!isTouch && !locked && !menu && !board && playing && !blind && !intro && (
+        {spectating && player && !role && <p className="absolute bottom-24 left-3 rounded-full bg-black/60 px-4 py-1.5 text-sm text-slate-200">Tu joues à la prochaine manche.</p>}
+        {spectating && <WatchBar who={followed} onPrev={() => turn(-1)} onNext={() => turn(1)} dead={!!role} />}
+        {watching && playing && <WatchMap p={p} shown={net.current.shown} follow={followed?.id} onFollow={(id) => { me.current.follow = id; force((x) => x + 1); }} host={isHost} now={serverNow()} />}
+        {!isTouch && !locked && !menu && !board && playing && !blind && !intro && !spectating && (
           <div className="absolute inset-0 flex items-center justify-center">
             <p className="rounded-2xl bg-black/70 backdrop-blur px-5 py-3 text-slate-100 text-center">Clique pour jouer<br /><span className="text-xs text-slate-400">Échap pour libérer la souris</span></p>
           </div>
         )}
-        <AnimatePresence>{intro && !blind && <RoleIntro key={introKey} role={intro.role} map={map.name} round={p.round} total={p.totalRounds} isTouch={isTouch} />}</AnimatePresence>
+        <AnimatePresence>{intro && !blind && <RoleIntro key={introKey} role={intro.role} map={map.name} round={p.round} total={p.totalRounds} isTouch={isTouch} team={team} />}</AnimatePresence>
         {p.phase === 'ROUND_END' && p.result && <RoundEnd p={p} person={person} left={left} />}
         {(scoreboard || menu) && <Scoreboard p={p} playerId={playerId} />}
       </div>
@@ -287,9 +304,9 @@ export default function PropHunt3D({ p, playerId, isHost }) {
 
       {/* ───── Boutons (tactile) et menu ───── */}
       <button type="button" onClick={() => setMenu((m) => !m)} className="ph-btn absolute top-2 left-2 !w-10 !h-10 text-lg" aria-label="Menu">☰</button>
-      {menu && <Menu isHost={isHost} onClose={() => setMenu(false)} input={input} quality={quality} setQuality={setQuality} />}
-      {isTouch && <PortraitHint />}
-      {isTouch && !blind && <TouchControls input={input} role={role} alive={alive} stick={stick} decoysLeft={(p.options?.decoys || 0) - myDecoys} hud={hud} phase={p.phase} onBoard={() => setBoard((b) => !b)} />}
+      {menu && <Menu isHost={isHost} onClose={() => setMenu(false)} input={input} quality={quality} setQuality={setQuality} onPlay={watching ? () => api.watch(playerId, false) : null} />}
+      {isTouch && !watching && <PortraitHint />}
+      {isTouch && !blind && alive && role && <TouchControls input={input} role={role} alive={alive} stick={stick} decoysLeft={(p.options?.decoys || 0) - myDecoys} hud={hud} phase={p.phase} onBoard={() => setBoard((b) => !b)} />}
     </div>
   );
 }
@@ -398,7 +415,7 @@ function Remote({ pl, net, me, input, viewerRole }) {
     return (
       <group ref={g}>
         {pl.disguise && <PropModel m={pl.disguise.m} s={pl.disguise.s} />}
-        {viewerRole !== 'hunter' && pl.disguise && <NameTag name={pl.pseudo} color="#99f6e4" y={(modelBounds(pl.disguise.m)?.max[1] || 1) * (pl.disguise.s || 1) + 0.45} />}
+        {viewerRole !== 'hunter' && pl.disguise && !(viewerRole === undefined && me.current.follow === pl.id) && <NameTag name={pl.pseudo} color="#99f6e4" y={(modelBounds(pl.disguise.m)?.max[1] || 1) * (pl.disguise.s || 1) + 0.45} />}
       </group>
     );
   }
@@ -549,8 +566,8 @@ function Local({ p, playerId, world, input, me, net, fx, pRef, setHud, overlay, 
         size = b ? Math.max(b.size[0], b.size[1], b.size[2]) * (dis.s || 1) : 1.6;
         pivot = new THREE.Vector3(m.pos.x, m.pos.y + Math.max(0.35, col.h * 0.8), m.pos.z);
       } else {
-        const others = P.players.filter((x) => x.alive && x.id !== playerId && net.current.shown.has(x.id));
-        const t = others.length ? net.current.shown.get(others[((m.specIdx % others.length) + others.length) % others.length].id) : null;
+        const others = followable(P, meP).filter((x) => net.current.shown.has(x.id));
+        const t = net.current.shown.get((others.find((x) => x.id === m.follow) || others[0])?.id);
         pivot = t ? new THREE.Vector3(t.p[0], t.p[1] + 1.4, t.p[2]) : new THREE.Vector3(0, 10, 0);
         size = 2;
       }
@@ -624,7 +641,7 @@ function Local({ p, playerId, world, input, me, net, fx, pRef, setHud, overlay, 
 
     // ── actions
     for (const a of input.take()) {
-      if (!alive || !role) { if (a === 'action' || a === 'next') m.specIdx += 1; continue; }
+      if (!alive || !role) { if (a === 'action' || a === 'next' || a === 'prev') { const l = followable(P, meP); const i = l.findIndex((x) => x.id === m.follow); m.follow = l[(Math.max(0, i) + (a === 'prev' ? l.length - 1 : 1)) % (l.length || 1)]?.id || null; } continue; }
       if (role === 'hunter') {
         if (a === 'lock' || a === 'reload') startReload(m, vm);
         if (a.startsWith('num:')) selectWeapon(WEAPON_ORDER[Number(a.slice(4)) - 1]);

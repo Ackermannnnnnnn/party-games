@@ -252,7 +252,7 @@ export const GUIDES = {
       c.teams > 0 && ['On échange à chaque manche', 'Une équipe chasse, l\'autre se cache, puis l\'inverse.'],
       c.o.mode === 'infection' && ['Infection', 'Un caché trouvé devient chasseur.'],
     ]),
-    win: `Un seul caché survit : les cachés gagnent la manche.${teamPoints(c)}`,
+    win: `Caché : 1 point par demi-minute tenue, 4 de plus si on ne te trouve pas. Chasseur : 3 points par caché trouvé, 2 de plus si vous les trouvez tous.${teamPoints(c)}`,
   }),
 
   verite: (c) => ({

@@ -7,6 +7,7 @@ import { syncClock, roughSync } from '../blindtest/audio.js';
 
 // La 3D (Three.js) n'est téléchargée qu'au lancement d'une partie
 const PropHunt3D = lazy(() => import('./PropHunt3D.jsx'));
+const PropHuntTv = lazy(() => import('./PropHuntTv.jsx'));
 const ProfilePanel = lazy(() => import('../../components/ProfilePanel.jsx'));
 const webglOk = (() => { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; } })();
 
@@ -14,13 +15,15 @@ export default function PropHuntGame() {
   const gameState = useGameStore((s) => s.gameState);
   const playerId = useGameStore((s) => s.playerId);
   const room = useGameStore((s) => s.room);
+  const tv = useGameStore((s) => s.tv);
   const p = gameState?.public;
   const isHost = playerId === room?.hostId;
   useEffect(() => { syncClock(); }, []);
   useEffect(() => { roughSync(p?.serverNow); }, [p?.serverNow]);
   if (!p) return null;
 
-  if (p.phase === 'GAME_OVER') return <GameOver p={p} isHost={isHost} playerId={playerId} />;
+  if (p.phase === 'GAME_OVER') return <GameOver p={p} isHost={isHost && !tv} playerId={playerId} tv={tv} />;
+  if (tv) return <Suspense fallback={null}><PropHuntTv p={p} /></Suspense>;
   if (!webglOk) {
     return <div className="card text-center text-slate-300">Ton appareil ne gère pas la 3D (WebGL) : impossible de jouer à Prop Hunt ici.</div>;
   }
@@ -31,12 +34,12 @@ export default function PropHuntGame() {
   );
 }
 
-function GameOver({ p, isHost, playerId }) {
+function GameOver({ p, isHost, playerId, tv }) {
   const rows = p.ranking || [];
   return (
     <div className="card space-y-5 text-center">
-      <p className="font-display text-4xl text-slate-50">🏆 Fin de la partie</p>
-      {rows[0] && (
+      {!p.lineup && <p className="font-display text-4xl text-slate-50">Fin de la partie</p>}
+      {rows[0] && !p.lineup && (
         <div className="flex flex-wrap justify-center gap-6">
           {rows.filter((r) => r.score === rows[0].score).map((r) => (
             <div key={r.id} className="flex flex-col items-center gap-2">
@@ -46,14 +49,14 @@ function GameOver({ p, isHost, playerId }) {
           ))}
         </div>
       )}
-      <MyProgress progress={p.progress?.[playerId]} />
-      <ol className="max-w-md mx-auto space-y-1 text-left">
+      {rows.some((r) => r.id === playerId) && <MyProgress progress={p.progress?.[playerId]} />}
+      <ol className={`mx-auto text-left ${tv ? 'max-w-none grid grid-cols-2 gap-2 text-2xl' : 'max-w-md space-y-1'}`}>
         {rows.map((r, i) => (
           <li key={r.id} className={`flex items-center gap-2 rounded-xl px-3 py-2 ${r.id === playerId ? 'bg-teal-400/15' : 'bg-white/[0.04]'}`}>
             <span className="w-5 text-center font-bold text-teal-200">{1 + rows.filter((o) => o.score > r.score).length}</span>
             <Avatar id={r.avatar} size="xs" />
             <span className="flex-1 truncate">{r.pseudo}</span>
-            <span className="text-xs text-slate-400">{r.kills} trouvé(s) · {r.survived} survie(s){p.progress?.[r.id] ? ` · +${p.progress[r.id].gained} XP` : ''}</span>
+            <span className={`text-slate-400 ${tv ? 'text-lg' : 'text-xs'}`}>{r.kills} {r.kills > 1 ? 'trouvés' : 'trouvé'}, {r.survived} {r.survived > 1 ? 'survies' : 'survie'}{p.progress?.[r.id] ? ` · +${p.progress[r.id].gained} XP` : ''}</span>
             <span className="w-10 text-right font-semibold tabular-nums">{r.score}</span>
           </li>
         ))}

@@ -8,6 +8,7 @@ import Avatar from '../components/Avatar.jsx';
 import QrCode from '../components/QrCode.jsx';
 import { PartyBoard } from '../components/Party.jsx';
 import Briefing from '../components/Briefing.jsx';
+import Rescue from '../components/Rescue.jsx';
 import NowBar from '../components/NowBar.jsx';
 import TeamScores from '../components/TeamScores.jsx';
 
@@ -91,7 +92,7 @@ export default function Tv() {
       </header>
       <Fit width={!game && room.briefing ? 1440 : STAGE_W}>
         {!game && (room.briefing ? <Briefing tv key={room.briefing.gameId} /> : <Lobby room={room} />)}
-        {game && (game.noTv ? <NoTv room={room} game={game} /> : Game && <div className="space-y-4"><NowBar tv /><TeamScores tv /><Game /></div>)}
+        {game && (game.noTv ? <NoTv room={room} game={game} /> : Game && <div className="space-y-4"><NowBar tv /><TeamScores tv /><Rescue id={`${game.id}-${gameState.public?.phase}`}><Game /></Rescue></div>)}
       </Fit>
     </div>
   );

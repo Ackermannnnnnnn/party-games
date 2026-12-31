@@ -366,3 +366,17 @@ test('Qui est-ce : le temps passe le tour, les questions utiles, et un retardata
   const p = new Player({ id: 'tard', pseudo: 'Tard', socketId: 's' }); room.players.set('tard', p); g.enroll('tard'); g.onPlayerJoinedMidGame('tard');
   assert.deepEqual(['A', 'B'].map((k) => g.sides[k].members.length), [3, 3]); assert.ok(g.getPublicState().players.some((x) => x.id === 'tard')); g.cleanup();
 });
+
+test('Prop Hunt en équipes : 6 manches au plus, un point par demi-minute tenue, et le maître du jeu peut aider les chasseurs', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'] });
+  const { room, g, ids } = play('prophunt', 9, { plan: 2, watch: [0], opts: { hideSec: 30, huntSec: 180 } }); const gm = ids[0]; const events = []; const bc = room.broadcast.bind(room); room.broadcast = (e, d) => { if (e === 'game:event') events.push(d.type); return bc(e, d); };
+  assert.equal(g.totalRounds, 6); assert.equal(room._private(gm).gm, true); assert.ok(!g.roles.has(gm));
+  room.act(gm, 'masterRadar'); assert.equal(events.filter((x) => x === 'radar').length, 0, 'pas pendant la cachette');
+  t.mock.timers.tick(30_100); assert.equal(g.phase, 'HUNT'); const [first, second, ...rest] = g._props(); const [h] = g._hunters(); const pts = (id) => g.scores.get(id);
+  room.act(gm, 'masterRadar'); room.act(gm, 'masterRadar'); g.handleAction(h, 'masterRadar'); assert.equal(events.filter((x) => x === 'radar').length, 1, 'une fois, puis il attend');
+  t.mock.timers.tick(31_000); assert.deepEqual([pts(first), pts(h)], [1, 0]);
+  const find = (id) => { g.tf.get(h).p = [...g.tf.get(id).p]; g.hp.set(id, 1); g._hitPlayer(h, id, 50, null, 'smg', 80); }; find(first); t.mock.timers.tick(30_000);
+  assert.deepEqual([pts(first), pts(second)], [1, 2], 'trouvé : les points s\'arrêtent');
+  t.mock.timers.tick(125_000); assert.equal(g.phase, 'ROUND_END'); assert.equal(pts(second), 10, '6 demi-minutes et 4 points pour qui n\'est jamais trouvé'); assert.equal(rest.length, 2);
+  assert.equal(g.result.fell[first].by, h); assert.ok(g.result.fell[first].sec >= 30); g.cleanup();
+});

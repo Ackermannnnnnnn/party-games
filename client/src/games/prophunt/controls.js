@@ -109,6 +109,26 @@ export function attachDesktop(input, el, { onScoreboard } = {}) {
   };
 }
 
+/** Spectateur : on glisse (souris ou doigt) pour tourner autour du joueur suivi, flèches pour en changer. */
+export function attachWatch(input, el, { onScoreboard } = {}) {
+  let last = null;
+  const down = (e) => { last = { x: e.clientX, y: e.clientY }; el.setPointerCapture?.(e.pointerId); };
+  const move = (e) => { if (!last) return; input.look(e.clientX - last.x, e.clientY - last.y, 0.005); last = { x: e.clientX, y: e.clientY }; };
+  const up = () => { last = null; };
+  const key = (e) => {
+    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target?.tagName)) return;
+    if (e.code === 'Tab') { e.preventDefault(); onScoreboard?.(e.type === 'keydown'); return; }
+    if (e.type === 'keydown' && !e.repeat && e.code === 'ArrowRight') input.push('next');
+    if (e.type === 'keydown' && !e.repeat && e.code === 'ArrowLeft') input.push('prev');
+  };
+  el.addEventListener('pointerdown', down); el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  window.addEventListener('keydown', key); window.addEventListener('keyup', key);
+  return () => {
+    el.removeEventListener('pointerdown', down); el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
+    window.removeEventListener('keydown', key); window.removeEventListener('keyup', key);
+  };
+}
+
 /**
  * Tactile : zone de joystick (moitié gauche, en bas) + regard avec le reste de l'écran.
  * `stick` reçoit la position du joystick pour l'afficher.

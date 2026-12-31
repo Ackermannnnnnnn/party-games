@@ -463,6 +463,22 @@ function kitchen() {
   b.obj('mug', 8, 8, 0, 0, S); b.obj('bottle', 9, 7, 0, 0, S); b.obj('can', -6, 12, 0, 0, S); b.obj('can', -5.4, 12.6, 0, 0, S); b.obj('soda', -4.8, 11.6, 0, 0, S);
   b.obj('plant', 18.5, 18.5, 0, 0, S); b.obj('gnome', 4, 16, 0.5, 0, S); b.obj('watermelon', -16, -10, 0, 0, S); b.obj('teddy', 6, 18, -0.4, 0, S);
   b.obj('skateboard', -6, 4.5, 1.2, 0, S * 0.8); b.obj('pillow', 10, 18.4, 0.3, 0, S * 0.8); b.obj('apple', 6.5, -6, 0, 0, S); b.obj('toolbox', 16, 16, 0.5, 0, S * 0.8);
+  // courses renversées : des tas d'aliments du même genre, où un caché se perd parmi les autres
+  const spill = (cx, cz, items) => {
+    let i = 0;
+    for (const [m, n, tilt] of items) for (let k = 0; k < n; k++, i++) {
+      const a = i * 2.39996 + cx; const r = 0.5 + 0.95 * Math.sqrt(i + 0.35); // spirale : jamais deux objets l'un dans l'autre
+      b.obj(F + m, cx + Math.cos(a) * r, cz + Math.sin(a) * r, a * (tilt || 1), 0, S);
+    }
+  };
+  spill(-9.5, -11.5, [['orange', 6], ['lemon', 5], ['tomato', 5]]);
+  spill(14.2, -12.6, [['can', 7], ['sodaCan', 5]]);
+  spill(-17, -4, [['onion', 5], ['paprika', 5], ['eggplant', 3]]);
+  spill(18, 11.5, [['muffin', 5], ['donutChocolate', 3]]);
+  spill(0.4, -0.4, [['carton', 4], ['mug', 5]]); // sous la table
+  spill(6.6, -10, [['egg', 6], ['avocado', 4]]);
+  spill(10.5, -0.5, [['corn', 4], ['pear', 5], ['carrot', 4]]);
+  spill(-13.5, 15, [['coconut', 6], ['cookieChocolate', 4]]);
   b.bounds(-22, 22, -22, 22, 22);
   return {
     id: 'kitchen', name: 'Cuisine géante', env: 'indoor', sun: [-14, 40, 24],

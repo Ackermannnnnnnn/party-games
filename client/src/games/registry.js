@@ -176,7 +176,6 @@ export const GAMES = {
     minPlayers: 2,
     Component: PropHuntGame,
     OptionsComp: PropHuntOptions,
-    noTv: true,
   },
   mimes: {
     id: 'mimes',

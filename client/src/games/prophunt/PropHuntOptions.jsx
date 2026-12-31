@@ -57,7 +57,7 @@ export default function PropHuntOptions({ playerCount, onStart }) {
         <Field label="Moquerie obligatoire si silencieux"><Seg value={opts.tauntSec} disabled={!isHost} onChange={(v) => set('tauntSec', v)} items={[[0, 'Jamais'], [30, '30 s'], [45, '45 s'], [60, '1 min'], [90, '1:30']]} /></Field>
         <Field label="Leurres par caché"><Seg value={opts.decoys} disabled={!isHost} onChange={(v) => set('decoys', v)} items={[[0, 'Aucun'], [1, '1'], [2, '2'], [3, '3']]} /></Field>
       </div>
-      <p className="text-xs text-slate-400">Auto : autant de manches que de joueurs (2 à 8), et environ 1 chasseur pour 3 joueurs. Les rôles tournent à chaque manche.</p>
+      <p className="text-xs text-slate-400">Auto : autant de manches que de joueurs (2 à 8) et environ 1 chasseur pour 3 joueurs. En équipes, 6 manches au plus : une équipe entière chasse pendant que l'autre se cache, puis on échange.</p>
 
       {isHost && (
         <button type="button" onClick={() => onStart(opts)} disabled={playerCount < 2} className="btn btn-token w-full text-lg disabled:opacity-40">
