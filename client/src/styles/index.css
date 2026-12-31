@@ -776,3 +776,4 @@ input::placeholder, textarea::placeholder { color: #6c6785; }
 .tv-stage form,
 .tv-stage input:not([type='range']) { display: none; }
 .tv-stage .cn-card { aspect-ratio: 5 / 2.1; }
+@media (max-width: 639px) { .cn-card.cn-wide { aspect-ratio: auto; min-height: 3.4rem; } }

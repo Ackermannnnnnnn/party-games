@@ -79,13 +79,9 @@ export const NOW = {
     if (watching) return say('Ils cherchent. Si ça bloque, offre un mot proche.');
     return v.secret ? say('Trouvé ! Les autres cherchent encore.') : you('Propose un mot. Plus c\'est chaud, plus son sens est proche du mot secret.');
   },
-  codenames: ({ p, v, name }) => {
+  codenames: ({ p }) => {
     if (p.phase === 'TEAMS') return you(p.coop ? 'Choisissez qui sera maître-espion, puis lancez.' : 'Choisissez un maître-espion par équipe, puis lancez.');
-    if (p.phase !== 'PLAYING' || !p.turn) return null;
-    const mine = v.team === p.turn.team; const clue = p.turn.clue; const team = p.coop ? '' : ` de l'équipe ${TEAM[p.turn.team]}`;
-    if (p.turn.stage === 'CLUE') return mine && v.role === 'spy' ? you('Donne un mot et un nombre qui relient plusieurs de tes cartes.') : say(`${p.spies?.[p.turn.team] ? name(p.spies[p.turn.team]) : 'Le maître-espion'} cherche un indice pour ${p.coop ? 'vous' : `l'équipe ${TEAM[p.turn.team]}`}.`);
-    const hint = clue?.word ? `« ${clue.word} »` : 'l\'indice'; const n = clue?.count > 0 ? ` (${count(clue.count, 'carte')})` : '';
-    return mine && v.role === 'agent' ? you(`Touchez les cartes qui vont avec ${hint}${n}.`) : say(`Les agents${team} cherchent les cartes de ${hint}${n}.`);
+    return null; // pendant la partie, le panneau d'indice dit déjà qui fait quoi
   },
   blindtest: ({ p, v, id, name, together }) => {
     if (p.phase === 'LOADING') return say('On prépare les extraits.');

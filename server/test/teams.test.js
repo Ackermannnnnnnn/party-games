@@ -290,3 +290,15 @@ test('Cémantix : mots offerts puis lettres, jamais le mot entier, et le maître
   for (let k = 0; k < 40; k++) room.act(ids[0], 'hint'); const p = g.getPublicState(); assert.equal(p.mask.length, secret.length); assert.equal(p.mask.at(-1), '_'); assert.equal(p.hintLeft, false); assert.equal(p.nextHintAt, null); assert.ok(!('secret' in p));
   room.act(ids[1], 'guess', { word: secret }); assert.equal(g.phase, 'REVEAL'); g.clearAllTimers();
 });
+
+test('Codenames réunis : double temps au premier indice, chrono annoncé, indice écrit facultatif, refusé par le maître du jeu', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1e12 });
+  const { room, ids, g } = play('codenames', 9, { watch: [0], opts: { turnSec: 60, assassins: 2 } }); t.mock.timers.tick(1000); room.act(ids[0], 'startRound');
+  assert.equal(g.board.filter((c) => c.color === 'assassin').length, 2); const spy = (x) => g._spyOf(x); const a = g.turn.team; const b = a === 'red' ? 'blue' : 'red';
+  assert.equal(g.turn.endsAt - Date.now(), 120000); t.mock.timers.tick(120000); assert.equal(g.turn.team, b); assert.deepEqual(g.getPublicState().late, { team: a, stage: 'CLUE' });
+  room.act(spy(b), 'giveClue', { count: 2, word: g.board[0].word }); assert.equal(g.turn.stage, 'CLUE', 'mot de la grille refusé'); room.act(spy(b), 'giveClue', { count: 2, word: 'zzyzx' });
+  assert.deepEqual([g.turn.stage, g.turn.clue.word, g.getPublicState().late, g.turn.endsAt - Date.now()], ['GUESS', 'zzyzx', null, 60000]);
+  room.act(ids[1], 'cancelClue'); assert.equal(g.turn.stage, 'GUESS'); room.act(ids[0], 'cancelClue'); assert.equal(g.turn.stage, 'CLUE'); assert.equal(g.history.length, 0);
+  room.act(spy(b), 'giveClue', { count: 1 }); assert.equal(g.turn.clue.word, null); g.handleAction(g._agentsOf(b)[0], 'reveal', { index: g.board.findIndex((c) => c.color === b) }); room.act(ids[0], 'cancelClue'); assert.equal(g.turn.stage, 'GUESS', 'trop tard, une carte est retournée');
+  room.act(ids[0], 'passTurn'); assert.equal(g.turn.team, a); g.clearAllTimers();
+});

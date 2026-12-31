@@ -236,7 +236,7 @@ drivers.codenames = (g, x) => {
   if (g.phase === 'TEAMS') { if (!p.teamsReady) { g.handleAction(g.room.hostId, 'randomTeams', {}); } return { acts: [next(g, 'startRound', [15, 30])] }; }
   if (g.phase === 'GAME_OVER') return { over: true };
   const t = p.turn; const team = p.players.filter((q) => q.team === t.team);
-  if (t.stage === 'CLUE') return { live: true, busy: set([p.spies[t.team]]), acts: [{ pid: p.spies[t.team], type: 'giveClue', t: [20, 60], payload: { count: 1 + Math.floor(R() * 3) }, key: `c${p.history.length}` }] };
+  if (t.stage === 'CLUE') return { live: true, busy: set([p.spies[t.team]]), acts: [{ pid: p.spies[t.team], type: 'giveClue', t: p.history.some((h) => h.team === t.team) ? [18, 62] : [35, 95], payload: { count: 1 + Math.floor(R() * 3) }, key: `c${p.history.length}` }] };
   const agents = team.filter((q) => q.role === 'agent').map((q) => q.id); const left = p.board.filter((c) => !c.revealed).length; const last = p.history.at(-1); const done = last.guesses.length >= last.count;
   return { live: true, busy: set(agents), acts: [{ any: agents, type: done ? 'endTurn' : 'reveal', t: done ? [2, 6] : [8, 28], key: `g${left}`, run: (id) => { if (done) return g.handleAction(id, 'endTurn', {}); const good = R() < 0.75; const c = g.board.map((b, i) => ({ b, i })).filter(({ b }) => !b.revealed && (good ? b.color === t.team : b.color !== 'assassin')); return g.handleAction(id, 'reveal', { index: pick(c).i }); } }] };
 };

@@ -35,7 +35,7 @@ export class CodenamesGame extends BaseGame {
   static label = 'Codenames';
   static minPlayers = 2;
   static maxPlayers = 14;
-  static masterActions = ['joinTeam', 'startRound', 'newBoard'];
+  static masterActions = ['joinTeam', 'startRound', 'newBoard', 'cancelClue', 'passTurn'];
   static teamsFor(o, { n = 0 } = {}) { return o?.mode === 'ensemble' || n < 4 ? null : { solo: false, min: 2, max: 2, minSize: 2 }; }
   static live = ['turnSec', 'extra', 'rotate'];
 
@@ -78,6 +78,7 @@ export class CodenamesGame extends BaseGame {
     this.winner = null;
     this.reason = null;
     this.totals = null;
+    this.late = null;           // le tour d'avant s'est arrêté au chrono : { team, stage }
     this.rival = null;          // seul contre le jeu : dernière carte que le jeu a découverte
   }
 
@@ -195,9 +196,14 @@ export class CodenamesGame extends BaseGame {
     this.clearAllTimers();
     this.turn.endsAt = null;
     if (!this.options.turnSec) return;
-    this.turn.endsAt = Date.now() + this.options.turnSec * 1000;
-    this.setTimer(this.options.turnSec * 1000, () => {
-      if (this.phase === PHASES.PLAYING) this._endTurn();
+    // premier indice de chaque espion sur une grille neuve : il doit d'abord la lire, il a le double
+    const first = this.turn.stage === 'CLUE' && !this.history.some((h) => h.team === this.turn.team);
+    const ms = this.options.turnSec * (first ? 2 : 1) * 1000;
+    this.turn.endsAt = Date.now() + ms;
+    this.setTimer(ms, () => {
+      if (this.phase !== PHASES.PLAYING) return;
+      this.late = { team: this.turn.team, stage: this.turn.stage };
+      this._endTurn(true);
     });
   }
 
@@ -208,7 +214,8 @@ export class CodenamesGame extends BaseGame {
     this.setPhase(PHASES.PLAYING);
   }
 
-  _endTurn() {
+  _endTurn(late = false) {
+    if (!late) this.late = null;
     if (!this.coop) return this._startTurn(other(this.turn.team));
     // contre le jeu : il découvre une de ses cartes, et c'est de nouveau à nous
     const left = this.board.filter((c) => c.color === 'blue' && !c.revealed);
@@ -235,6 +242,8 @@ export class CodenamesGame extends BaseGame {
       case 'joinTeam':        return this._onJoinTeam(playerId, payload);
       case 'randomTeams':     return isHost ? this._onRandomTeams() : this._notHost(playerId);
       case 'startRound':      return isHost ? this._onStartRound(playerId) : this._notHost(playerId);
+      case 'cancelClue':      return isHost ? this._onCancelClue() : this._notHost(playerId);
+      case 'passTurn':        return isHost ? this.phase === PHASES.PLAYING && this._endTurn() : this._notHost(playerId);
       case 'giveClue':        return this._onGiveClue(playerId, payload);
       case 'reveal':          return this._onReveal(playerId, payload);
       case 'point':           return this._onPoint(playerId, payload);
@@ -300,9 +309,9 @@ export class CodenamesGame extends BaseGame {
   _onGiveClue(playerId, payload) {
     if (this.phase !== PHASES.PLAYING || this.turn.stage !== 'CLUE') return;
     if (this._spyOf(this.turn.team) !== playerId) return this._error(playerId, 'NOT_SPY', "Ce n'est pas à toi de donner l'indice.");
-    // Mode Réunis : l'indice est dit à voix haute, on n'annonce que le nombre
-    if (this.options.oral) return this._clue(playerId, null, payload?.count);
+    // Mode Réunis : l'indice est dit à voix haute ; l'écrire en plus est facultatif (il s'affiche pour tous)
     const word = String(payload?.word ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, MAX_CLUE);
+    if (!word && this.options.oral) return this._clue(playerId, null, payload?.count);
     if (!word) return this._error(playerId, 'EMPTY_CLUE', 'Donne un mot.');
     if (/\s/.test(word)) return this._error(playerId, 'ONE_WORD', "L'indice doit être un seul mot.");
     const n = norm(word);
@@ -311,7 +320,18 @@ export class CodenamesGame extends BaseGame {
     this._clue(playerId, word, payload?.count);
   }
 
+  /** Le maître du jeu refuse un indice interdit : l'espion en donne un autre, tant qu'aucune carte n'est retournée. */
+  _onCancelClue() {
+    if (this.phase !== PHASES.PLAYING || this.turn.stage !== 'GUESS' || this.history.at(-1)?.guesses.length) return;
+    this.history.pop();
+    this.points = new Map();
+    this.turn = { ...this.turn, stage: 'CLUE', clue: null, guessesLeft: 0 };
+    this._armTimer();
+    this.room.emitGameState();
+  }
+
   _clue(playerId, word, raw) {
+    this.late = null;
     const unlimited = raw === 'inf' || raw === -1;
     const count = unlimited ? -1 : Math.max(0, Math.min(9, parseInt(raw, 10) || 0));
     this.turn.clue = { word, count };
@@ -427,7 +447,7 @@ export class CodenamesGame extends BaseGame {
       remaining: this.board.length ? { red: this._remaining('red'), blue: this._remaining('blue') } : null,
       totals: this.board.length ? this.totals : null,
       coop: this.coop, rival: this.rival,
-      turn: this.turn,
+      turn: this.turn, late: this.late,
       points: this.phase === PHASES.PLAYING && this.points ? [...this.points].map(([id, index]) => ({ id, index })) : [],
       history: this.history,
       winner: this.winner,

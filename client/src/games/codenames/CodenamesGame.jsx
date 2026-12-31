@@ -120,9 +120,9 @@ function TeamsPhase({ state, playerId, isHost }) {
       )}
       {isHost ? (
         <div className="flex flex-col sm:flex-row justify-center gap-3">
-          <button className="btn btn-ghost" onClick={() => api.gameAction('randomTeams', {})}>🎲 {state.coop ? 'Un espion au hasard' : 'Équipes au hasard'}</button>
+          <button className="btn btn-ghost" onClick={() => api.gameAction('randomTeams', {})}>{state.coop ? 'Un espion au hasard' : 'Équipes au hasard'}</button>
           <button className="btn btn-primary disabled:opacity-50" disabled={!state.teamsReady} onClick={() => api.gameAction('startRound', {})}>
-            🕵️ Commencer
+            Commencer
           </button>
         </div>
       ) : (
@@ -151,8 +151,10 @@ function Board({ state, keyColors, canGuess, playerId }) {
     else { setPending(i); api.gameAction('point', { index: i }); }
   };
 
+  // Au téléphone, quatre colonnes : les mots longs restent lisibles. Les cartes qui dépassent s'étirent sur la dernière ligne.
+  const n = state.board.length; const rest = n % 4; const wide = (i) => (rest === 1 && i === n - 1 ? 'cn-wide col-span-4 sm:col-span-1' : rest === 2 && i >= n - 2 ? 'cn-wide col-span-2 sm:col-span-1' : '');
   return (
-    <div className={`grid ${state.board.length === 16 ? 'grid-cols-4' : 'grid-cols-5'} gap-1 sm:gap-2`}>
+    <div className={`grid ${tv ? 'grid-cols-5' : n === 16 ? 'grid-cols-4' : 'grid-cols-4 sm:grid-cols-5'} gap-1.5 sm:gap-2`} style={tv && n === 16 ? { gridTemplateColumns: 'repeat(4, 1fr)' } : undefined}>
       {state.board.map((c, i) => {
         const key = keyColors?.[i];
         let cls = 'cn-card-hidden';
@@ -172,7 +174,7 @@ function Board({ state, keyColors, canGuess, playerId }) {
             onClick={() => tap(i)}
             disabled={!clickable}
             aria-label={`${c.word}${c.revealed ? ` (${c.color})` : ''}`}
-            className={`cn-card ${cls} ${clickable ? 'cn-clickable cursor-pointer' : 'cursor-default'} ${pending === i ? 'cn-pending' : ''}`}
+            className={`cn-card ${tv ? '' : wide(i)} ${cls} ${clickable ? 'cn-clickable cursor-pointer' : 'cursor-default'} ${pending === i ? 'cn-pending' : ''}`}
             animate={c.revealed ? { rotateY: [90, 0] } : { rotateY: 0 }}
             transition={{ duration: 0.35 }}
           >
@@ -206,17 +208,21 @@ function Board({ state, keyColors, canGuess, playerId }) {
 function CluePanel({ state, me, isMySpyTurn, isMyGuessTurn }) {
   const [word, setWord] = useState('');
   const [count, setCount] = useState('1');
+  useEffect(() => { setWord(''); }, [state.history.length]);
   const turn = state.turn;
   const t = TEAM[turn.team];
+  const tv = useGameStore((s) => s.tv);
 
   if (turn.stage === 'CLUE') {
     if (isMySpyTurn && state.options.oral) {
       return (
         <div className="space-y-3 text-center">
-          <p className={`font-semibold ${t.text}`}>🕵️ Dis ton indice à voix haute (un seul mot), puis touche le nombre de cartes</p>
-          <div className="flex flex-wrap justify-center gap-2">
+          <p className="rounded-xl bg-token text-slate-900 px-3 py-2.5 text-lg font-semibold leading-snug">À toi : dis un seul mot à voix haute, puis touche le nombre de cartes.</p>
+          <input value={word} onChange={(e) => setWord(e.target.value.replace(/\s/g, '').slice(0, 30))} aria-label="Ton indice, facultatif" placeholder="Écris-le aussi, si tu veux" autoComplete="off" autoCapitalize="off" spellCheck={false}
+            className="w-full rounded-xl px-4 py-2.5 text-center text-lg font-bold bg-black/40 border-2 border-white/15 focus:border-white/40 outline-none placeholder:font-normal placeholder:text-slate-400" />
+          <div className="grid grid-cols-8 gap-1.5">
             {[1, 2, 3, 4, 5, 6, 0, 'inf'].map((n) => (
-              <button key={n} type="button" onClick={() => api.gameAction('giveClue', { count: n })} className={`w-12 h-12 rounded-xl font-bold text-xl text-white ${t.bg}`}>{n === 'inf' ? '∞' : n}</button>
+              <button key={n} type="button" onClick={() => { api.gameAction('giveClue', { count: n, word: word.trim() }); }} className={`h-12 rounded-xl font-bold text-xl text-white ${t.bg}`}>{n === 'inf' ? '∞' : n}</button>
             ))}
           </div>
         </div>
@@ -228,7 +234,7 @@ function CluePanel({ state, me, isMySpyTurn, isMyGuessTurn }) {
           className="space-y-2"
           onSubmit={(e) => { e.preventDefault(); if (word.trim()) { api.gameAction('giveClue', { word: word.trim(), count: count === 'inf' ? 'inf' : parseInt(count, 10) }); setWord(''); } }}
         >
-          <p className={`text-center font-semibold ${t.text}`}>🕵️ À toi : donne un indice d'UN mot et un nombre de cartes</p>
+          <p className={`text-center font-semibold ${t.text}`}>À toi : donne un indice d'un seul mot et un nombre de cartes</p>
           <div className="flex gap-2">
             <input value={word} onChange={(e) => setWord(e.target.value.replace(/\s/g, '').slice(0, 30))} aria-label="Ton indice"
               placeholder="Indice…" autoComplete="off" autoCapitalize="off" spellCheck={false}
@@ -243,24 +249,22 @@ function CluePanel({ state, me, isMySpyTurn, isMyGuessTurn }) {
         </form>
       );
     }
-    return <p className="text-center text-slate-300">🕵️ {state.coop ? 'Le maître-espion' : <>Le maître-espion des <strong className={t.text}>{t.name}</strong></>} réfléchit à un indice…</p>;
+    const spy = state.players.find((p) => p.id === state.spies[turn.team])?.pseudo || 'Le maître-espion';
+    return <p className={`text-center text-slate-200 ${tv ? 'text-3xl py-2' : 'text-lg'}`}><strong className="text-white">{spy}</strong> cherche un indice{state.coop ? '' : <> pour les <strong className={t.text}>{t.name}</strong></>}.</p>;
   }
 
   const c = turn.clue;
   return (
     <div className="space-y-2 text-center">
       {!state.coop && <p className="text-slate-300 text-sm">Indice des <strong className={t.text}>{t.name}</strong></p>}
-      <p className="font-display text-4xl tracking-wider">
-        {c.word ? c.word.toUpperCase() : '🗣️ Indice donné'} <span className={t.text}>· {c.count === -1 ? '∞' : c.count}</span>
+      <p className={`font-display tracking-wider ${tv ? 'text-7xl' : 'text-4xl'}`}>
+        {c.word ? c.word.toUpperCase() : 'Indice à voix haute'} <span className={t.text}>· {c.count === -1 ? '∞' : c.count}</span>
       </p>
-      <p className="text-xs text-slate-400">
+      <p className={`${tv ? 'text-xl' : 'text-xs'} text-slate-300`}>
         {turn.guessesLeft === null ? 'Essais illimités (jusqu\'à une erreur)' : `${turn.guessesLeft} essai${turn.guessesLeft > 1 ? 's' : ''} restant${turn.guessesLeft > 1 ? 's' : ''}`}
       </p>
       {isMyGuessTurn ? (
-        <div className="space-y-2">
-          <p className="text-sm text-amber-200">Touche une carte, puis retouche-la pour la révéler.</p>
-          <button className="btn btn-ghost text-sm" onClick={() => api.gameAction('endTurn', {})}>⏭ Fin du tour</button>
-        </div>
+        <p className="rounded-xl bg-token text-slate-900 px-3 py-2 font-semibold leading-snug">À vous ! Touche une carte pour la montrer à ton équipe, retouche-la pour la révéler.</p>
       ) : (
         <p className="text-sm text-slate-400">{me?.team === turn.team && me?.role === 'spy' ? 'Tes agents cherchent…' : state.coop ? 'Les agents cherchent…' : `Les agents ${t.short.toLowerCase()}s cherchent…`}</p>
       )}
@@ -356,7 +360,7 @@ export default function CodenamesGame() {
                   </>
                 ) : (
                   <motion.p initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className={`font-display text-2xl sm:text-4xl leading-tight tracking-wider ${TEAM[state.winner].text}`}>
-                    {state.coop ? (state.winner === 'red' ? '🏆 Vous avez gagné !' : 'Le jeu a gagné') : `🏆 Les ${TEAM[state.winner].name} gagnent !`}
+                    {state.coop ? (state.winner === 'red' ? 'Vous avez gagné !' : 'Le jeu a gagné') : `Les ${TEAM[state.winner].name} gagnent !`}
                   </motion.p>
                 )}
               </div>
@@ -366,19 +370,27 @@ export default function CodenamesGame() {
               <p className="text-center text-sm text-slate-300 -mt-2">
                 {state.coop
                   ? (state.winner === 'red' ? 'Toutes vos cartes sont trouvées.' : state.reason === 'ASSASSIN' ? 'Vous avez touché l\'assassin 💀' : 'Il a découvert toutes ses cartes avant vous.')
-                  : state.reason === 'ASSASSIN' ? 'L\'autre équipe a touché l\'assassin 💀' : 'Toutes leurs cartes ont été trouvées.'}
+                  : state.reason === 'ASSASSIN' ? 'L\'autre équipe a touché l\'assassin.' : 'Toutes leurs cartes ont été trouvées.'}
               </p>
             )}
 
             {me?.role === 'spy' && priv.key && state.phase === 'PLAYING' && (
-              <p className="text-center text-xs text-slate-400 -mt-1">Tu vois les couleurs secrètes : 🔴 / 🔵 encadrées, 💀 l'assassin, le reste est neutre.</p>
+              <p className="text-center text-xs text-slate-400 -mt-1">Toi seul vois les couleurs : bord rouge, bord bleu, et l'assassin en noir. Le reste est neutre.</p>
             )}
 
-            {!priv.screen && <TeamsRecap state={state} playerId={playerId} />}
+            {state.late && state.phase === 'PLAYING' && turn.stage === 'CLUE' && <p className="text-center text-amber-200">Temps écoulé pour les <strong className={TEAM[state.late.team].text}>{TEAM[state.late.team].name}</strong>.</p>}
+            {state.phase === 'PLAYING' && <CluePanel state={state} me={me} isMySpyTurn={isMySpyTurn} isMyGuessTurn={isMyGuessTurn} />}
 
             <Board state={state} keyColors={state.phase === 'PLAYING' ? priv.key : null} canGuess={isMyGuessTurn} playerId={playerId} />
 
-            {state.phase === 'PLAYING' && <CluePanel state={state} me={me} isMySpyTurn={isMySpyTurn} isMyGuessTurn={isMyGuessTurn} />}
+            {isMyGuessTurn && <button type="button" className="btn btn-ghost w-full" onClick={() => api.gameAction('endTurn', {})}>On s'arrête là</button>}
+            {isHost && priv.watching && state.phase === 'PLAYING' && (
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" className="gm-ok btn btn-ghost text-sm !px-2" disabled={turn.stage !== 'GUESS' || !!state.history.at(-1)?.guesses.length} onClick={() => api.gameAction('cancelClue', {})}>Refuser l'indice</button>
+                <button type="button" className="gm-ok btn btn-ghost text-sm !px-2" onClick={() => api.gameAction('passTurn', {})}>Passer le tour</button>
+              </div>
+            )}
+            {!priv.screen && <TeamsRecap state={state} playerId={playerId} />}
 
             {/* Rejoindre en cours, reprendre le rôle de maître-espion */}
             {state.phase === 'PLAYING' && !me?.team && !priv.screen && (
@@ -397,9 +409,9 @@ export default function CodenamesGame() {
 
             {state.phase === 'GAME_OVER' && (isHost ? (
               <div className="flex flex-col sm:flex-row justify-center gap-3">
-                <button className="btn btn-primary" onClick={() => api.gameAction('newBoard', {})}>🔁 {state.coop ? 'Nouvelle grille' : 'Nouvelle partie (mêmes équipes)'}</button>
-                <button className="btn btn-ghost" onClick={() => api.gameAction('changeTeams', {})}>👥 {state.coop ? 'Changer d\'espion' : 'Changer les équipes'}</button>
-                <button className="btn btn-ghost" onClick={() => api.gameAction('endGame', {})}>🏠 Lobby</button>
+                <button className="btn btn-primary" onClick={() => api.gameAction('newBoard', {})}>{state.coop ? 'Nouvelle grille' : 'Nouvelle partie (mêmes équipes)'}</button>
+                <button className="btn btn-ghost" onClick={() => api.gameAction('changeTeams', {})}>{state.coop ? 'Changer d\'espion' : 'Changer les équipes'}</button>
+                <button className="btn btn-ghost" onClick={() => api.gameAction('endGame', {})}>Choisir un autre jeu</button>
               </div>
             ) : (
               <p className="text-center text-slate-400 italic text-sm">En attente du maître du jeu…</p>
@@ -408,7 +420,7 @@ export default function CodenamesGame() {
             {isHost && state.phase === 'PLAYING' && (
               <div className="text-right">
                 <button className="text-xs text-slate-500 hover:text-rose-300" style={{ minHeight: 0 }} onClick={() => api.gameAction('changeTeams', {})}>
-                  👥 {state.coop ? 'Revenir au choix de l\'espion' : 'Revenir au choix des équipes'}
+                  {state.coop ? 'Revenir au choix de l\'espion' : 'Revenir au choix des équipes'}
                 </button>
               </div>
             )}
