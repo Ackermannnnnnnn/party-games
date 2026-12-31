@@ -5,6 +5,7 @@ import { More } from '../kit/kit.jsx';
 import { useGameOptions } from '../../hooks/useGameOptions.js';
 import { CardFront } from './RoleCard.jsx';
 import { role } from './roles.js';
+import { useGameStore } from '../../store/gameStore.js';
 
 const DEFAULT_OPTS = {
   wolves: 2,
@@ -16,6 +17,10 @@ const DEFAULT_OPTS = {
   deadSeeAll: true,
   publicVotes: true,
 };
+const LEADS = [
+  ['maitre', 'Le maître du jeu', 'Il ne joue pas. Son téléphone lui dit quoi lire, qui se réveille et ce que chacun a choisi. Il passe lui-même à la suite.'],
+  ['appli', 'L\'appli', 'Tout le monde joue. Une voix annonce chaque étape et tout s\'enchaîne avec un chrono.'],
+];
 const SPECIALS = ['voyante', 'sorciere', 'chasseur', 'garde', 'cupidon', 'petite_fille', 'ancien', 'idiot', 'renard', 'corbeau', 'montreur_ours', 'joueur_flute', 'loup_blanc'];
 const fmtDuration = (s) => (s < 60 ? `${s} s` : `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60}` : ''}`);
 
@@ -31,11 +36,15 @@ export default function WerewolfOptions({ playerCount, together, onStart }) {
     return () => socket.off('game:options', onOptions);
   }, []);
 
-  const o = { ...DEFAULT_OPTS, ...opts, roles: Array.isArray(opts.roles) ? opts.roles : DEFAULT_OPTS.roles, wolves: Number(opts.wolves) || DEFAULT_OPTS.wolves };
-  const set = (k, v) => isHost && setOpts((cur) => ({ ...DEFAULT_OPTS, ...cur, [k]: v }));
+  const o = { ...DEFAULT_OPTS, lead: together ? 'maitre' : 'appli', ...opts, roles: Array.isArray(opts.roles) ? opts.roles : DEFAULT_OPTS.roles, wolves: Number(opts.wolves) || DEFAULT_OPTS.wolves };
+  // Dans la même pièce, quelqu'un mène ; à distance, c'est l'appli. L'hôte peut changer.
+  useEffect(() => { if (isHost && !opts.lead) setOpts((cur) => ({ ...cur, lead: together ? 'maitre' : 'appli' })); }, [isHost, together, opts.lead]);
+  const set = (k, v) => isHost && setOpts((cur) => ({ ...DEFAULT_OPTS, ...cur, [k]: v, ...(k === 'wolves' || k === 'roles' ? { own: true } : {}) })); // own : composition choisie à la main
   const toggleRole = (id) => set('roles', o.roles.includes(id) ? o.roles.filter((r) => r !== id) : [...o.roles, id]);
 
-  const n = playerCount;
+  const { room } = useGameStore.getState(); const already = !!room?.watchers?.includes(room.hostId);
+  const led = o.lead === 'maitre' && (already || playerCount > 5);
+  const n = playerCount - (led && !already ? 1 : 0); // celui qui mène ne reçoit pas de carte
   const wolfCards = o.wolves + (o.roles.includes('loup_blanc') ? 1 : 0);
   const others = o.roles.filter((r) => r !== 'loup_blanc').length;
   const villagers = n - wolfCards - others;
@@ -44,10 +53,10 @@ export default function WerewolfOptions({ playerCount, together, onStart }) {
   else if (villagers < 0) problem = `Trop de cartes : ${wolfCards + others} cartes pour ${n} joueurs.`;
   else if (wolfCards >= n - wolfCards) problem = 'Trop de loups : ils gagneraient dès le début.';
   const suggestion = manifest?.suggestions?.[Math.max(5, Math.min(18, n))];
-  const applySuggestion = () => { if (suggestion && isHost) setOpts((cur) => ({ ...DEFAULT_OPTS, ...cur, wolves: suggestion.wolves, roles: suggestion.roles })); };
+  const applySuggestion = () => { if (suggestion && isHost) setOpts((cur) => ({ ...DEFAULT_OPTS, ...cur, wolves: suggestion.wolves, roles: suggestion.roles, own: false })); };
 
-  // composition impossible pour ce nombre de joueurs (la soirée commence, quelqu'un part…) : on prend la conseillée
-  useEffect(() => { if (n >= 5 && problem) applySuggestion(); }, [n, !!suggestion]);
+  // tant que personne n'a touché aux cartes, ou si la composition devient impossible, on prend celle qui convient au nombre de joueurs
+  useEffect(() => { if (n >= 5 && (problem || !opts.own)) applySuggestion(); }, [n, !!suggestion]);
 
   const deck = [...Array(o.wolves).fill('loup_garou'), ...SPECIALS.filter((r) => o.roles.includes(r)), ...Array(Math.max(0, villagers)).fill('villageois')];
 
@@ -71,6 +80,19 @@ export default function WerewolfOptions({ playerCount, together, onStart }) {
         <p className={`text-xs mt-1 ${problem ? 'text-rose-300' : 'text-slate-400'}`}>
           {problem || `🐺 ${wolfCards} loup${wolfCards > 1 ? 's' : ''} · ⭐ ${others} rôle${others > 1 ? 's' : ''} spécia${others > 1 ? 'ux' : 'l'} · 🧑‍🌾 ${villagers} villageois`}
         </p>
+      </div>
+
+      {/* Qui mène la partie */}
+      <div>
+        <p className="lg-title text-sm text-amber-100 mb-2">Qui mène la partie ?</p>
+        <div className="grid sm:grid-cols-2 gap-2">
+          {LEADS.map(([id, label, text]) => (
+            <button key={id} type="button" disabled={!isHost} aria-pressed={o.lead === id} onClick={() => set('lead', id)} className={`text-left rounded-xl px-3 py-2.5 border transition ${o.lead === id ? 'bg-white/10 border-amber-300/80' : 'bg-black/25 border-white/10'}`}>
+              <span className="block font-semibold">{label}</span><span className="block text-xs text-slate-300">{text}</span>
+            </button>
+          ))}
+        </div>
+        {o.lead === 'maitre' && !led && <p className="mt-1.5 text-xs text-slate-400">Il faut être 6 pour ça, 5 joueurs et le maître du jeu. À {playerCount}, c'est l'appli qui mène.</p>}
       </div>
 
       {/* Loups */}
@@ -143,11 +165,10 @@ export default function WerewolfOptions({ playerCount, together, onStart }) {
       </div>
 
       <p className="text-[11px] text-slate-400 leading-snug">
-        🗣️ L'appli fait le meneur de jeu : un narrateur vocal annonce chaque étape sur le téléphone du maître du jeu (activable sur chaque appareil avec 🤐/🗣️).
         Jouez dans la même pièce ou en vocal : la nuit, chacun garde les yeux sur son écran… ou fermés !
       </p>
 
-      <More game="werewolf" o={opts} setO={setOpts} isHost={isHost} ctx={{ together, n: playerCount }} />
+      <More game="werewolf" o={o} setO={setOpts} isHost={isHost} ctx={{ together, n: playerCount }} />
 
       {isHost && (
         <button type="button" onClick={() => onStart({ ...o })} disabled={!!problem} className="lg-btn w-full text-base sm:text-lg">

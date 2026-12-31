@@ -98,8 +98,8 @@ export function Night({ ctx }) {
   );
   if (!mine) {
     if (ghost) return <GhostNight ctx={ctx} />;
-    if (ctx.together && alive && !priv.screen && !priv.spectator) return <Decoy ctx={ctx} />;
-    return <Sleep s={s} />;
+    if (ctx.together && !s.led && alive && !priv.screen && !priv.spectator) return <Decoy ctx={ctx} />;
+    return <Sleep s={s} text={s.led && step === 'LOVERS' && alive ? 'Cupidon ne t\'a pas choisi' : undefined} />;
   }
   switch (step) {
     case 'CUPIDON': return <Cupid ctx={ctx} />;
@@ -250,7 +250,7 @@ function Wolves({ ctx }) {
   const agreed = alivePack.length > 0 && alivePack.every((p) => votes[p.id] && votes[p.id] === votes[alivePack[0].id]);
   return (
     <div className="space-y-3">
-      <YourTurn icon="🐺" title="La meute se réveille" text="Choisissez ensemble votre victime. Quand vous êtes tous d'accord, la nuit continue." />
+      <YourTurn icon="🐺" title="La meute se réveille" text="Choisissez ensemble votre victime. Touchez tous le même joueur." />
       {priv.spied && (
         <motion.p animate={{ opacity: [0.6, 1, 0.6] }} transition={{ repeat: Infinity, duration: 1.6 }} className="text-center text-sm font-semibold text-amber-200">
           👀 Vous sentez qu'on vous observe… la petite fille a les yeux entrouverts !

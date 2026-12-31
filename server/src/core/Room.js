@@ -109,6 +109,7 @@ export class Room {
     if (!p || p.guest || id === this.hostId) return;
     this.hostId = id;
     this.broadcast('room:notice', { code: 'HOST_CHANGED', message: `👑 ${p.pseudo} est maintenant maître du jeu.` });
+    this.gameInstance?.onHostChanged?.();
     this.emitRoomState();
     this.emitGameState();
   }
@@ -117,7 +118,8 @@ export class Room {
   openBriefing(Base, options = {}) {
     const GameClass = Base.variant?.(options) || Base;
     // un jeu mené par un maître du jeu : l'hôte y est mis d'office (il peut repasser joueur), et rejoue au jeu suivant
-    if (GameClass.wantsMaster && this.humans().length >= 3) { if (!this.watchers.has(this.hostId)) { this.watchers.add(this.hostId); this._autoWatch = this.hostId; } }
+    const wants = typeof GameClass.wantsMaster === 'function' ? GameClass.wantsMaster(options) : GameClass.wantsMaster;
+    if (wants && this.humans().filter((p) => p.id === this.hostId || !this.watchers.has(p.id)).length > GameClass.minPlayers) { if (!this.watchers.has(this.hostId)) { this.watchers.add(this.hostId); this._autoWatch = this.hostId; } }
     else if (this._autoWatch) { this.watchers.delete(this._autoWatch); this._autoWatch = null; }
     this.briefing = { GameClass, options, ready: new Set() };
     this._arrange();
@@ -321,6 +323,7 @@ export class Room {
     if (next) {
       logger.info({ room: this.code, host: next.pseudo }, 'Host transferred');
       this.broadcast('room:notice', { code: 'HOST_CHANGED', message: `👑 ${next.pseudo} est maintenant maître du jeu.` });
+      this.gameInstance?.onHostChanged?.();
       this.emitRoomState();
       // Le jeu en cours renvoie son état (boutons d'hôte, etc.)
       this.emitGameState();

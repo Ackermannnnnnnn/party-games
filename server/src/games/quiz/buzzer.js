@@ -151,9 +151,12 @@ export class BuzzerQuiz extends QuizGame {
   // ───────── Hooks room ─────────
   onPresence() {}
 
+  /** Le maître du jeu a changé ou joue : sans personne pour lire, la question s'affiche et le chrono part. */
+  onHostChanged() { if (this.phase === PH.BUZZ && !this.master && !this.phaseEndsAt) this._run(); }
+
   onPlayerJoinedMidGame(id) {
     super.onPlayerJoinedMidGame(id);
-    if (this.phase === PH.BUZZ && !this.master && !this.phaseEndsAt) this._run(); // le maître du jeu s'est mis à jouer
+    this.onHostChanged();
   }
 
   onPlayerLeft(id) {

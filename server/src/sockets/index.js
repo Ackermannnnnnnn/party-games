@@ -336,6 +336,7 @@ export function registerSocketHandlers(io, socket) {
     const { room, player } = _getContext(socket);
     if (!parsed || !room || player?.id !== room.hostId) return;
     room.masterSees = parsed.on;
+    room.gameInstance?.onHostChanged?.();
     room.emitRoomState();
     if (room.gameInstance) room.emitGameState();
   });
@@ -492,7 +493,7 @@ export function registerSocketHandlers(io, socket) {
 
 // ───────── Helpers ─────────
 function _presence(room, playerId) {
-  if (room.watchers.has(playerId)) return;
+  if (room.watchers.has(playerId)) { if (playerId === room.hostId) room.gameInstance?.onHostChanged?.(); return; }
   try { room.gameInstance?.onPresence(playerId); } catch (e) { logger.error({ room: room.code, err: e?.stack || String(e) }, 'onPresence failed'); }
 }
 

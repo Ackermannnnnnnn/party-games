@@ -269,7 +269,7 @@ drivers.telephone = (g, x) => {
   if (g.phase === 'ALBUM') {
     if (p.finished) return { over: true };
     const k = `al${p.albumIdx}-${p.entries.length}`; e.k = undefined;
-    const r = talk(g, 'albumNext', [2.5, 6], k); if (r.acts.length) r.acts[0].any = here(g); return r;
+    const r = talk(g, 'albumNext', [2.5, 6], k); return r; // tout le monde, ou le maître du jeu seul s'il anime
   }
   const t = { WRITE: [12, 40], DRAW: [30, 75], GUESS: [8, 25] }[g.phase];
   for (const q of x.people) if (!q.gone && !q.locked && !p.doneIds.includes(q.id)) q.touch = x.now();
@@ -303,4 +303,12 @@ drivers.werewolf = (g, x) => {
   if (g.phase === 'TIEBREAK') return { live: true, acts: [{ pid: g.mayorId, type: 'tiebreak', t: [4, 12], payload: { targetId: pick(g.candidates) } }] };
   return { live: true, busy: set(all(g)) };
 };
+{ // mené par le maître du jeu : il lit, attend que chacun ait joué, puis passe à la suite
+  const free = drivers.werewolf;
+  drivers.werewolf = (g, x) => {
+    const r = free(g, x); const l = !r.over && g.led ? g.getMasterState().led : null;
+    if (l?.done) { r.live = true; (r.acts ||= []).push({ pid: g.gm, type: 'skip', t: ['MORNING', 'EXECUTION'].includes(g.phase) ? [9, 18] : [5, 12], key: `s${g.phase}${g.night}${g.step}` }); }
+    return r;
+  };
+}
 drivers.werewolf.options = (n) => ({ wolves: n >= 7 ? 2 : 1, roles: ['voyante', 'sorciere', 'chasseur'].slice(0, n - 3) });

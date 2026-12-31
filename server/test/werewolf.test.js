@@ -141,3 +141,12 @@ test('400 parties au hasard se terminent toutes', () => {
   }
   assert.ok(wins.village && wins.wolves && wins.piper, JSON.stringify(wins));
 });
+
+test('le chasseur mort ne voit pas les cartes avant d\'avoir tiré', () => {
+  const { g, ids } = setup([L, 'chasseur', V, V, V, V], { mayor: true }); g.mayorId = ids[1];
+  goTo(g, 'WOLVES'); g.handleAction(ids[0], 'wolfVote', { targetId: ids[1] }); endNight(g);
+  assert.equal(g.phase, 'MORNING'); const ghost = () => g.getPrivateStateFor(ids[1]).ghost;
+  assert.equal(ghost(), undefined, 'au matin'); g._stepFn(); assert.equal(g.phase, 'HUNTER'); assert.equal(ghost(), undefined, 'au moment de tirer');
+  g.handleAction(ids[1], 'hunter', { targetId: ids[2] }); assert.equal(g.phase, 'SUCCESSION'); assert.equal(ghost(), undefined, 'au moment de choisir le maire');
+  g.handleAction(ids[1], 'succession', { targetId: ids[3] }); assert.ok(ghost(), 'ensuite il voit tout'); g.clearAllTimers();
+});

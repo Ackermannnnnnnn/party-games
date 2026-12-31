@@ -94,15 +94,16 @@ export const GUIDES = {
     ex: 'Mot : « plage ». Mot de l\'imposteur : « piscine ». Indice « sable » : bon indice. Indice « eau » : trop vague, louche.',
   }),
 
-  werewolf: () => ({
+  werewolf: (c) => ({
     goal: 'Village : éliminer les loups. Loups : manger tout le village sans se faire repérer.',
-    steps: [
+    steps: some([
       ['Regarde ta carte', 'Ne la montre à personne. Touche-la pour relire ce que tu sais faire.'],
-      ['La nuit, tout le monde ferme les yeux', 'Le jeu appelle les rôles un par un. Quand c\'est à toi, ton téléphone te dit quoi faire. Les loups choisissent une victime.'],
+      ['La nuit, tout le monde ferme les yeux', `${c.o.lead === 'maitre' ? 'Le maître du jeu' : 'L\'appli'} appelle les rôles un par un. Quand c'est à toi, ouvre les yeux et choisis sur ton téléphone. Les loups choisissent une victime.`],
       ['Le matin, on découvre qui est mort', 'Les morts ne parlent plus.'],
       ['Le jour, on débat et on vote', 'Qui ment ? Celui qui a le plus de voix est éliminé et montre sa carte.'],
+      c.o.lead === 'maitre' && ['Le maître du jeu ne joue pas', 'Son téléphone lui dit quoi lire, qui se réveille et ce que chacun a choisi. Il passe à la suite quand il veut.'],
       ['Et la nuit revient', 'Jusqu\'à ce qu\'un camp ait gagné.'],
-    ],
+    ]),
     win: 'Le village gagne quand tous les loups sont morts. Les loups gagnent quand ils sont aussi nombreux que les autres.',
   }),
 

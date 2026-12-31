@@ -26,7 +26,7 @@ const DEFAULT_OPTIONS = {
   validationMode: 'collective',  // 'collective' | 'auto' | 'host'
   stopMode: 'anyFull',           // 'disabled' | 'anyFull' | 'host'
   hardLetters: false,
-  stopSec: 10,                   // temps laissé aux autres après le STOP
+  stopSec: 3,                   // temps laissé aux autres après le STOP
   samePts: 5,                    // points quand quelqu'un d'autre a la même réponse
   solo: false,                   // 15 points quand on est seul à avoir trouvé
   fullBonus: 10,                 // grille complète et valable
@@ -109,7 +109,7 @@ export class PetitBacGame extends BaseGame {
     o.validationMode = ['collective', 'auto', 'host'].includes(o.validationMode) ? o.validationMode : 'collective';
     o.stopMode = ['disabled', 'anyFull', 'host'].includes(o.stopMode) ? o.stopMode : 'anyFull';
     o.hardLetters = !!o.hardLetters;
-    o.stopSec = oneOf(o.stopSec, [0, 5, 10, 20], 10);
+    o.stopSec = oneOf(o.stopSec, [0, 3, 5, 10, 20], 3);
     o.samePts = oneOf(o.samePts, [0, 5, 10], 5);
     o.solo = yes(o.solo, false);
     o.fullBonus = oneOf(o.fullBonus, [0, 10, 20], 10);

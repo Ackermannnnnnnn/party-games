@@ -61,7 +61,7 @@ export default function PhaseWriting() {
   const stopEnabled = stopMode === 'host' || allFilled; // 'host' ne nécessite pas tout rempli
   const stopHint = stopMode === 'anyFull'
     ? (allFilled ? 'Tout est rempli, tu peux tout arrêter !' : `Remplis toutes les catégories (${filledCount}/${categories.length}) pour activer STOP`)
-    : `STOP : les autres ont ${p.options?.stopSec ?? 10} s pour finir`;
+    : `STOP : les autres ont ${p.options?.stopSec ?? 3} s pour finir`;
 
   return (
     <div className="card space-y-4">

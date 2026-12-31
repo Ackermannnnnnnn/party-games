@@ -105,9 +105,9 @@ export function withArticle(roleId, indefinite = false) {
   const r = role(roleId);
   const fem = ['voyante', 'sorciere', 'petite_fille'].includes(roleId);
   const elide = !indefinite && ['ancien', 'idiot'].includes(roleId);
-  if (elide) return `l'${r.short}`;
-  if (indefinite) return `${fem ? 'une' : 'un'} ${r.short}`;
-  return `${fem ? 'la' : 'le'} ${r.short}`;
+  if (elide) return `l'${r.short.toLowerCase()}`;
+  if (indefinite) return `${fem ? 'une' : 'un'} ${r.short.toLowerCase()}`;
+  return `${fem ? 'la' : 'le'} ${r.short.toLowerCase()}`;
 }
 
 export const WINNERS = {

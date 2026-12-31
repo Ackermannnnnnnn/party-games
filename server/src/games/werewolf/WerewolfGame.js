@@ -55,6 +55,7 @@ const DEFAULT_OPTIONS = {
   publicVotes: true,
   calm: false,        // première nuit sans victime
   guardSelf: true,    // le garde peut se protéger lui-même
+  lead: 'appli',      // qui mène : l'appli (voix et chrono), ou 'maitre' : le maître du jeu, qui regarde
 };
 
 const STEP_ROLE = {
@@ -67,6 +68,8 @@ export class WerewolfGame extends BaseGame {
   static label = 'Loup-Garou';
   static minPlayers = 5;
   static maxPlayers = 18;
+  /** Mené par quelqu'un : l'hôte passe maître du jeu à la préparation. */
+  static wantsMaster(o) { return o?.lead === 'maitre'; }
   static live = ['debateSec', 'pace', 'publicVotes', 'deadSeeAll', 'guardSelf'];
 
   static getOptionsManifest() {
@@ -109,6 +112,7 @@ export class WerewolfGame extends BaseGame {
       publicVotes: o.publicVotes !== false,
       calm: o.calm === true,
       guardSelf: o.guardSelf !== false,
+      lead: o.lead === 'maitre' ? 'maitre' : 'appli',
     };
   }
 
@@ -226,9 +230,34 @@ export class WerewolfGame extends BaseGame {
   _aliveWolves() { return [...this.alive].filter((id) => isWolf(this.assignments.get(id))); }
   _pace(ms) { return Math.round(ms * PACE[this.options.pace]); }
 
+  /** Le maître du jeu lit les phrases et passe lui-même à la suite : aucune étape ne s'enchaîne seule. */
+  get led() { return this.options.lead === 'maitre' && !!this.gm && this.room.masterSees !== false && this.room.masterHere !== false; }
+
+  /**
+   * Le meneur est parti, son téléphone a décroché, ou il ne veut plus voir les rôles : l'appli reprend
+   * la main sur l'étape en cours. S'il revient, elle la lui rend.
+   */
+  onHostChanged() {
+    if (!this._stepFn || ['INIT', 'GAME_OVER'].includes(this.phase)) return;
+    if (this.led === !this.stepEndsAt) return;
+    if (this.led) { this.clearAllTimers(); this.stepEndsAt = null; this.stepHardEnd = null; this.allVotedAt = null; return; }
+    const done = this.stepDone; const ms = this.phase === 'DEBATE' ? Math.max(30000, (this.debateEndsAt || 0) - Date.now()) : 30000;
+    this.debateEndsAt = null;
+    this.stepEndsAt = this.stepHardEnd = Date.now() + ms;
+    this.setTimer(ms, this._stepFn);
+    this.stepDone = done;
+  }
+
   _setTimed(phase, ms, fn) {
     this.clearAllTimers();
     this._stepFn = fn;
+    this.stepDone = ['MORNING', 'EXECUTION', 'MAYOR_ELECTED'].includes(phase) || (phase === 'NIGHT' && ['DUSK', 'LOVERS'].includes(this.step));
+    if (this.led) {
+      this.stepEndsAt = null; this.stepHardEnd = null;
+      this.debateEndsAt = phase === 'DEBATE' ? Date.now() + ms : null; // indicatif : c'est lui qui ferme le vote
+      return this.setPhase(phase);
+    }
+    this.debateEndsAt = null;
     this.stepEndsAt = Date.now() + ms;
     this.stepHardEnd = this.stepEndsAt;
     this.setTimer(ms, fn);
@@ -237,6 +266,8 @@ export class WerewolfGame extends BaseGame {
 
   /** Raccourcit l'étape en cours (action terminée) sans jamais la rallonger. */
   _endSoon(ms, fn = this._stepFn) {
+    this.stepDone = true;
+    if (this.led) return;
     const at = Date.now() + ms;
     if (this.stepEndsAt && at >= this.stepEndsAt) return;
     this.clearAllTimers();
@@ -246,6 +277,7 @@ export class WerewolfGame extends BaseGame {
 
   /** Revient à l'échéance d'origine (ex. : les loups ne sont plus d'accord). */
   _restoreEnd(fn = this._stepFn) {
+    this.stepDone = false;
     if (!this.stepHardEnd || this.stepEndsAt === this.stepHardEnd) return;
     this.clearAllTimers();
     this.stepEndsAt = this.stepHardEnd;
@@ -293,6 +325,8 @@ export class WerewolfGame extends BaseGame {
     const step = this.queue.shift();
     if (!step) return this._dawn();
     if (step === 'LOVERS' && this.lovers.length !== 2) return this._nextStep();
+    // Sa carte a été montrée à tous : l'appeler ne trompe plus personne, on gagne du temps
+    if (this.options.revealRoles && STEP_ROLE[step] && !this._holders(STEP_ROLE[step]).length) return this._nextStep();
     this.step = step;
     let ms = this._pace(STEP_MS[step]);
     if (step === 'DUSK' || step === 'LOVERS') ms = STEP_MS[step];
@@ -573,18 +607,19 @@ export class WerewolfGame extends BaseGame {
     const voters = [...this.alive].filter((id) => this._canVote(id) && this.room.players.get(id)?.connected !== false);
     const all = voters.length > 0 && voters.every((id) => this.votes.has(id));
     if (all && !this.allVotedAt) {
-      this.allVotedAt = Date.now();
+      this.allVotedAt = this.led ? null : Date.now();
       this._endSoon(MS.ALL_VOTED, () => this._closeVote());
-    } else if (!all && this.allVotedAt) {
+    } else if (!all && (this.allVotedAt || this.stepDone)) {
       this.allVotedAt = null;
       this._restoreEnd(() => this._closeVote());
     }
   }
 
   // ───────── Hooks room ─────────
-  onPlayerJoinedMidGame() { this.room.emitGameState(); }
+  onPlayerJoinedMidGame() { this.onHostChanged(); this.room.emitGameState(); }
 
   onPlayerLeft(playerId) {
+    this.onHostChanged();
     if (!this.assignments.has(playerId) || this.phase === 'GAME_OVER') return this.room.emitGameState();
     this.left.add(playerId);
     this.ready.delete(playerId);
@@ -880,6 +915,7 @@ export class WerewolfGame extends BaseGame {
 
   /** L'hôte accélère : clôt le débat, ou passe une annonce / la distribution. */
   _onSkip() {
+    if (this.led) return this.phase === 'GAME_OVER' ? undefined : this._stepFn?.();
     if (this.phase === 'DEBATE' || this.phase === 'RUNOFF') return this._closeVote();
     if (['DEAL', 'MORNING', 'EXECUTION', 'MAYOR_ELECTED'].includes(this.phase)) {
       this._endSoon(800);
@@ -914,10 +950,11 @@ export class WerewolfGame extends BaseGame {
       gameNo: this.gameNo,
       night: this.night,
       step: this.phase === 'NIGHT' ? this.step : null,
-      stepEndsAt: this.stepEndsAt,
+      stepEndsAt: this.stepEndsAt ?? this.debateEndsAt ?? null,
+      led: this.led,
       players,
       composition: this._composition(),
-      options: this.options,
+      options: { ...this.options, lead: this.led ? 'maitre' : 'appli' },
       mayorId: this.mayorId,
       powersLost: this.powersLost,
       raven: ['NIGHT', 'DEAL'].includes(this.phase) ? null : this.ravenTarget,
@@ -974,7 +1011,45 @@ export class WerewolfGame extends BaseGame {
     if (this.phase === 'GAME_OVER') return {};
     const by = new Map();
     for (const id of this.seats) { const r = ROLES[this.assignments.get(id)]; if (r) by.set(r, [...(by.get(r) || []), `${this._name(id).pseudo}${this.alive.has(id) ? '' : ' (mort)'}`]); }
-    return { gmInfo: [...by].map(([r, l]) => ({ label: `${r.icon} ${r.label}`, text: l.join(', ') })) };
+    return { gmInfo: [...by].map(([r, l]) => ({ label: `${r.icon} ${r.label}`, text: l.join(', ') })), ...(this.led ? { led: this._ledState() } : {}) };
+  }
+
+  /** Ce que voit le meneur : qui est réveillé, ce qu'il a choisi, et si on peut passer à la suite. */
+  _ledState() {
+    const n = (id) => this._name(id).pseudo; const l = (ids) => (ids.length < 2 ? ids.map(n).join('') : `${ids.slice(0, -1).map(n).join(', ')} et ${n(ids.at(-1))}`);
+    const say = (info, done = this.stepDone) => ({ info, done });
+    const waiting = (ids, has) => { const miss = ids.filter((id) => !has(id) && this.room.players.get(id)?.connected !== false); return miss.length ? `On attend ${miss.length > 4 ? `${miss.length} joueurs` : l(miss)}.` : null; };
+    const voters = [...this.alive].filter((id) => this._canVote(id));
+    if (this.phase === 'DEAL') return say(waiting(this.seats.filter((id) => !this.left.has(id)), (id) => this.ready.has(id)) || 'Tout le monde a vu sa carte.');
+    if (this.phase === 'MAYOR_ELECTION') return say(waiting([...this.alive], (id) => this.mayorVotes.has(id)) || 'Tout le monde a voté.');
+    if (this.phase === 'DEBATE' || this.phase === 'RUNOFF') return say(this.votes.size ? waiting(voters, (id) => this.votes.has(id)) || 'Tout le monde a voté.' : 'Personne n\'a encore voté.');
+    if (this.phase === 'HUNTER') return say(`${n(this.hunterId)} choisit sur son téléphone.`);
+    if (this.phase === 'SUCCESSION') return say(`${n(this.successionFrom)} choisit sur son téléphone.`);
+    if (this.phase === 'TIEBREAK') return say(`${n(this.mayorId)} choisit sur son téléphone.`);
+    if (this.phase !== 'NIGHT') return say(null);
+    const role = STEP_ROLE[this.step]; const who = this.step === 'WOLVES' ? this._aliveWolves() : role ? this._active(role) : [];
+    if (role && !who.length) return { info: 'Ce rôle n\'est plus en jeu. Lis quand même, et attends quelques secondes : personne ne doit le deviner.', done: true, gone: true };
+    const last = (h) => h.find((x) => x.n === this.night);
+    switch (this.step) {
+      case 'CUPIDON': return say(this.cupidDone ? `${n(who[0])} a choisi ${l(this.lovers)}.` : `${n(who[0])} choisit.`);
+      case 'LOVERS': return say(`Les amoureux : ${l(this.lovers)}.`);
+      case 'GUARD': return say(this.guardDone ? `${n(who[0])} protège ${n(this.guardTarget)}.` : `${n(who[0])} choisit.`);
+      case 'WOLVES': {
+        const v = who.filter((id) => this.wolfVotes.get(id)); const t = [...new Set(v.map((id) => this.wolfVotes.get(id)))];
+        return say(!v.length ? `${l(who)} choisi${who.length > 1 ? 'ssen' : ''}t.` : t.length === 1 && v.length === who.length ? `${l(who)} ${who.length > 1 ? 'ont' : 'a'} choisi ${n(t[0])}.` : v.map((id) => `${n(id)} vise ${n(this.wolfVotes.get(id))}`).join('. ') + '.');
+      }
+      case 'WHITE_WOLF': return say(this.wwDone ? (this.wwTarget ? `${n(who[0])} dévore ${n(this.wwTarget)}.` : `${n(who[0])} ne dévore personne.`) : `${n(who[0])} choisit.`);
+      case 'SEER': { const h = last(this.seerHistory); return say(h ? `${n(who[0])} regarde la carte de ${n(h.id)} : ${ROLES[h.role].label}.` : `${n(who[0])} choisit.`); }
+      case 'FOX': return say(last(this.foxHistory) ? `${n(who[0])} a flairé.` : `${n(who[0])} choisit.`);
+      case 'WITCH': {
+        const v = this.wolfTarget ? `Victime : ${n(this.wolfTarget)}. ` : 'Pas de victime cette nuit. ';
+        const did = [this.witchHeal && `sauve ${n(this.wolfTarget)}`, this.witchKill && `empoisonne ${n(this.witchKill)}`].filter(Boolean).join(' et ');
+        return say(v + (this.witchDone ? `${n(who[0])} ${did || 'ne fait rien'}.` : `${n(who[0])} choisit.`));
+      }
+      case 'RAVEN': return say(this.ravenDone ? (this.ravenTarget ? `${n(who[0])} accuse ${n(this.ravenTarget)}.` : `${n(who[0])} n'accuse personne.`) : `${n(who[0])} choisit.`);
+      case 'PIPER': return say(this.piperDone ? `Envoûtés : ${[...this.charmed].map(n).join(', ')}.` : `${n(who[0])} choisit.`);
+      default: return say(null);
+    }
   }
 
   getPrivateStateFor(playerId) {
@@ -1022,7 +1097,9 @@ export class WerewolfGame extends BaseGame {
     }
     if (this.phase === 'DEBATE' || this.phase === 'RUNOFF') d.myVote = this.votes.get(playerId) ?? null;
     if (this.phase === 'MAYOR_ELECTION') d.myVote = this.mayorVotes.get(playerId) ?? null;
-    if (!alive && this.options.deadSeeAll) {
+    // Le chasseur et le maire qui ont encore un choix à faire ne voient pas les cartes avant de l'avoir fait
+    const lastWord = this.hunterId === playerId || this.pendingHunters.includes(playerId) || this.successionFrom === playerId || this.pendingSuccession === playerId;
+    if (!alive && this.options.deadSeeAll && !lastWord) {
       d.ghost = {
         roles: Object.fromEntries(this.assignments),
         lovers: this.lovers,

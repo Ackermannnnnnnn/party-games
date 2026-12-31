@@ -10,6 +10,7 @@ import { Deal, Night } from './Night.jsx';
 import { Debate, Execution, Hunter, MayorElected, MayorElection, Morning, Succession, Tiebreak } from './Day.jsx';
 import GameOver from './GameOver.jsx';
 import Chronicle from './Chronicle.jsx';
+import Meneur from './Meneur.jsx';
 import { narrate, narrationKey, speak, stopSpeaking } from './narration.js';
 import { shallow } from 'zustand/shallow';
 import { useGameStore } from '../../store/gameStore.js';
@@ -45,7 +46,8 @@ export default function WerewolfGame() {
   });
   // Mode Réunis : une seule voix (la télé si elle est là), et la nuit aucun bruit ne trahit personne
   const { tv, together, screens } = useGameStore((st) => ({ tv: st.tv, together: !!st.room?.together, screens: st.room?.screens || 0 }), shallow);
-  const narratorOn = tv ? true : screens > 0 ? false : narrator ?? !!ctx?.isHost;
+  const led = !!ctx?.s?.led; // quelqu'un lit à voix haute : l'appli se tait
+  const narratorOn = led ? false : tv ? true : screens > 0 ? false : narrator ?? !!ctx?.isHost;
   const setNarrator = (v) => { setNarratorState(v); try { localStorage.setItem('lg-narrator', v ? '1' : '0'); } catch {} };
   const [flash, setFlash] = useState(0);
 
@@ -88,19 +90,20 @@ export default function WerewolfGame() {
   const phase = s.phase;
   const dayish = !['DEAL', 'NIGHT', 'GAME_OVER'].includes(phase);
 
+  const view = ctx.priv.led && phase !== 'GAME_OVER' ? { ...ctx, isHost: false } : ctx; // un seul bouton pour avancer : celui du meneur
   let stage = null;
   switch (phase) {
-    case 'DEAL': stage = <Deal ctx={ctx} />; break;
-    case 'NIGHT': stage = <Night ctx={ctx} />; break;
-    case 'MORNING': stage = <Morning ctx={ctx} />; break;
-    case 'HUNTER': stage = <Hunter ctx={ctx} />; break;
-    case 'SUCCESSION': stage = <Succession ctx={ctx} />; break;
-    case 'MAYOR_ELECTION': stage = <MayorElection ctx={ctx} />; break;
-    case 'MAYOR_ELECTED': stage = <MayorElected ctx={ctx} />; break;
-    case 'DEBATE': case 'RUNOFF': stage = <Debate ctx={ctx} />; break;
-    case 'TIEBREAK': stage = <Tiebreak ctx={ctx} />; break;
-    case 'EXECUTION': stage = <Execution ctx={ctx} />; break;
-    case 'GAME_OVER': stage = <GameOver ctx={ctx} />; break;
+    case 'DEAL': stage = <Deal ctx={view} />; break;
+    case 'NIGHT': stage = <Night ctx={view} />; break;
+    case 'MORNING': stage = <Morning ctx={view} />; break;
+    case 'HUNTER': stage = <Hunter ctx={view} />; break;
+    case 'SUCCESSION': stage = <Succession ctx={view} />; break;
+    case 'MAYOR_ELECTION': stage = <MayorElection ctx={view} />; break;
+    case 'MAYOR_ELECTED': stage = <MayorElected ctx={view} />; break;
+    case 'DEBATE': case 'RUNOFF': stage = <Debate ctx={view} />; break;
+    case 'TIEBREAK': stage = <Tiebreak ctx={view} />; break;
+    case 'EXECUTION': stage = <Execution ctx={view} />; break;
+    case 'GAME_OVER': stage = <GameOver ctx={view} />; break;
     default: stage = <p className="text-center">…</p>;
   }
 
@@ -120,12 +123,13 @@ export default function WerewolfGame() {
         </div>
       </header>
       <div className="flex items-center justify-end gap-2 mt-2">
-        {phase !== 'GAME_OVER' && <TimerRing endsAt={s.stepEndsAt} k={key} />}
-        <NarratorToggle on={narratorOn} setOn={setNarrator} />
+        {phase !== 'GAME_OVER' && s.stepEndsAt && <TimerRing endsAt={s.stepEndsAt} k={key} />}
+        {!led && <NarratorToggle on={narratorOn} setOn={setNarrator} />}
         {phase !== 'GAME_OVER' && <MyCard ctx={ctx} />}
       </div>
 
-      {phase !== 'GAME_OVER' && lines.text && (
+      {ctx.priv.led && <Meneur s={s} led={ctx.priv.led} name={ctx.name} />}
+      {phase !== 'GAME_OVER' && lines.text && !ctx.priv.led && !(led && phase === 'NIGHT' && !tv) && (
         <AnimatePresence mode="wait">
           <motion.p key={key} initial={{ opacity: 0, y: 8, filter: 'blur(6px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }} exit={{ opacity: 0 }} transition={{ duration: 0.6 }}
             className="lg-narrator text-center text-base sm:text-xl leading-relaxed max-w-2xl mx-auto my-3 sm:my-5 text-amber-50/95">

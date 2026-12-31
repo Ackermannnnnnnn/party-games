@@ -236,3 +236,26 @@ test('Petit Bac : 10 s de plus par catégorie ajoutée, une catégorie à la foi
   assert.deepEqual([a, b, c, d].map((id) => r[id].perCategory.animal.points), [5, 5, 10, 0]);
   g.cleanup();
 });
+
+test('Loup-Garou mené par le maître du jeu : rien ne s\'enchaîne seul, il voit les choix, et l\'appli prend le relais s\'il décroche', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1e12 });
+  const opts = { wolves: 1, roles: ['sorciere', 'chasseur'], mayor: false, lead: 'maitre' };
+  const { room, ids, g } = play('werewolf', 7, { opts });
+  assert.ok(room.watchers.has(ids[0])); assert.equal(g.playerIds.length, 6); assert.ok(g.led);
+  const seats = g.seats; g.assignments = new Map(seats.map((id, i) => [id, ['loup_garou', 'sorciere', 'chasseur'][i] || 'villageois']));
+  const led = () => g.getMasterState().led; const next = () => { t.mock.timers.tick(1000); room.act(ids[0], 'skip'); };
+  assert.match(led().info, /attend 6 joueurs/); for (const id of seats) room.act(id, 'ready');
+  assert.equal(led().done, true); t.mock.timers.tick(600000); assert.equal(g.phase, 'DEAL', 'il décide quand la nuit tombe');
+  room.act(seats[1], 'skip'); assert.equal(g.phase, 'DEAL', 'un joueur ne passe pas à sa place');
+  next(); assert.equal(g.step, 'DUSK'); next(); assert.equal(g.step, 'WOLVES');
+  room.act(seats[0], 'wolfVote', { targetId: seats[2] }); assert.equal(led().done, true); assert.ok(led().info.includes(room.players.get(seats[2]).pseudo));
+  t.mock.timers.tick(600000); assert.equal(g.step, 'WOLVES'); next(); assert.equal(g.step, 'WITCH');
+  assert.equal(led().done, false); room.act(seats[1], 'witch', { heal: false, killId: null }); next();
+  assert.equal(g.phase, 'MORNING'); next(); assert.equal(g.phase, 'HUNTER'); room.act(seats[2], 'hunter', { targetId: seats[1] });
+  assert.equal(g.phase, 'DEBATE'); for (const id of [seats[0], ...seats.slice(3)]) room.act(id, 'vote', { targetId: 'none' });
+  assert.equal(led().done, true); assert.equal(g.getPublicState().allVotedAt, null); next(); assert.equal(g.phase, 'EXECUTION'); next();
+  next(); assert.equal(g.step, 'WOLVES'); // son téléphone décroche : l'appli reprend l'étape, puis la lui rend
+  room.players.get(ids[0]).connected = false; g.onHostChanged(); assert.ok(!g.led && g.stepEndsAt); t.mock.timers.tick(10000);
+  room.players.get(ids[0]).connected = true; g.onHostChanged(); assert.ok(g.led && !g.stepEndsAt); t.mock.timers.tick(600000); assert.equal(g.step, 'WOLVES');
+  room.act(seats[0], 'wolfVote', { targetId: seats[3] }); next(); assert.equal(g.phase, 'MORNING', 'la sorcière est morte, carte montrée : on ne l\'appelle plus');
+});

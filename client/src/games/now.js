@@ -13,6 +13,8 @@ const RANK = { K: 'Rois', Q: 'Dames', A: 'As' };
 const TEAM_FR = ['rouge', 'bleue', 'verte', 'jaune', 'violette'];
 const TEAM = { red: 'rouge', blue: 'bleue' };
 
+/** Qui ouvre les yeux à chaque étape de la nuit du Loup-Garou. */
+const LG_AWAKE = { CUPIDON: ['cupidon'], GUARD: ['garde'], WOLVES: ['loup_garou', 'loup_blanc', 'petite_fille'], WHITE_WOLF: ['loup_blanc'], SEER: ['voyante'], FOX: ['renard'], WITCH: ['sorciere'], RAVEN: ['corbeau'], PIPER: ['joueur_flute'] };
 export const NOW = {
   imposter: ({ p, v, id, name, together, watching }) => {
     const oral = together || p.options?.clueMode === 'oral';
@@ -43,9 +45,15 @@ export const NOW = {
     if (p.phase === 'VALIDATING') return p.masterId === id ? lead('Fais lire les réponses. Touche celles que tu refuses.') : p.masterId || p.options?.validationMode === 'host' ? say('Lisez vos réponses. Le maître du jeu accepte ou refuse.') : you('Relisez ensemble. Touche les réponses que tu refuses.');
     return null;
   },
-  werewolf: ({ p, v, watching }) => {
+  werewolf: ({ p, v, id, watching }) => {
+    if (v.led) return null; // son texte à lire est juste dessous
+    if (watching) return say({ DEAL: 'Chacun regarde sa carte.', NIGHT: 'C\'est la nuit. Les rôles appelés jouent en secret.', MAYOR_ELECTION: 'Le village élit son maire.', DEBATE: 'Le village débat, puis vote.', RUNOFF: 'Égalité ! Le village revote.' }[p.phase] || '');
     if (p.phase === 'DEAL') return you('Regarde ta carte en secret, puis dis que tu es prêt.');
-    if (v.alive === false && p.phase !== 'GAME_OVER') return say('Tu es mort : tu regardes, mais tu ne parles plus.');
+    if (p.phase === 'HUNTER' && p.hunterId === id) return you('Tu es chasseur : choisis qui tu emportes avec toi.');
+    if (p.phase === 'SUCCESSION' && p.successionFrom === id) return you('Choisis qui devient maire à ta place.');
+    if (p.phase === 'TIEBREAK' && p.mayorId === id) return you('Égalité : c\'est toi, le maire, qui tranches.');
+    if (v.alive === false && p.phase !== 'GAME_OVER') return say('Tu n\'es plus en jeu : regarde, mais ne dis rien.');
+    if (p.phase === 'NIGHT' && p.led) return p.step === 'LOVERS' ? say(v.lover ? 'Tu es amoureux. Garde le secret.' : 'Tu n\'es pas amoureux. Ne montre rien.') : LG_AWAKE[p.step]?.includes(v.role) ? ({ CUPIDON: v.cupidDone, GUARD: v.guardDone, WHITE_WOLF: v.wwDone, WITCH: v.witchDone, RAVEN: v.ravenDone, PIPER: v.piperDone }[p.step] ? say('C\'est noté. Referme les yeux.') : you('Ouvre les yeux, c\'est à toi.')) : say('Ferme les yeux. On t\'appelle si c\'est ton tour.');
     if (p.phase === 'NIGHT') return watching ? say('C\'est la nuit. Les rôles appelés jouent en secret.') : say('C\'est la nuit. Si ton rôle est appelé, ton téléphone te le dit.');
     if (p.phase === 'MAYOR_ELECTION') return you('Élisez un maire : sa voix compte double en cas d\'égalité.');
     if (p.phase === 'DEBATE') return v.myVote ? say('Tu as voté. Tu peux encore changer d\'avis.') : you('Débattez : qui est un loup ? Puis vote pour éliminer quelqu\'un.');
@@ -178,6 +186,7 @@ export function nowOf(gameId, x) {
   if (!f || !x.p?.phase) return null;
   try {
     const r = f(x);
+    if (r && !r.t) return null;
     return r && x.watching && r.me && !(r.gm && x.v?.gm) ? null : r; // un spectateur n'a rien à faire, sauf ce qui revient au maître du jeu
   } catch { return null; }
 }
