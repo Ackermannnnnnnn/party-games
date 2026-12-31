@@ -76,14 +76,15 @@ export const SETTINGS = {
     ],
   },
   dessin: {
-    defaults: { laps: 1, drawSec: 80, hints: 1, categories: [], choices: 3, stop: 'tous', tools: 'tout', kind: 'tout' },
+    defaults: { laps: 1, drawSec: 80, hints: 1, categories: [], choices: 3, stop: 'tous', tools: 'tout', kind: 'simple' },
     fields: [
       { k: 'laps', label: 'Dessins par joueur', items: num(1, 2, 3, 4, 5) },
       { k: 'drawSec', label: 'Temps par dessin', items: sec(40, 60, 80, 100, 120, 180), live: true },
+      { k: 'kind', label: 'Mots', items: [['simple', 'Faciles à dessiner'], ['tout', 'Tous les mots'], ['phrase', 'Expressions']] },
       { k: 'hints', label: 'Lettres révélées peu à peu', items: [[0, 'Aucune'], [1, 'Quelques-unes'], [2, 'Beaucoup']], live: true, when: remote },
       { k: 'choices', label: 'Mots au choix', items: num(1, 2, 3, 4, 5), more: true, live: true },
       { k: 'stop', label: 'Le dessin s\'arrête quand', items: [['tous', 'Tout le monde a trouvé'], ['premier', 'Quelqu\'un a trouvé']], more: true, live: true, when: remote },
-      TOOLS, KIND,
+      TOOLS,
     ],
   },
   bluff: {

@@ -3,6 +3,7 @@ import { cardsFor, cleanCategories, listCategories } from '../mimes/words.js';
 import { matches } from '../blindtest/BlindTestGame.js';
 import { sanitizeStrokes, MAX_STROKES } from '../telephone/drawing.js';
 import { freshOrder, markSeen } from '../kit/fresh.js';
+import { easyFor } from './easy.js';
 import { KINDS, between, ofKind, oneOf } from '../kit/settings.js';
 
 /**
@@ -18,7 +19,7 @@ const TOOLS = ['tout', 'mono', 'trait']; // défis : une seule couleur, ou sans 
 const CHOOSE_MS = 20_000;
 const REVEAL_MS = 8_000;
 const GALLERY = 18;
-const DEFAULTS = { laps: 1, drawSec: 80, hints: 1, categories: [], choices: 3, stop: 'tous', tools: 'tout', kind: 'tout' };
+const DEFAULTS = { laps: 1, drawSec: 80, hints: 1, categories: [], choices: 3, stop: 'tous', tools: 'tout', kind: 'simple' };
 
 export class DessinGame extends TableGame {
   static id = 'dessin';
@@ -72,7 +73,15 @@ export class DessinGame extends TableGame {
 
   _refill() {
     const own = this.mine.map((w) => ({ w, icon: '✍️' }));
-    this.pile = freshOrder(this.room, this.onlyMine ? [] : ofKind(cardsFor(this.options.categories), this.options.kind), own, { spread: true });
+    this.pile = freshOrder(this.room, this.onlyMine ? [] : this._words(), own, { spread: true });
+  }
+
+  /** « Faciles à dessiner » : notre liste ; « tout » : cette liste et toutes les autres cartes. */
+  _words() {
+    const { categories, kind } = this.options; const easy = easyFor(categories);
+    if (kind === 'phrase') return ofKind(cardsFor(categories), kind);
+    if (kind === 'simple') return easy.length >= 20 ? easy : ofKind(cardsFor(categories), kind);
+    const seen = new Set(easy.map((c) => c.w)); return [...easy, ...cardsFor(categories).filter((c) => !seen.has(c.w))];
   }
 
   _next() {
@@ -136,6 +145,7 @@ export class DessinGame extends TableGame {
     if (this.phase !== 'DRAW') return;
     const n = Math.max(1, this._guessers().length);
     const stolen = this.lineup && ![...this.found.keys()].some((id) => this.sameTeam(id, this.drawerId));
+    this.stolen = stolen && this.found.size ? this.teamOf([...this.found.keys()][0]) : null;
     if (this.found.size && !stolen) {
       const pts = this.options.oral || this.lineup ? 75 : Math.round((150 * Math.min(this.found.size, n)) / n);
       this.add(this.drawerId, pts); this.gains[this.drawerId] = pts;
@@ -226,6 +236,7 @@ export class DessinGame extends TableGame {
       mask: this.phase === 'DRAW' && !this.options.oral ? this.mask() : null,
       letters: this.phase === 'DRAW' ? this.word.length : 0,
       word: this.phase === 'REVEAL' ? this.word : null,
+      stolen: this.phase === 'REVEAL' ? this.stolen : null, // équipe qui a volé le mot
       foundIds: [...this.found.keys()], gains: this.phase === 'REVEAL' ? this.gains : {},
       feed: this.phase === 'DRAW' ? this.feed.slice(-12) : [],
       players: this.people(),

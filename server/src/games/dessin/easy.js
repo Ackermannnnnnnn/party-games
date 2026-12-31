@@ -1,0 +1,21 @@
+/**
+ * Mots faciles à dessiner : des choses qu'un enfant ou un grand-parent peut faire reconnaître en une minute.
+ * Rangés dans les mêmes catégories que les autres cartes (mimes/words.js), pour que le choix de l'hôte marche pareil.
+ */
+const list = (s) => s.split('|').map((x) => x.trim()).filter(Boolean);
+
+const THEMES = [
+  { c: 'animaux', icon: '🦁', words: list('Chat|Chien|Poisson|Oiseau|Lapin|Souris|Éléphant|Girafe|Serpent|Tortue|Escargot|Papillon|Abeille|Araignée|Coccinelle|Fourmi|Canard|Poule|Cochon|Vache|Mouton|Cheval|Âne|Lion|Tigre|Zèbre|Singe|Ours|Panda|Koala|Kangourou|Crocodile|Dinosaure|Requin|Baleine|Dauphin|Pieuvre|Crabe|Étoile de mer|Méduse|Hippocampe|Grenouille|Hibou|Pingouin|Flamant rose|Perroquet|Cygne|Hérisson|Renard|Écureuil|Chauve-souris|Chameau|Rhinocéros|Hippopotame|Cerf|Loup|Mouche|Chenille|Libellule|Paon') },
+  { c: 'manger', icon: '🍕', words: list('Pomme|Banane|Cerise|Fraise|Ananas|Pastèque|Raisin|Poire|Citron|Orange|Carotte|Tomate|Champignon|Maïs|Citrouille|Brocoli|Oignon|Piment|Pizza|Hamburger|Hot-dog|Frites|Sandwich|Croissant|Baguette|Fromage|Œuf au plat|Glace|Gâteau d\'anniversaire|Cupcake|Donut|Cookie|Bonbon|Sucette|Chocolat|Gaufre|Crêpe|Spaghettis|Sushi|Poulet rôti|Brochette|Soupe|Tasse de café|Verre d\'eau|Bouteille|Paille|Popcorn|Miel|Noix de coco|Kiwi|Avocat|Tarte|Pot de confiture|Moules|Boîte de conserve') },
+  { c: 'objets', icon: '🔧', words: list('Maison|Clé|Cadenas|Horloge|Montre|Réveil|Lunettes|Parapluie|Chapeau|Casquette|Couronne|Chaussette|Chaussure|Botte|Pantalon|Robe|T-shirt|Écharpe|Gants|Cravate|Nœud papillon|Bague|Collier|Sac à dos|Valise|Lampe|Ampoule|Bougie|Allumette|Lit|Chaise|Table|Canapé|Télévision|Téléphone|Ordinateur|Télécommande|Livre|Crayon|Stylo|Ciseaux|Règle|Gomme|Pinceau|Marteau|Scie|Tournevis|Vis|Échelle|Seau|Balai|Aspirateur|Poubelle|Brosse à dents|Peigne|Savon|Baignoire|Douche|Toilettes|Papier toilette|Miroir|Fenêtre|Porte|Escalier|Clôture|Couteau|Fourchette|Cuillère|Casserole|Poêle|Théière|Grille-pain|Frigo|Machine à laver|Guitare|Piano|Tambour|Trompette|Microphone|Casque audio|Appareil photo|Loupe|Boussole|Carte au trésor|Coffre au trésor|Cadeau|Ballon|Cerf-volant|Toupie|Dé|Domino|Puzzle|Ours en peluche|Poupée|Robot|Drapeau|Enveloppe|Journal|Pièce de monnaie|Billet|Épée|Bouclier|Arc et flèche|Baguette magique|Balance|Thermomètre|Pansement|Béquilles|Aimant|Batterie|Prise électrique|Panier|Tonneau|Arrosoir|Pelle|Râteau|Brouette|Tente|Sac de couchage|Feu de camp|Lampe torche|Sifflet|Trophée|Médaille') },
+  { c: 'objets', icon: '🚗', words: list('Voiture|Vélo|Moto|Bus|Camion|Train|Tracteur|Avion|Hélicoptère|Fusée|Bateau|Voilier|Sous-marin|Montgolfière|Trottinette|Skateboard|Ambulance|Camion de pompiers|Taxi|Tramway|Parachute|Radeau|Traîneau|Poussette|Fauteuil roulant|Feu tricolore|Panneau stop|Roue|Ancre') },
+  { c: 'lieux', icon: '🗼', words: list('Soleil|Lune|Étoile|Nuage|Pluie|Éclair|Arc-en-ciel|Flocon de neige|Bonhomme de neige|Tornade|Vague|Montagne|Volcan|Île déserte|Plage|Désert|Forêt|Cascade|Pont|Tunnel|Route|Château fort|Château de sable|Moulin|Phare|Église|Igloo|Tipi|Pyramide|Tour Eiffel|Immeuble|Grange|Cirque|Piscine|Cimetière|Prison|Grotte|Puits|Terrain de football|Grande roue|Manège|Toboggan|Balançoire|Arbre|Sapin de Noël|Palmier|Cactus|Fleur|Tournesol|Rose|Feuille|Trèfle|Planète|Terre|Comète|Soucoupe volante') },
+  { c: 'sports', icon: '⚽', words: list('Football|Basket|Tennis|Golf|Boxe|Bowling|Ski|Surf|Natation|Plongée|Pêche|Escalade|Billard|Fléchettes|Échecs|Trampoline|Corde à sauter|Haltères|Patins à glace|Ping-pong|Cible|Jeu de cartes|Yoga|Course à pied') },
+  { c: 'metiers', icon: '👩‍🚒', words: list('Pompier|Policier|Astronaute|Cuisinier|Clown|Magicien|Pirate|Roi|Reine|Chevalier|Dentiste|Docteur|Fermier|Facteur|Peintre|Boulanger|Pilote|Danseuse|Photographe|Jardinier') },
+  { c: 'gens', icon: '⭐', words: list('Fantôme|Vampire|Sorcière|Squelette|Zombie|Momie|Dragon|Licorne|Sirène|Extraterrestre|Père Noël|Ange|Diable|Fée|Ninja|Cow-boy|Bébé|Grand-père|Jumeaux|Main|Pied|Œil|Oreille|Bouche|Nez|Dent|Cœur|Moustache|Barbe|Cerveau|Os') },
+];
+
+export const EASY = THEMES.flatMap((t) => t.words.map((w) => ({ w, c: t.c, icon: t.icon })));
+
+/** Mots faciles des catégories choisies ; aucune catégorie : tous. */
+export const easyFor = (ids) => (ids?.length ? EASY.filter((x) => ids.includes(x.c)) : EASY);

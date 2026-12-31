@@ -169,15 +169,16 @@ export const NOW = {
     if (p.phase === 'PROMPT') return p.playerId === id ? you('Lis ta carte à voix haute, puis fais-le. Tu peux refuser.') : watching || tv || !p.cheersNeeded ? null : say('C\'était bien ? Applaudis.');
     return null;
   },
-  dessin: ({ p, v, id, name, together, lineup, watching }) => {
+  dessin: ({ p, v, id, name, together, lineup, watching, tv }) => {
     const mine = p.drawerId === id;
     if (p.phase === 'CHOOSE') return mine ? you('Choisis le mot que tu vas dessiner.') : say(`${name(p.drawerId)} choisit un mot.`);
     if (p.phase !== 'DRAW') return null;
     if (mine) return you(together ? 'Dessine ! Quand quelqu\'un crie le mot, touche son nom.' : 'Dessine le mot, sans lettres ni chiffres.');
     if (p.foundIds?.includes(id)) return say('Trouvé ! Garde le mot pour toi.');
     const early = lineup && p.stealAt && p.serverNow < p.stealAt;
-    if (watching) return say(!lineup ? `${name(p.drawerId)} dessine. Les autres cherchent.` : early ? `L'équipe de ${name(p.drawerId)} cherche. Les autres pourront voler le mot à la moitié du temps.` : 'Tout le monde peut trouver le mot !');
-    if (lineup && lineup.of[id] !== lineup.of[p.drawerId]) return early ? say('Son équipe cherche d\'abord. Vous pourrez voler le mot à la moitié du temps.') : you(together ? 'Volez le mot : criez vos réponses !' : 'Vole le mot : écris ta réponse !');
+    if (tv) return null;
+    if (watching) return say(!lineup ? `${name(p.drawerId)} dessine. Les autres cherchent.` : early ? `L'équipe de ${name(p.drawerId)} cherche.` : 'Tout le monde peut trouver le mot !');
+    if (lineup && lineup.of[id] !== lineup.of[p.drawerId]) return early ? say('Son équipe cherche d\'abord.') : you(together ? 'Volez le mot : criez vos réponses !' : 'Vole le mot : écris ta réponse !');
     return you(together ? 'C\'est quoi, ce dessin ? Crie tes réponses.' : 'C\'est quoi, ce dessin ? Écris tes réponses.');
   },
   bluff: ({ p, v }) => {

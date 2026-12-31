@@ -6,6 +6,8 @@ import { http } from '../src/games/blindtest/deezer.js';
 import { choicesFor, deal, planFor, ruleFor, scoreBoard, sizesNow, sizesOf } from '../src/core/teams.js';
 import { Player } from '../src/core/Player.js';
 import { suggestComposition } from '../src/games/werewolf/roles.js';
+import { EASY } from '../src/games/dessin/easy.js';
+import { listCategories } from '../src/games/mimes/words.js';
 import { makeRoom } from './helpers.js';
 
 const saved = []; historyStore.add = (r) => saved.push(r);
@@ -396,4 +398,16 @@ test('Sur le front en duos : le partenaire valide, les autres annulent un mot di
   assert.equal(g.phase, 'READY'); assert.equal(g.getPublicState().tie, true); assert.equal(g.queue.length, 1); assert.equal(g.teamOf(g.holderId) === best || g.teamOf(g.holderId) === (best + 1) % 4, true);
   go(); assert.equal(g.turnMs, 30_000); mark(g.holderId); t.mock.timers.tick(31_000); g.handleAction(gm, 'next'); go(); t.mock.timers.tick(31_000); g.handleAction(gm, 'next');
   assert.equal(g.phase, 'GAME_OVER'); assert.equal(Math.max(...pts()), 4); g.cleanup();
+});
+
+test('Dessine, devine : mots faciles à dessiner, et un mot volé après la moitié du temps', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  assert.ok(EASY.length >= 350); assert.equal(new Set(EASY.map((c) => c.w)).size, EASY.length); const easy = new Set(EASY.map((c) => c.w)); const ok = new Set(listCategories().map((c) => c.id)); assert.ok(EASY.every((c) => ok.has(c.c)));
+  const { room, g, ids } = play('dessin', 9, { plan: 2, watch: [0], opts: { drawSec: 60 } }); const gm = ids[0]; assert.equal(g.options.kind, 'simple');
+  assert.ok(g.choices.every((c) => easy.has(c.w))); const d = g.drawerId; g.handleAction(d, 'choose', { i: 1 }); const foe = ids.slice(1).find((x) => !g.sameTeam(x, d)); const mate = ids.slice(1).find((x) => x !== d && g.sameTeam(x, d));
+  room.act(gm, 'award', { id: foe }); assert.equal(g.phase, 'DRAW', 'trop tôt pour voler'); t.mock.timers.tick(31_000); room.act(gm, 'award', { id: foe });
+  assert.equal(g.phase, 'REVEAL'); assert.equal(g.getPublicState().stolen, g.teamOf(foe)); assert.equal(g.scoreOf(d), 0); t.mock.timers.tick(8100);
+  const d2 = g.drawerId; assert.ok(!g.sameTeam(d2, d)); g.handleAction(d2, 'choose', { i: 0 }); g.handleAction(d2, 'award', { id: ids.slice(1).find((x) => x !== d2 && g.sameTeam(x, d2)) }); assert.equal(g.getPublicState().stolen, null); assert.equal(g.scoreOf(d2), 75); assert.ok(mate); g.cleanup();
+  const many = GAMES.dessin.sanitize({ kind: 'tout' }); assert.equal(many.kind, 'tout');
+  const r = play('dessin', 4, { opts: { kind: 'simple', categories: ['metiers'] } }); assert.ok(r.g._words().every((c) => c.c === 'metiers')); r.g.cleanup();
 });

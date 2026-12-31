@@ -145,10 +145,12 @@ drivers.des = (g) => {
 drivers.dessin = (g, x) => {
   const m = x.memo; const p = g.getPublicState();
   if (g.phase === 'CHOOSE') return { live: true, busy: set([g.drawerId]), acts: [{ pid: g.drawerId, type: 'choose', t: [3, 8], payload: { i: 0 }, key: `c${p.turn}` }] };
-  if (g.phase === 'DRAW') {
-    if (m.k !== p.turn) { m.k = p.turn; m.ok = R() < 0.85; m.at = x.now() + x.rnd(12, 60) * 1000; m.touch = 0; }
+  if (g.phase === 'DRAW') { // son équipe trouve le plus souvent ; après la moitié du temps, l'autre camp peut voler
+    if (m.k !== p.turn) { m.k = p.turn; const own = g.lineup ? here(g).filter((q) => q !== g.drawerId && g.sameTeam(q, g.drawerId)) : here(g).filter((q) => q !== g.drawerId); const foes = g.lineup ? here(g).filter((q) => !g.sameTeam(q, g.drawerId)) : [];
+      const s1 = x.rnd(10, 75); const s2 = g.options.drawSec / 2 + x.rnd(3, 60); const steal = foes.length && s2 < s1; m.who = pick(steal ? foes : own); m.at = x.now() + (steal ? s2 : s1) * 1000; }
     const d = x.people.find((q) => q.id === g.drawerId); if (d) d.touch = x.now(); // il dessine
-    return { live: true, busy: set(all(g)), acts: m.ok && x.now() > m.at ? [{ pid: g.drawerId, type: 'award', t: [1, 3], key: `a${p.turn}`, run: (id) => g.handleAction(id, 'award', { id: pick(here(g).filter((q) => q !== id)) }) }] : [] };
+    if (!g.options.oral) return { live: true, busy: set(all(g)), acts: x.now() > m.at && m.who ? [{ pid: m.who, type: 'guess', t: [1, 3], key: `g${p.turn}${p.foundIds.length}`, run: (id) => { g.handleAction(id, 'guess', { text: g.word }); m.who = pick(here(g).filter((q) => q !== g.drawerId && !g.found.has(q))); m.at = x.now() + x.rnd(2, 20) * 1000; } }] : [] };
+    return { live: true, busy: set(all(g)), acts: m.who && x.now() > m.at ? [{ any: [g.drawerId, g.drawerId, ...lead(g)], type: 'award', t: [1, 3], key: `a${p.turn}`, run: (id) => g.handleAction(id, 'award', { id: m.who }) }] : [] };
   }
   if (g.phase === 'REVEAL') return { live: true, busy: set(all(g)) };
   return { over: g.phase === 'GAME_OVER' };
