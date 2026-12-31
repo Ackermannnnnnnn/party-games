@@ -200,6 +200,7 @@ export const GUIDES = {
       ['Propose n\'importe quel mot', 'Le jeu répond par une température.'],
       ['Plus c\'est chaud, plus tu es proche', 'Proche par le sens, pas par l\'orthographe : « océan » est proche de « mer », pas « mère ».'],
       ['Suis la piste', 'Essaie des mots de la même famille que ton meilleur mot.'],
+      c.o.hintMin > 0 && ['Un coup de pouce', `Toutes les ${c.o.hintMin > 1 ? `${c.o.hintMin} minutes` : 'minutes'}, le jeu offre un mot plus proche. Après 8 mots, il donne la longueur puis les lettres.`],
       c.teams > 0 && ['Ton équipe partage ses mots', 'Vous voyez les essais les uns des autres, pas ceux d\'en face.'],
     ]),
     win: c.o.mode === 'equipe' ? 'Tout le monde cherche ensemble : vous gagnez quand le mot est trouvé.' : `${c.teams ? 'La première équipe' : 'Le premier'} qui trouve gagne.`,

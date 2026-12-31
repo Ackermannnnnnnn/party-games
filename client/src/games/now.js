@@ -73,8 +73,10 @@ export const NOW = {
     const s = String(p.syllable || '').toUpperCase();
     return p.holderId === id ? you(p.options?.oral ? `Dis un mot qui contient « ${s} », puis touche « Mot dit ».` : `Écris un mot qui contient « ${s} », vite !`) : say(`${name(p.holderId)} cherche un mot avec « ${s} ».`);
   },
-  cemantix: ({ p, v }) => {
+  cemantix: ({ p, v, tv, watching }) => {
     if (p.phase !== 'PLAYING') return null;
+    if (tv) return say(p.mode === 'equipe' ? 'Cherchez ensemble : proposez des mots sur vos téléphones.' : 'Chacun cherche le mot secret sur son téléphone.');
+    if (watching) return say('Ils cherchent. Si ça bloque, offre un mot proche.');
     return v.secret ? say('Trouvé ! Les autres cherchent encore.') : you('Propose un mot. Plus c\'est chaud, plus son sens est proche du mot secret.');
   },
   codenames: ({ p, v, name }) => {

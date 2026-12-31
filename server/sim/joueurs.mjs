@@ -4,6 +4,7 @@
  *   kind 'play'  réfléchir, parler, mimer, voter : c'est le jeu
  *   kind 'admin' appuyer pour que ça continue : c'est de l'attente
  */
+import { lookup, nearest, wordAt } from '../src/games/cemantix/semantic.js';
 import { examplesFor } from '../src/games/bombparty/dictionary.js';
 const R = Math.random;
 const pick = (a) => a[Math.floor(R() * a.length)];
@@ -210,15 +211,23 @@ drivers.bombparty = (g, x) => {
   if (g.phase === 'PLAYING') return { live: true, busy: set(g._aliveIds()), acts: [{ pid: p.holderId, type: 'said', t: R() < 0.8 ? [1.5, 7] : [8, 20], key: `s${p.turnStartedAt}${p.holderId}` }] };
   return { over: g.phase === 'GAME_OVER' };
 };
+// Des gens qui cherchent : au début des mots de tous les jours, puis le voisinage de leurs meilleurs mots
+const CX_START = 'maison animal voiture amour travail musique manger école corps nature ville argent temps guerre sport enfant couleur mer livre ordinateur vêtement fruit roi santé film voyage outil religion hiver cuisine peur lumière métal papier plante bateau politique jeu famille médecin'.split(' ');
+const cxNear = new Map();
+const cxAround = (i) => { if (!cxNear.has(i)) { if (cxNear.size > 400) cxNear.clear(); cxNear.set(i, nearest(i, 45).map((n) => n.index)); } return cxNear.get(i); };
+function cxGuess(g, id) {
+  if (g.letters && R() < 0.03 * g.letters) return g.secret; // les lettres aident vraiment
+  const pool = [...(g.options.mode === 'equipe' ? g.teamGuesses : g._poolOf(id)).values()]; const seen = new Set(pool.map((x) => x.index));
+  const best = [...pool, ...g.hints.map((h) => ({ index: lookup(h.word), temp: h.temp }))].sort((a, b) => b.temp - a.temp).slice(0, 4);
+  if (pool.length < 10 || R() < 0.12) { const w = CX_START.map(lookup).filter((i) => i >= 0 && !seen.has(i)); if (w.length) return pick(w); }
+  for (let k = 0; k < 6; k++) { const b = best[Math.floor(R() * R() * best.length)]; if (!b) break; const l = cxAround(b.index).filter((i) => !seen.has(i)); if (l.length) return l[Math.floor(R() * R() * l.length)]; }
+  return Math.floor(R() * 4000);
+}
 drivers.cemantix = (g, x) => {
-  const m = x.memo;
-  if (g.phase === 'PLAYING') {
-    m.t0 ||= x.now(); m.len ||= x.rnd(300, 700) * 1000;
-    for (const q of x.people) if (!q.gone) { q.touch = x.now(); q.locked = 0; }
-    if (x.now() - m.t0 > m.len) return { over: true };
-    return { live: true, busy: set(all(g)) };
-  }
-  return { over: true };
+  if (g.phase !== 'PLAYING') return { over: true };
+  const m = x.memo; m.t0 ||= x.now(); m.n ||= {}; if (x.now() - m.t0 > (g.lineup || g.options.mode === 'equipe' ? 45 : 25) * 60_000) return { over: true }; // ils demandent le mot
+  const ids = here(g).filter((id) => !g.players.get(id)?.foundAt);
+  return { live: true, busy: set(ids), acts: ids.map((id) => ({ pid: id, type: 'guess', t: [9, 26], key: `${id}${m.n[id] || 0}`, run: (q) => { m.n[q] = (m.n[q] || 0) + 1; g.handleAction(q, 'guess', { word: wordAt(cxGuess(g, q)) }); } })) };
 };
 
 // ───────── Codenames ─────────

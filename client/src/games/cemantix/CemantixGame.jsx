@@ -6,6 +6,7 @@ import { playBonus, playSuccess } from '../../hooks/useSounds.js';
 import Avatar from '../../components/Avatar.jsx';
 import { formatTemp, scoreIcon, tempColor } from './scale.js';
 import { canLead } from '../../lib/lead.js';
+import TvBoard from './TvBoard.jsx';
 
 function ProgressBar({ progress, compact = false }) {
   if (progress == null) return <span className="text-slate-600 text-xs">—</span>;
@@ -107,34 +108,36 @@ function Feed({ feed, players }) {
 function Reveal({ state, playerId, isHost }) {
   const ranking = [...state.players].sort((a, b) =>
     (a.foundRank ?? 99) - (b.foundRank ?? 99) || (b.bestTemp ?? -99) - (a.bestTemp ?? -99));
+  const team = state.mode === 'equipe'; const finder = team && state.players.find((p) => p.found); const min = finder ? Math.max(1, Math.round(finder.foundAfterSec / 60)) : 0;
   const reasons = { ALL_FOUND: 'Tout le monde a trouvé !', FOUND: "L'équipe a trouvé !", FIRST: 'Premier arrivé !', TIME: 'Temps écoulé.', HOST: "Le maître du jeu a révélé le mot." };
   return (
     <div className="space-y-6 text-center">
       <div className="space-y-2">
         <p className="text-slate-400 text-sm">{reasons[state.reason] || ''} Le mot était</p>
-        <motion.p initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="cx-title text-6xl sm:text-7xl break-words">
+        <motion.p initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="cx-title text-6xl sm:text-7xl leading-tight pb-2 break-words">
           {state.secret}
         </motion.p>
+        {finder && <p className="text-lg text-slate-200"><strong className="text-white">{finder.pseudo}</strong> a dit le mot. Il vous a fallu {state.guesses.length} essais et {min} min.</p>}
       </div>
 
       <div className="grid sm:grid-cols-2 gap-4 text-left">
         <div>
-          <h3 className="font-semibold mb-2 text-slate-200">🏆 Classement</h3>
+          <h3 className="font-semibold mb-2 text-slate-200">{team ? 'Le mot le plus chaud de chacun' : 'Classement'}</h3>
           <ol className="space-y-1.5">
             {ranking.map((p, i) => (
               <li key={p.id} className="flex items-center gap-2 rounded-xl px-3 py-2 bg-white/[0.04]">
-                <span className="w-6 text-center">{p.found ? (['🥇', '🥈', '🥉'][p.foundRank - 1] || p.foundRank) : i + 1}</span>
+                <span className="w-6 text-center">{!team && p.found ? (['🥇', '🥈', '🥉'][p.foundRank - 1] || p.foundRank) : i + 1}</span>
                 <Avatar id={p.avatar} size="sm" />
                 <span className="flex-1 min-w-0 truncate font-semibold">{p.pseudo}{p.id === playerId && ' (toi)'}</span>
                 <span className="text-xs text-slate-400 text-right">
-                  {p.found ? `${p.count} mot${p.count > 1 ? 's' : ''}` : state.mode === 'course' ? formatTemp(p.bestTemp) : `${p.count} prop.`}
+                  {team ? <>{p.count} mot{p.count > 1 ? 's' : ''} · <span className="font-semibold" style={{ color: tempColor(p.bestTemp) }}>{p.found ? 'trouvé' : formatTemp(p.bestTemp)}</span></> : p.found ? `${p.count} mot${p.count > 1 ? 's' : ''}` : formatTemp(p.bestTemp)}
                 </span>
               </li>
             ))}
           </ol>
         </div>
         <div>
-          <h3 className="font-semibold mb-2 text-slate-200">🔥 Les mots les plus proches</h3>
+          <h3 className="font-semibold mb-2 text-slate-200">Les mots les plus proches</h3>
           <ol className="space-y-1">
             {state.top.map((t, i) => (
               <li key={t.word} className="flex justify-between gap-2 rounded-lg px-3 py-1.5 bg-white/[0.04] text-sm">
@@ -148,8 +151,8 @@ function Reveal({ state, playerId, isHost }) {
 
       {isHost ? (
         <div className="flex flex-col sm:flex-row justify-center gap-3">
-          <button className="cx-btn text-lg" onClick={() => api.gameAction('nextWord', {})}>🔁 Nouveau mot</button>
-          <button className="cx-btn-ghost" onClick={() => api.gameAction('endGame', {})}>🏠 Retour au lobby</button>
+          <button className="cx-btn text-lg" onClick={() => api.gameAction('nextWord', {})}>Nouveau mot</button>
+          <button className="cx-btn-ghost" onClick={() => api.gameAction('endGame', {})}>Choisir un autre jeu</button>
         </div>
       ) : (
         <p className="text-slate-400 italic text-sm">En attente du maître du jeu…</p>
@@ -159,14 +162,15 @@ function Reveal({ state, playerId, isHost }) {
 }
 
 /** Mots offerts par le jeu, de plus en plus proches du secret. */
-function OfferedWords({ hints, nextHintAt }) {
+function OfferedWords({ hints, nextHintAt, mask, tv }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { if (!nextHintAt) return undefined; const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, [nextHintAt]);
-  if (!hints?.length && !nextHintAt) return null;
+  if (!hints?.length && !nextHintAt && !mask) return null;
   const s = nextHintAt ? Math.max(0, Math.ceil((nextHintAt - now) / 1000)) : null;
   return (
     <div className="rounded-2xl bg-white/[0.05] px-3 py-2.5 space-y-1.5">
-      <p className="text-sm text-slate-300">{hints.length ? 'Mots offerts' : 'Premier mot offert'}{s !== null && <> {hints.length ? '· prochain ' : ''}dans <span className="tabular-nums font-semibold text-white">{Math.floor(s / 60)}:{String(s % 60).padStart(2, '0')}</span></>}</p>
+      <p className={`${tv ? 'text-xl' : 'text-sm'} text-slate-300`}>{hints.length ? 'Mots offerts' : 'Premier mot offert'}{s !== null && <> {hints.length ? '· prochaine aide ' : ''}dans <span className="tabular-nums font-semibold text-white">{Math.floor(s / 60)}:{String(s % 60).padStart(2, '0')}</span></>}</p>
+      {mask && <p className={`font-mono font-bold uppercase text-white tracking-[0.3em] ${tv ? 'text-4xl' : 'text-2xl'}`} aria-label={`Mot de ${mask.length} lettres`}>{mask.join('')}<span className="ml-2 font-sans normal-case tracking-normal text-sm font-normal text-slate-300">{mask.length} lettres</span></p>}
       {hints.length > 0 && (
         <ul className="flex flex-wrap gap-1.5">
           {[...hints].reverse().map((h) => <li key={h.word} className="rounded-full bg-black/30 px-2.5 py-1 text-sm font-semibold">{h.word} <span style={{ color: tempColor(h.temp) }} className="tabular-nums">{formatTemp(h.temp)}</span></li>)}
@@ -177,12 +181,13 @@ function OfferedWords({ hints, nextHintAt }) {
 }
 
 export default function CemantixGame() {
-  const { gameState, room, playerId } = useGameStore();
+  const { gameState, room, playerId, tv } = useGameStore();
   const state = gameState?.public;
   const priv = gameState?.private || {};
   const isHost = canLead(room, playerId);
   const [text, setText] = useState('');
   const inputRef = useRef(null);
+  const boxRef = useRef(null);
   const lastFeedbackAt = useRef(null);
   const lastFeedSeq = useRef(null);
   const team = state?.mode === 'equipe';
@@ -222,12 +227,28 @@ export default function CemantixGame() {
     );
   }
 
+  if (tv) {
+    return (
+      <div className="cx-shell"><div className="cx-inner space-y-5">
+        {state.endsAt && <Countdown endsAt={state.endsAt} />}
+        {team ? <TvBoard guesses={guesses} players={state.players}><OfferedWords tv hints={state.hints} nextHintAt={state.nextHintAt} mask={state.mask} /></TvBoard>
+          : <><PlayersPanel players={state.players} playerId={playerId} mode={state.mode} /><OfferedWords tv hints={state.hints} nextHintAt={state.nextHintAt} mask={state.mask} /><Feed feed={state.feed} players={state.players} /></>}
+      </div></div>
+    );
+  }
+
   const submit = (e) => {
     e.preventDefault();
     const w = text.trim();
     if (w) api.gameAction('guess', { word: w });
   };
 
+  const tools = isHost && (
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" className="gm-ok cx-btn-ghost !px-2 text-sm" disabled={!state.hintLeft} onClick={() => api.gameAction('hint', {})}>{state.hints.length >= 8 ? 'Offrir une lettre' : 'Offrir un mot proche'}</button>
+                <button type="button" className="gm-ok cx-btn-ghost !px-2 text-sm" onClick={() => api.gameAction('reveal', {})}>Révéler le mot</button>
+              </div>
+            );
   const found = !team && me?.found;
   const byPlayer = (id) => state.players.find((p) => p.id === id);
   const highlightIndex = feedback && (feedback.type === 'duplicate' || feedback.type === 'ok') ? feedback.index : null;
@@ -241,17 +262,11 @@ export default function CemantixGame() {
               <span aria-hidden="true">🌡️</span><span className="cx-title">Cémantix</span>
             </h2>
             <p className="text-xs text-slate-400 mt-1">
-              {team ? '🤝 En équipe' : '🏁 Course'} · mot n°{state.round}
+              {team ? 'Tous ensemble' : state.lineup ? 'En équipes' : 'Chacun pour soi'} · mot n°{state.round}
               {team ? ` · ${guesses.length} proposition${guesses.length > 1 ? 's' : ''}` : ''}
             </p>
           </div>
           {state.endsAt && <Countdown endsAt={state.endsAt} />}
-        </div>
-
-        <div className="space-y-3">
-          <PlayersPanel players={state.players} playerId={playerId} mode={state.mode} />
-          <OfferedWords hints={state.hints} nextHintAt={state.nextHintAt} />
-          <Feed feed={state.feed} players={state.players} />
         </div>
 
         <div>
@@ -264,14 +279,15 @@ export default function CemantixGame() {
                 <p className="text-sm text-slate-300">en {me.count} mot{me.count > 1 ? 's' : ''} · {['1er', '2e', '3e'][me.foundRank - 1] || `${me.foundRank}e`} — chut, les autres cherchent encore !</p>
               </motion.div>
             ) : (
-              <form onSubmit={submit} className="space-y-1.5">
+              <form ref={boxRef} onSubmit={submit} className="space-y-1.5" style={{ scrollMarginTop: '4.75rem' }}>
                 <div className="flex gap-2">
                   <input
                     ref={inputRef}
-                    autoFocus
+                    autoFocus={!room?.together}
                     value={text}
                     onChange={(e) => setText(e.target.value.slice(0, 40))}
                     placeholder="Propose un mot…"
+                    onFocus={() => setTimeout(() => boxRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 250)}
                     aria-label="Ton mot"
                     autoComplete="off"
                     autoCorrect="off"
@@ -280,7 +296,7 @@ export default function CemantixGame() {
                     enterKeyHint="send"
                     className="flex-1 min-w-0 rounded-2xl px-4 py-3 text-xl font-semibold bg-black/40 border-2 border-sky-400/40 focus:border-sky-300 outline-none text-white"
                   />
-                  <button className="cx-btn px-5" disabled={!text.trim()} aria-label="Envoyer le mot">➜</button>
+                  <button className="cx-btn px-5" disabled={!text.trim()} onMouseDown={(e) => e.preventDefault()}>Envoyer</button>
                 </div>
                 <p className="text-sm min-h-[1.25rem] px-1" role="status">
                   {feedback?.type === 'unknown' && <span className="text-rose-300">Je ne connais pas « {feedback.word} ».</span>}
@@ -289,6 +305,10 @@ export default function CemantixGame() {
                 </p>
               </form>
             )}
+
+            {priv.watching && tools}
+            <OfferedWords hints={state.hints} nextHintAt={state.nextHintAt} mask={state.mask} />
+            {!team && <Feed feed={state.feed} players={state.players} />}
 
             {last && (
               <div className="space-y-1">
@@ -299,24 +319,20 @@ export default function CemantixGame() {
 
             {sorted.length > 0 ? (
               <ul className="space-y-1">
-                {sorted.map((g) => (
+                {sorted.slice(0, 40).map((g) => (
                   <GuessRow key={g.index} g={g} highlight={g.index === highlightIndex && feedback?.type === 'duplicate'} byPlayer={team ? byPlayer(g.by) : null} />
                 ))}
               </ul>
             ) : (
               <p className="text-center text-slate-400 py-6 text-sm">
-                Propose un premier mot : plus il est proche du sens du mot secret, plus il fait chaud. 🌡️
+                Propose un premier mot : plus il est proche du sens du mot secret, plus il fait chaud.
               </p>
             )}
           </div>
 
-          <aside className="pt-2">
-            {isHost && (
-              <button type="button" className="text-xs text-slate-500 hover:text-rose-300 w-full text-right" style={{ minHeight: 0 }}
-                onClick={() => api.gameAction('reveal', {})}>
-                🏳️ Révéler le mot
-              </button>
-            )}
+          <aside className="pt-5 space-y-4">
+            <PlayersPanel players={state.players} playerId={playerId} mode={state.mode} />
+            {!priv.watching && tools}
           </aside>
         </div>
       </div>

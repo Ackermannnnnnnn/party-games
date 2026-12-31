@@ -1,7 +1,7 @@
 import { BaseGame } from '../../core/BaseGame.js';
 import { logger } from '../../utils/logger.js';
 import { oneOf } from '../kit/settings.js';
-import { getModel, lookup, nearest, randomSecret, similarity, wordAt } from './semantic.js';
+import { getModel, looseKey, lookup, nearest, randomSecret, similarity, wordAt } from './semantic.js';
 
 /**
  * Cémantix en multijoueur : trouver le mot secret en proposant des mots.
@@ -20,6 +20,7 @@ const DEFAULT_OPTIONS = { mode: 'course', durationMin: 0, hintMin: 0, stop: 'tou
 const DURATIONS = [0, 3, 5, 10, 15, 20, 30];
 const HINT_MINS = [0, 1, 2, 3, 5];                 // un mot proche offert toutes les N minutes
 const HINT_RANKS = [800, 500, 300, 150, 60, 25, 10, 5]; // de plus en plus près du secret
+const HINT_PLAIN = 1200;          // les mots les plus fréquents du français ne disent rien du mot secret
 const MAX_INPUT = 40;
 const FEED_SIZE = 6;
 const HOT_PROGRESS = 900;         // annoncé aux autres quand quelqu'un s'approche autant
@@ -30,7 +31,7 @@ export class CemantixGame extends BaseGame {
   static minPlayers = 1;
   static maxPlayers = 14;
   static teamsFor(o) { return o?.mode === 'equipe' ? null : { solo: true }; }
-  static masterActions = ['reveal', 'nextWord'];
+  static masterActions = ['reveal', 'nextWord', 'hint'];
   static live = ['hintMin', 'stop'];
 
   static getOptionsManifest() {
@@ -76,6 +77,7 @@ export class CemantixGame extends BaseGame {
     this.startedAt = 0;
     this.endsAt = null;
     this.hints = [];                // mots offerts : { word, temp, progress }
+    this.letters = 0;               // après les mots offerts : 1 = la longueur, 2 = la première lettre, 3 = les deux premières…
     this.nextHintAt = null;
     this.feedback = new Map();      // playerId -> dernier retour (mot inconnu, déjà proposé…)
   }
@@ -157,15 +159,30 @@ export class CemantixGame extends BaseGame {
   _armHint() {
     clearTimeout(this._hintTimer);
     this.nextHintAt = null;
-    if (!this.options.hintMin || this.hints.length >= HINT_RANKS.length) return;
+    if (!this.options.hintMin || !this._hintLeft()) return;
     this.nextHintAt = Date.now() + this.options.hintMin * 60_000;
     this._hintTimer = this.setTimer(this.options.hintMin * 60_000, () => this._hint());
   }
 
-  /** Offre à tout le monde un mot proche du secret, de plus en plus chaud. */
+  /** Il reste quelque chose à offrir : des mots, puis des lettres (jamais la dernière). */
+  _hintLeft() { return this.hints.length < HINT_RANKS.length || this.letters < wordAt(this.secret).length; }
+
+  /** Le mot à trous, une fois tous les mots proches offerts : « c h _ _ _ ». */
+  _mask() { return this.letters ? [...wordAt(this.secret)].map((c, i) => (i < this.letters - 1 || /[^\p{L}]/u.test(c) ? c : '_')) : null; }
+
+  /** Offre à tout le monde un mot proche du secret, de plus en plus chaud, puis des lettres : la partie finit toujours par aboutir. */
   _hint() {
-    if (this.phase !== PHASES.PLAYING) return;
-    const n = this.near[Math.min(HINT_RANKS[this.hints.length], this.near.length) - 1];
+    if (this.phase !== PHASES.PLAYING || !this._hintLeft()) return;
+    if (this.hints.length >= HINT_RANKS.length) {
+      this.letters += 1;
+      this._armHint();
+      this.room.broadcast('game:event', { type: 'hint', payload: { n: this.hints.length + this.letters } });
+      return this.room.emitGameState();
+    }
+    // autour du rang visé, le mot le plus courant, sans les passe-partout (« premier », « faire ») : « cendres » aide plus que « gargouille »
+    const rank = Math.min(HINT_RANKS[this.hints.length], this.near.length); const given = new Set(this.hints.map((h) => h.word));
+    const zone = this.near.slice(Math.max(0, Math.floor(rank * 0.8) - 1), Math.ceil(rank * 1.2)).filter((x) => x.index > HINT_PLAIN && wordAt(x.index).length > 3 && !given.has(wordAt(x.index)) && !looseKey(wordAt(x.index)).startsWith(looseKey(wordAt(this.secret)).slice(0, 4)));
+    const n = zone.length ? zone.reduce((a, b) => (b.index < a.index ? b : a)) : this.near[rank - 1];
     this.hints.push({ word: wordAt(n.index), ...this._score(n.index) });
     this._armHint();
     this.room.broadcast('game:event', { type: 'hint', payload: { n: this.hints.length } });
@@ -208,9 +225,10 @@ export class CemantixGame extends BaseGame {
 
   // ───────── Actions ─────────
   handleAction(playerId, type, payload) {
-    if (['reveal', 'nextWord', 'endGame'].includes(type)) {
+    if (['reveal', 'nextWord', 'endGame', 'hint'].includes(type)) {
       if (!this.room.canLead(playerId)) return this._error(playerId, 'NOT_HOST', "Seul le maître du jeu peut faire ça.");
       if (type === 'reveal') return this.phase === PHASES.PLAYING && this._reveal('HOST');
+      if (type === 'hint') return this._hint();
       if (type === 'nextWord') return this._startNewWord();
       this.cleanup();
       return this.room.endGame({ game: 'cemantix', rounds: this.round });
@@ -299,7 +317,7 @@ export class CemantixGame extends BaseGame {
       players: this._playersPublic(),
       feed: this.feed,
       options: this.options,
-      hints: this.hints, nextHintAt: this.nextHintAt,
+      hints: this.hints, nextHintAt: this.nextHintAt, mask: this.phase === PHASES.PLAYING ? this._mask() : null, hintLeft: this.phase === PHASES.PLAYING && this._hintLeft(),
     };
     if (this._isTeam()) base.guesses = [...this.teamGuesses.values()];
     if (this.phase === PHASES.REVEAL) {

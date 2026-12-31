@@ -282,3 +282,11 @@ test('BombParty réunis : on écrit et le dictionnaire vérifie, le maître du j
   const o = play('bombparty', 5, { watch: [0], opts: { check: 'maitre' } }); o.g.clearAllTimers(); o.g._startPlaying(); o.g.clearAllTimers(); assert.equal(o.g.options.oral, true);
   const c = o.g.holderId; o.g.turnStartedAt -= 5000; o.room.act(c, 'said'); assert.notEqual(o.g.holderId, c); o.room.act(o.g.holderId, 'refuse'); assert.notEqual(o.g.holderId, c); o.room.act(o.ids[0], 'refuse'); assert.equal(o.g.holderId, c); o.g.clearAllTimers();
 });
+
+test('Cémantix : mots offerts puis lettres, jamais le mot entier, et le maître du jeu peut aider', () => {
+  const { room, ids, g } = play('cemantix', 4, { watch: [0], opts: { mode: 'equipe', hintMin: 2 } }); const secret = g.getMasterState().gmInfo[0].text;
+  room.act(ids[1], 'hint'); assert.equal(g.hints.length, 0, 'un joueur ne s\'aide pas tout seul'); for (let k = 0; k < 8; k++) room.act(ids[0], 'hint');
+  assert.equal(new Set(g.hints.map((h) => h.word)).size, 8); assert.ok(!g.hints.some((h) => h.word === secret)); assert.equal(g.getPublicState().mask, null);
+  for (let k = 0; k < 40; k++) room.act(ids[0], 'hint'); const p = g.getPublicState(); assert.equal(p.mask.length, secret.length); assert.equal(p.mask.at(-1), '_'); assert.equal(p.hintLeft, false); assert.equal(p.nextHintAt, null); assert.ok(!('secret' in p));
+  room.act(ids[1], 'guess', { word: secret }); assert.equal(g.phase, 'REVEAL'); g.clearAllTimers();
+});
