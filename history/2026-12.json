@@ -1,5 +1,226 @@
 [
  {
+  "id": "2026-12-31-68768200",
+  "game": "imposter",
+  "label": "Jeu de l'imposteur",
+  "room": "BEYYB7",
+  "startedAt": 1798757869265,
+  "endedAt": 1798758371223,
+  "durationSec": 502,
+  "host": "Mo",
+  "players": [
+   {
+    "pseudo": "Mo",
+    "avatar": "walter"
+   },
+   {
+    "pseudo": "Leila",
+    "avatar": "photo:66c98c84aa53a7e2"
+   },
+   {
+    "pseudo": "Souli",
+    "avatar": "photo:a87212ff92881544"
+   },
+   {
+    "pseudo": "Chamsou",
+    "avatar": "photo:a147441419bb9071"
+   },
+   {
+    "pseudo": "Safae",
+    "avatar": "photo:96382b3e3f0fe95b"
+   },
+   {
+    "pseudo": "Mehdi",
+    "avatar": "photo:720b60d21841a9ee"
+   },
+   {
+    "pseudo": "Sanae",
+    "avatar": "photo:cfa6f75e104d30d4"
+   },
+   {
+    "pseudo": "Anto",
+    "avatar": "img:perso/capitan-america"
+   },
+   {
+    "pseudo": "Ness",
+    "avatar": "photo:422553e0fe6ee53d"
+   }
+  ],
+  "winner": "Mr White (Safae)",
+  "ranking": [
+   {
+    "rank": 1,
+    "pseudo": "Safae",
+    "avatar": "photo:96382b3e3f0fe95b",
+    "score": 4,
+    "detail": "Mr White",
+    "win": true
+   },
+   {
+    "rank": 2,
+    "pseudo": "Mo",
+    "avatar": "walter",
+    "score": 1,
+    "detail": "Civil",
+    "win": false
+   },
+   {
+    "rank": 3,
+    "pseudo": "Leila",
+    "avatar": "photo:66c98c84aa53a7e2",
+    "score": 1,
+    "detail": "Civil",
+    "win": false
+   },
+   {
+    "rank": 4,
+    "pseudo": "Chamsou",
+    "avatar": "photo:a147441419bb9071",
+    "score": 1,
+    "detail": "Civil",
+    "win": false
+   },
+   {
+    "rank": 5,
+    "pseudo": "Mehdi",
+    "avatar": "photo:720b60d21841a9ee",
+    "score": 1,
+    "detail": "Civil",
+    "win": false
+   },
+   {
+    "rank": 6,
+    "pseudo": "Sanae",
+    "avatar": "photo:cfa6f75e104d30d4",
+    "score": 1,
+    "detail": "Civil",
+    "win": false
+   },
+   {
+    "rank": 7,
+    "pseudo": "Ness",
+    "avatar": "photo:422553e0fe6ee53d",
+    "score": 1,
+    "detail": "Civil",
+    "win": false
+   },
+   {
+    "rank": 8,
+    "pseudo": "Souli",
+    "avatar": "photo:a87212ff92881544",
+    "score": 0,
+    "detail": "Imposteur",
+    "win": false
+   },
+   {
+    "rank": 9,
+    "pseudo": "Anto",
+    "avatar": "img:perso/capitan-america",
+    "score": 0,
+    "detail": "Civil",
+    "win": false
+   }
+  ],
+  "recap": {
+   "civilWord": "Tesla",
+   "imposterWord": "Porsche",
+   "theme": "🏷️ Marques",
+   "reason": "CIVIL_ELIMINATED",
+   "votes": {
+    "Mo": {
+     "imposter": "Souli",
+     "mrWhite": "Anto"
+    },
+    "Chamsou": {
+     "imposter": "Souli",
+     "mrWhite": "Anto"
+    },
+    "Mehdi": {
+     "imposter": "Souli",
+     "mrWhite": "Anto"
+    },
+    "Souli": {
+     "imposter": "Sanae",
+     "mrWhite": "Anto"
+    },
+    "Safae": {
+     "imposter": "Souli",
+     "mrWhite": "Ness"
+    },
+    "Anto": {
+     "imposter": "Leila",
+     "mrWhite": "Souli"
+    },
+    "Ness": {
+     "imposter": "Souli",
+     "mrWhite": "Anto"
+    },
+    "Sanae": {
+     "imposter": "Souli",
+     "mrWhite": "Anto"
+    },
+    "Leila": {
+     "imposter": "Souli",
+     "mrWhite": "Anto"
+    }
+   },
+   "clues": {
+    "Mehdi": [
+     "Trump",
+     "Toit"
+    ],
+    "Leila": [
+     "Avenir",
+     "Couleur"
+    ],
+    "Ness": [
+     "Mais achète hein",
+     "Minimaliste"
+    ],
+    "Safae": [
+     "Bolt",
+     "Moderne"
+    ],
+    "Anto": [
+     "Pompier",
+     "Leasing"
+    ],
+    "Chamsou": [
+     "Patience",
+     "Westland"
+    ],
+    "Mo": [
+     "Espace",
+     "Milliardaire"
+    ],
+    "Souli": [
+     "Spyder",
+     "918"
+    ],
+    "Sanae": [
+     "Future",
+     "Cuire"
+    ]
+   }
+  },
+  "options": {
+   "themes": [
+    "marques"
+   ],
+   "level": "mixte",
+   "imposterCount": 1,
+   "imposterKnows": false,
+   "voteDurationSec": 120,
+   "turnDurationSec": 0,
+   "mrWhiteEnabled": true,
+   "clueMode": "oral",
+   "showTheme": true,
+   "revealSec": 25,
+   "clueRounds": 0,
+   "tie": "imposteur"
+  }
+ },
+ {
   "id": "2026-12-31-8805c975",
   "game": "imposter",
   "label": "Jeu de l'imposteur",
