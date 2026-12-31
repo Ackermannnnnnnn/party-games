@@ -54,14 +54,16 @@ export const NOW = {
     if (p.phase === 'TIEBREAK' && p.mayorId === id) return you('Égalité : c\'est toi, le maire, qui tranches.');
     if (v.alive === false && p.phase !== 'GAME_OVER') return say('Tu n\'es plus en jeu : regarde, mais ne dis rien.');
     if (p.phase === 'NIGHT' && p.led) return p.step === 'LOVERS' ? say(v.lover ? 'Tu es amoureux. Garde le secret.' : 'Tu n\'es pas amoureux. Ne montre rien.') : LG_AWAKE[p.step]?.includes(v.role) ? ({ CUPIDON: v.cupidDone, GUARD: v.guardDone, WHITE_WOLF: v.wwDone, WITCH: v.witchDone, RAVEN: v.ravenDone, PIPER: v.piperDone }[p.step] ? say('C\'est noté. Referme les yeux.') : you('Ouvre les yeux, c\'est à toi.')) : say('Ferme les yeux. On t\'appelle si c\'est ton tour.');
+    if (p.phase === 'NIGHT' && p.options?.lead === 'silence' && !watching) return say('C\'est la nuit. Garde les yeux sur ton téléphone et touche l\'écran, sans parler.');
     if (p.phase === 'NIGHT') return watching ? say('C\'est la nuit. Les rôles appelés jouent en secret.') : say('C\'est la nuit. Si ton rôle est appelé, ton téléphone te le dit.');
     if (p.phase === 'MAYOR_ELECTION') return you('Élisez un maire : sa voix compte double en cas d\'égalité.');
     if (p.phase === 'DEBATE') return v.myVote ? say('Tu as voté. Tu peux encore changer d\'avis.') : you('Débattez : qui est un loup ? Puis vote pour éliminer quelqu\'un.');
     if (p.phase === 'RUNOFF') return you('Égalité ! On revote, seulement entre eux.');
     return null;
   },
-  telephone: ({ p, v }) => {
-    if (p.phase === 'ALBUM') return say('Regardez ce que chaque phrase est devenue.');
+  telephone: ({ p, v, watching }) => {
+    if (p.phase === 'ALBUM') return p.finished ? say('Tous les albums sont lus.') : v.canTurn || (watching && v.gm) ? lead('Lis à voix haute, puis montre la suite.') : say('Regardez ce que chaque phrase est devenue.');
+    if (watching) return null;
     if (v.done) return say('C\'est envoyé. On attend les autres.');
     return { WRITE: you('Écris une phrase bizarre : quelqu\'un devra la dessiner.'), DRAW: you('Dessine la phrase que tu as reçue, sans écrire de mots.'), GUESS: you('Écris ce que tu vois sur ce dessin.') }[p.phase] || null;
   },

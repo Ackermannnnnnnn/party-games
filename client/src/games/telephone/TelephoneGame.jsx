@@ -7,6 +7,7 @@ import '@fontsource/patrick-hand/400.css';
 import PhaseText from './PhaseText.jsx';
 import PhaseDraw from './PhaseDraw.jsx';
 import PhaseAlbum from './PhaseAlbum.jsx';
+import MasterDesk from './MasterDesk.jsx';
 
 const phaseComponents = {
   WRITE: PhaseText,
@@ -21,6 +22,7 @@ export default function TelephoneGame() {
   const step = gameState?.public?.step;
   const gameKey = gameState?.public?.gameKey;
   const isSpectator = !!gameState?.private?.spectator;
+  const isHostWatching = useGameStore((s) => !!s.gameState?.private?.watching && s.room?.hostId === s.playerId);
 
   // Petit signal sonore à chaque nouvelle étape (on attend souvent les autres sans regarder l'écran)
   useEffect(() => {
@@ -40,6 +42,9 @@ export default function TelephoneGame() {
   }, [gameKey]);
 
   if (!gameState) return null;
+
+  // Le maître du jeu qui regarde : son tableau de bord
+  if (isHostWatching && phase !== 'ALBUM') return <div className="gp-shell"><div className="gp-inner"><MasterDesk /></div></div>;
 
   // Arrivé en cours de partie : on ne joue pas les étapes, mais on regarde l'album avec les autres
   if (gameState.private?.screen && phase !== 'ALBUM') {

@@ -274,7 +274,7 @@ drivers.telephone = (g, x) => {
   const t = { WRITE: [12, 40], DRAW: [30, 75], GUESS: [8, 25] }[g.phase];
   for (const q of x.people) if (!q.gone && !q.locked && !p.doneIds.includes(q.id)) q.touch = x.now();
   const todo = here(g).filter((id) => p.requiredIds.includes(id) && !p.doneIds.includes(id));
-  return { live: true, busy: set(todo), acts: todo.map((id) => ({ pid: id, type: 's', t, key: `s${p.step}${id}`, run: (q) => (g.phase === 'DRAW' ? g.handleAction(q, 'submitDrawing', { step: p.step, strokes: [{ t: 's', c: '#000', w: 6, p: [10, 10, 50, 50, 90, 20] }] }) : g.handleAction(q, 'submitText', { step: p.step, text: 'un chat sur un vélo' })) })) };
+  return { live: true, busy: set(todo), acts: todo.map((id) => ({ pid: id, type: g.phase === 'DRAW' ? 'submitDrawing' : 'submitText', t, key: `s${p.step}${id}`, run: (q) => (g.phase === 'DRAW' ? g.handleAction(q, 'submitDrawing', { step: p.step, strokes: [{ t: 's', c: '#000', w: 6, p: [10, 10, 50, 50, 90, 20] }] }) : g.handleAction(q, 'submitText', { step: p.step, text: 'un chat sur un vélo' })) })) };
 };
 
 // ───────── Loup-Garou ─────────

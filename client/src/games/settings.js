@@ -216,10 +216,11 @@ export const SETTINGS = {
     ],
   },
   telephone: {
-    defaults: { writeSec: 60, drawSec: 90, guessSec: 45, tools: 'tout' },
+    defaults: { writeSec: 60, drawSec: 90, guessSec: 45, pages: 'maitre', tools: 'tout' },
     fields: [
       { k: 'drawSec', label: 'Temps pour dessiner', items: sec(45, 60, 90, 120, 180), live: true, own: true },
       { k: 'guessSec', label: 'Temps pour deviner', items: sec(30, 45, 60, 90), live: true, own: true },
+      { k: 'pages', label: 'Qui tourne les pages des albums', items: [['maitre', 'Le maître du jeu'], ['auteur', 'Celui qui a écrit la phrase'], ['tous', 'N\'importe qui']], live: true },
       TOOLS,
     ],
   },

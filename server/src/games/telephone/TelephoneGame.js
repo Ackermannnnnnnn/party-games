@@ -33,6 +33,7 @@ const DEFAULT_OPTIONS = {
   drawSec: 90,    // temps pour dessiner
   guessSec: 45,   // temps pour décrire un dessin
   turns: 0,       // nombre d'étapes ; 0 = automatique (autant que de joueurs)
+  pages: 'maitre', // qui tourne les pages des albums : 'maitre', 'auteur' (celui qui a écrit la phrase) ou 'tous'
   tools: 'tout',  // défis de dessin : une seule couleur, ou sans annuler ni effacer
 };
 
@@ -61,7 +62,7 @@ export class TelephoneGame extends BaseGame {
   static label = 'Gartic Phone';
   static minPlayers = 3;
   static maxPlayers = 12;
-  static live = ['writeSec', 'drawSec', 'guessSec', 'tools'];
+  static live = ['writeSec', 'drawSec', 'guessSec', 'tools', 'pages'];
 
   static getOptionsManifest() {
     return { defaults: DEFAULT_OPTIONS, limits: LIMITS };
@@ -99,6 +100,7 @@ export class TelephoneGame extends BaseGame {
     o.guessSec = clampInt(o.guessSec, LIMITS.guessSec, DEFAULT_OPTIONS.guessSec);
     const turns = parseInt(o.turns, 10);
     o.turns = turns > 0 ? clampInt(turns, LIMITS.turns, 0) : 0;
+    o.pages = oneOf(o.pages, ['maitre', 'auteur', 'tous'], 'maitre');
     o.tools = oneOf(o.tools, ['tout', 'mono', 'trait'], 'tout');
     return o;
   }
@@ -255,10 +257,21 @@ export class TelephoneGame extends BaseGame {
     this._checkAllDone();
   }
 
+  /** Qui peut tourner les pages de l'album ouvert. Le maître du jeu, toujours. */
+  _canTurn(id) {
+    const host = this.room.hostId;
+    if (id === host) return true;
+    if (!this.room.masterHere && !this._isConnected(host)) return this.room.canLead(id);
+    if (this.options.pages === 'tous') return !this.isSpectator(id);
+    return this.options.pages === 'auteur' && this.chains[this.albumIdx]?.ownerId === id;
+  }
+
   // ───────── Actions joueurs ─────────
   handleAction(playerId, type, payload) {
-    const hostOnly = ['forceNext', 'albumNext', 'albumGoto', 'restart', 'endGame'];
-    if (hostOnly.includes(type)) {
+    const hostOnly = ['forceNext', 'restart', 'endGame'];
+    if (type === 'albumNext' || type === 'albumGoto') {
+      if (!this._canTurn(playerId)) return undefined; // deux personnes ont touché : rien de grave
+    } else if (hostOnly.includes(type)) {
       if (!this.room.canLead(playerId)) return this._error(playerId, 'NOT_HOST', "Seul le maître du jeu peut faire ça.");
     } else if (this.isSpectator(playerId)) {
       return this._error(playerId, 'SPECTATOR', 'Tu es spectateur, attends la prochaine partie.');
@@ -415,12 +428,19 @@ export class TelephoneGame extends BaseGame {
     };
   }
 
+  /** Le maître du jeu qui regarde suit chacun : ce qu'il a à faire, et s'il a fini. */
+  getMasterState() {
+    if (this.phase === PHASES.ALBUM) return {};
+    const text = (id) => [...(this.chains[this._chainIndexFor(id)]?.entries || [])].reverse().find((e) => e.type === 'text')?.text;
+    return { desk: this.order.map((id) => ({ id, text: this.phase === PHASES.WRITE ? this.submissions.get(id) || null : text(id), sent: this.phase === PHASES.GUESS ? this.submissions.get(id) || null : null })) };
+  }
+
   getPrivateStateFor(playerId) {
     if (this.isSpectator(playerId)) {
       // Les spectateurs regardent l'album avec tout le monde, mais ne jouent pas les étapes
       return { spectator: true };
     }
-    if (this.phase === PHASES.ALBUM) return {};
+    if (this.phase === PHASES.ALBUM) return { canTurn: this._canTurn(playerId) };
 
     const data = { done: this.doneIds.has(playerId) };
     if (this.phase === PHASES.WRITE) {

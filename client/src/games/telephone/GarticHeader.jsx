@@ -47,22 +47,23 @@ export function RingTimer({ endsAt, durationSec, size = 64 }) {
 
 /** Suivi des étapes : ✍️ — 🎨 — 🔍 — 🎨 … */
 function StepTracker({ step, totalSteps }) {
+  const tight = totalSteps > 6; // au-delà, les étapes déborderaient d'un téléphone : on resserre
   return (
-    <ol className="flex items-center justify-center gap-1 sm:gap-1.5" aria-label={`Étape ${step + 1} sur ${totalSteps}`}>
+    <ol className={`flex items-center justify-center ${tight ? 'gap-0.5' : 'gap-1'} sm:gap-1.5`} aria-label={`Étape ${step + 1} sur ${totalSteps}`}>
       {Array.from({ length: totalSteps }, (_, i) => {
         const state = i < step ? 'done' : i === step ? 'current' : 'todo';
         return (
-          <li key={i} className="flex items-center gap-1 sm:gap-1.5">
+          <li key={i} className={`flex items-center ${tight ? 'gap-0.5' : 'gap-1'} sm:gap-1.5`}>
             {i > 0 && (
-              <span className={`h-0.5 w-3 sm:w-6 rounded-full ${i <= step ? 'bg-pink-300/70' : 'bg-white/10'}`} aria-hidden="true" />
+              <span className={`h-0.5 ${tight ? 'w-1' : 'w-3'} sm:w-6 rounded-full ${i <= step ? 'bg-pink-300/70' : 'bg-white/10'}`} aria-hidden="true" />
             )}
             <motion.span
-              className={`flex items-center justify-center rounded-full text-sm sm:text-base ${
+              className={`flex items-center justify-center rounded-full ${tight ? '' : 'text-sm'} sm:text-base ${
                 state === 'current'
                   ? 'w-9 h-9 sm:w-10 sm:h-10 bg-gradient-to-br from-pink-500 to-violet-500 shadow-lg shadow-pink-500/30'
                   : state === 'done'
-                    ? 'w-7 h-7 sm:w-8 sm:h-8 bg-white/15'
-                    : 'w-7 h-7 sm:w-8 sm:h-8 bg-white/5 opacity-50'
+                    ? `${tight ? 'w-5 h-5 text-[10px]' : 'w-7 h-7'} sm:w-8 sm:h-8 bg-white/15`
+                    : `${tight ? 'w-5 h-5 text-[10px]' : 'w-7 h-7'} sm:w-8 sm:h-8 bg-white/5 opacity-50`
               }`}
               animate={state === 'current' ? { scale: [1, 1.08, 1] } : { scale: 1 }}
               transition={state === 'current' ? { duration: 1.6, repeat: Infinity } : {}}

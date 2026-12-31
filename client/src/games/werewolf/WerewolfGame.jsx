@@ -47,7 +47,8 @@ export default function WerewolfGame() {
   // Mode Réunis : une seule voix (la télé si elle est là), et la nuit aucun bruit ne trahit personne
   const { tv, together, screens } = useGameStore((st) => ({ tv: st.tv, together: !!st.room?.together, screens: st.room?.screens || 0 }), shallow);
   const led = !!ctx?.s?.led; // quelqu'un lit à voix haute : l'appli se tait
-  const narratorOn = led ? false : tv ? true : screens > 0 ? false : narrator ?? !!ctx?.isHost;
+  const silent = ctx?.s?.options?.lead === 'silence';
+  const narratorOn = led || silent ? false : tv ? true : screens > 0 ? false : narrator ?? !!ctx?.isHost;
   const setNarrator = (v) => { setNarratorState(v); try { localStorage.setItem('lg-narrator', v ? '1' : '0'); } catch {} };
   const [flash, setFlash] = useState(0);
 
@@ -61,6 +62,7 @@ export default function WerewolfGame() {
   useEffect(() => {
     if (!s || lastKey.current === key) return;
     lastKey.current = key;
+    if (silent) return;
     if (narratorOn && lines.text) speak(lines.text);
     if (s.phase === 'NIGHT') play(STEP_SOUND[s.step] || 'ww_night');
     else if (s.phase === 'DEAL') play('reveal');
@@ -75,13 +77,14 @@ export default function WerewolfGame() {
   // « C'est ton tour » : petit carillon + vibration
   const wasMyTurn = useRef(false);
   useEffect(() => {
-    if (myTurn && !wasMyTurn.current && !(together && s?.phase === 'NIGHT')) { playTurnChime(); try { navigator.vibrate?.([120, 80, 120]); } catch {} }
+    if (myTurn && !wasMyTurn.current && !((together || silent) && s?.phase === 'NIGHT')) { if (!silent) playTurnChime(); try { navigator.vibrate?.([120, 80, 120]); } catch {} }
     wasMyTurn.current = myTurn;
   }, [myTurn]);
 
   // Coup de feu du chasseur
+  const silentRef = useRef(false); silentRef.current = silent;
   useEffect(() => {
-    const onEvent = (e) => { if (e?.type === 'hunterShot') { play('ww_hunter'); setFlash((f) => f + 1); } };
+    const onEvent = (e) => { if (e?.type === 'hunterShot') { if (!silentRef.current) play('ww_hunter'); setFlash((f) => f + 1); } };
     socket.on('game:event', onEvent);
     return () => socket.off('game:event', onEvent);
   }, []);
@@ -124,7 +127,7 @@ export default function WerewolfGame() {
       </header>
       <div className="flex items-center justify-end gap-2 mt-2">
         {phase !== 'GAME_OVER' && s.stepEndsAt && <TimerRing endsAt={s.stepEndsAt} k={key} />}
-        {!led && <NarratorToggle on={narratorOn} setOn={setNarrator} />}
+        {!led && !silent && <NarratorToggle on={narratorOn} setOn={setNarrator} />}
         {phase !== 'GAME_OVER' && <MyCard ctx={ctx} />}
       </div>
 

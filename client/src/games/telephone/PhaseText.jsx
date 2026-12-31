@@ -62,7 +62,7 @@ export default function PhaseText() {
       {done ? (
         <WaitingCard
           icon={isGuess ? '🔍' : '✍️'}
-          message={<>Tu as écrit <span className="gp-hand text-xl text-pink-200">« {text} »</span></>}
+          message={text && <>Tu as écrit <span className="gp-hand text-xl text-pink-200">« {text} »</span></>}
           onEdit={() => api.gameAction('edit', {})}
         />
       ) : (

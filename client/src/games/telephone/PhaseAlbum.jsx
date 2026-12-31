@@ -4,6 +4,7 @@ import { useGameStore } from '../../store/gameStore.js';
 import { api } from '../../hooks/useSocket.js';
 import Avatar from '../../components/Avatar.jsx';
 import DrawingView from './DrawingView.jsx';
+import TvAlbum from './TvAlbum.jsx';
 import { canLead } from '../../lib/lead.js';
 
 /**
@@ -11,11 +12,12 @@ import { canLead } from '../../lib/lead.js';
  * façon conversation. L'hôte tourne les pages, tout le monde voit la même chose.
  */
 export default function PhaseAlbum() {
-  const { gameState, room, playerId } = useGameStore();
+  const { gameState, room, playerId, tv } = useGameStore();
   const pub = gameState?.public || {};
   const entries = pub.entries || [];
   const albums = pub.albums || [];
   const isHost = canLead(room, playerId);
+  const turner = playerId !== '__tv__' && (playerId === room?.hostId || !!gameState?.private?.canTurn);
   const lastRef = useRef(null);
 
   const allShown = entries.length >= pub.total;
@@ -31,6 +33,7 @@ export default function PhaseAlbum() {
     return index === 0 ? 'a écrit' : 'a deviné';
   };
 
+  if (tv) return <TvAlbum pub={pub} />;
   return (
     <div className="space-y-6">
       {/* En-tête de l'album */}
@@ -54,7 +57,7 @@ export default function PhaseAlbum() {
                 : 'bg-white/5 border-white/10 text-slate-300'
             }`;
             const label = <>{a.done ? '✓ ' : ''}{a.owner.pseudo}</>;
-            return isHost ? (
+            return turner ? (
               <button
                 key={a.owner.id}
                 type="button"
@@ -79,6 +82,7 @@ export default function PhaseAlbum() {
           const right = index % 2 === 1;
           return (
             <motion.li
+              style={{ scrollMarginBottom: '6rem' }}
               key={`${pub.albumIdx}-${index}`}
               ref={isLast ? lastRef : null}
               initial={{ opacity: 0, y: 24, scale: 0.96 }}
@@ -107,7 +111,7 @@ export default function PhaseAlbum() {
                     Pas de dessin…
                   </p>
                 ) : (
-                  <div className={`gp-polaroid w-full ${right ? 'rotate-1' : '-rotate-1'}`}>
+                  <div className={`gp-polaroid w-full ${right ? 'rotate-1' : '-rotate-1'}`} style={{ maxWidth: '26rem' }}>
                     <DrawingView strokes={entry.strokes} animate={isLast} className="rounded" />
                   </div>
                 )}
@@ -119,37 +123,20 @@ export default function PhaseAlbum() {
 
       <p className="text-center text-xs text-slate-500">{entries.length} / {pub.total} pages</p>
 
-      {pub.finished && (
-        <motion.p
-          initial={{ opacity: 0, scale: 0.8 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className="text-center gp-title text-3xl"
-        >
-          🎉 Tous les albums ont été lus !
-        </motion.p>
-      )}
-
-      {/* Commandes */}
-      {isHost ? (
-        <div className="flex flex-col sm:flex-row justify-center gap-3">
-          {!(allShown && isLastAlbum) && (
-            <button className="gp-btn text-lg" onClick={() => api.gameAction('albumNext', {})}>
-              {allShown ? '📖 Album suivant' : '▶ Révéler la suite'}
-            </button>
-          )}
-          {pub.finished && (
-            <button className="gp-btn text-lg" onClick={() => api.gameAction('restart', {})}>
-              🔁 Nouvelle partie
-            </button>
-          )}
-          <button className="gp-btn-ghost" onClick={() => api.gameAction('endGame', {})}>
-            🏠 Retour au lobby
+      {/* La commande reste sous le pouce : les dessins défilent derrière */}
+      {turner && !(allShown && isLastAlbum) && (
+        <div className="sticky bottom-3 z-10 max-w-xl mx-auto">
+          <button type="button" className="gp-btn w-full text-lg" onClick={() => api.gameAction('albumNext', {})}>
+            {allShown ? `Album suivant : ${albums[pub.albumIdx + 1]?.owner.pseudo || ''}` : 'Montrer la suite'}
           </button>
         </div>
-      ) : (
-        <p className="text-center text-slate-400 italic text-sm">
-          {pub.finished ? "Tous les albums ont été lus. En attente du maître du jeu…" : "Le maître du jeu tourne les pages…"}
-        </p>
+      )}
+      {pub.finished && <p className="text-center gp-title text-3xl">Tous les albums sont lus !</p>}
+      {pub.finished && isHost && (
+        <div className="flex flex-col sm:flex-row justify-center gap-3">
+          <button type="button" className="gp-btn text-lg" onClick={() => api.gameAction('restart', {})}>Rejouer</button>
+          <button type="button" className="gp-btn-ghost" onClick={() => api.gameAction('endGame', {})}>Choisir un autre jeu</button>
+        </div>
       )}
     </div>
   );

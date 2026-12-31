@@ -259,3 +259,16 @@ test('Loup-Garou mené par le maître du jeu : rien ne s\'enchaîne seul, il voi
   room.players.get(ids[0]).connected = true; g.onHostChanged(); assert.ok(g.led && !g.stepEndsAt); t.mock.timers.tick(600000); assert.equal(g.step, 'WOLVES');
   room.act(seats[0], 'wolfVote', { targetId: seats[3] }); next(); assert.equal(g.phase, 'MORNING', 'la sorcière est morte, carte montrée : on ne l\'appelle plus');
 });
+
+test('Gartic Phone : les pages tournent par le maître du jeu, l\'auteur ou n\'importe qui, et le tableau du maître du jeu ne fuite pas', () => {
+  const run = (opts, watch) => {
+    const r = play('telephone', 5, { opts: { writeSec: 60, turns: 3, ...opts }, watch }); const { g, room } = r;
+    while (g.phase !== 'ALBUM') { for (const id of g.order) g.handleAction(id, g.phase === 'DRAW' ? 'submitDrawing' : 'submitText', { step: g.step, text: `t${g.step}`, strokes: [{ c: '#000000', w: 5, p: [1, 1, 9, 9] }] }); if (g.phase !== 'ALBUM') assert.equal(room._private(g.order[0])?.desk, undefined); }
+    const turn = (id) => { const n = g.shown; g.handleAction(id, 'albumNext'); return g.shown > n; }; return { ...r, turn, owner: g.chains[0].ownerId, other: g.order.find((id) => id !== g.chains[0].ownerId && id !== room.hostId) };
+  };
+  let x = run({ pages: 'maitre' }, [0]); assert.ok(!x.turn(x.owner) && !x.turn(x.other) && x.turn(x.ids[0]));
+  x = run({ pages: 'maitre' }); assert.ok(!x.turn(x.other) && x.turn(x.ids[0]), 'même quand il joue');
+  x = run({ pages: 'auteur' }, [0]); assert.ok(!x.turn(x.other) && x.turn(x.owner) && x.turn(x.ids[0])); assert.ok(x.g.getPrivateStateFor(x.owner).canTurn && !x.g.getPrivateStateFor(x.other).canTurn);
+  x = run({ pages: 'tous' }, [0]); assert.ok(x.turn(x.other) && x.turn(x.owner)); x.g.clearAllTimers();
+  const d = play('telephone', 5, { watch: [0] }); d.g.handleAction(d.g.order[0], 'submitText', { text: 'un chat' }); assert.equal(d.g.getMasterState().desk.find((l) => l.id === d.g.order[0]).text, 'un chat'); d.g.clearAllTimers();
+});

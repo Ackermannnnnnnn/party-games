@@ -98,7 +98,7 @@ export const GUIDES = {
     goal: 'Village : éliminer les loups. Loups : manger tout le village sans se faire repérer.',
     steps: some([
       ['Regarde ta carte', 'Ne la montre à personne. Touche-la pour relire ce que tu sais faire.'],
-      ['La nuit, tout le monde ferme les yeux', `${c.o.lead === 'maitre' ? 'Le maître du jeu' : 'L\'appli'} appelle les rôles un par un. Quand c'est à toi, ouvre les yeux et choisis sur ton téléphone. Les loups choisissent une victime.`],
+      c.o.lead === 'silence' ? ['La nuit, personne ne parle', 'Chacun garde les yeux sur son téléphone et touche l\'écran. Si c\'est ton tour, il te dit quoi faire. Personne ne voit qui joue vraiment. Les loups choisissent une victime.'] : ['La nuit, tout le monde ferme les yeux', `${c.o.lead === 'maitre' ? 'Le maître du jeu' : 'L\'appli'} appelle les rôles un par un. Quand c'est à toi, ouvre les yeux et choisis sur ton téléphone. Les loups choisissent une victime.`],
       ['Le matin, on découvre qui est mort', 'Les morts ne parlent plus.'],
       ['Le jour, on débat et on vote', 'Qui ment ? Celui qui a le plus de voix est éliminé et montre sa carte.'],
       c.o.lead === 'maitre' && ['Le maître du jeu ne joue pas', 'Son téléphone lui dit quoi lire, qui se réveille et ce que chacun a choisi. Il passe à la suite quand il veut.'],
@@ -168,14 +168,14 @@ export const GUIDES = {
     ex: 'Lettre M. Prénom : Moh. Pays : Maroc. Métier : maçon.',
   }),
 
-  telephone: () => ({
+  telephone: (c) => ({
     goal: 'Rire de ce que devient ta phrase. Personne ne gagne.',
     steps: [
       ['Écris une phrase', 'Drôle ou bizarre, comme « Un chat qui fait du ski ».'],
       ['Tout le monde passe au suivant', 'Tu reçois la phrase d\'un autre : dessine-la, sans écrire de mots.'],
       ['On passe encore', 'Tu reçois un dessin : écris ce que tu y vois.'],
       ['Et ainsi de suite', 'Phrase, dessin, phrase… jusqu\'à ce que chacun ait vu passer chaque album.'],
-      ['On regarde les albums ensemble', 'Étape par étape, on découvre où ça a dérapé.'],
+      ['On regarde les albums ensemble', `${{ auteur: 'Celui qui a écrit la phrase', tous: 'N\'importe qui' }[c.o.pages] || 'Le maître du jeu'} montre les pages une par une. On découvre où ça a dérapé.`],
     ],
     win: 'Il n\'y a pas de points.',
   }),

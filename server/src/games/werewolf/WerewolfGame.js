@@ -55,7 +55,7 @@ const DEFAULT_OPTIONS = {
   publicVotes: true,
   calm: false,        // première nuit sans victime
   guardSelf: true,    // le garde peut se protéger lui-même
-  lead: 'appli',      // qui mène : l'appli (voix et chrono), ou 'maitre' : le maître du jeu, qui regarde
+  lead: 'appli',      // qui mène : l'appli (voix et chrono), 'silence' : l'appli sans voix, ou 'maitre' : le maître du jeu, qui regarde
 };
 
 const STEP_ROLE = {
@@ -112,7 +112,7 @@ export class WerewolfGame extends BaseGame {
       publicVotes: o.publicVotes !== false,
       calm: o.calm === true,
       guardSelf: o.guardSelf !== false,
-      lead: o.lead === 'maitre' ? 'maitre' : 'appli',
+      lead: ['maitre', 'silence'].includes(o.lead) ? o.lead : 'appli',
     };
   }
 
@@ -954,7 +954,7 @@ export class WerewolfGame extends BaseGame {
       led: this.led,
       players,
       composition: this._composition(),
-      options: { ...this.options, lead: this.led ? 'maitre' : 'appli' },
+      options: { ...this.options, lead: this.led ? 'maitre' : this.options.lead === 'silence' ? 'silence' : 'appli' },
       mayorId: this.mayorId,
       powersLost: this.powersLost,
       raven: ['NIGHT', 'DEAL'].includes(this.phase) ? null : this.ravenTarget,

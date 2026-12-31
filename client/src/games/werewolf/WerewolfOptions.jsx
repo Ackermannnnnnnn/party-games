@@ -19,7 +19,8 @@ const DEFAULT_OPTS = {
 };
 const LEADS = [
   ['maitre', 'Le maître du jeu', 'Il ne joue pas. Son téléphone lui dit quoi lire, qui se réveille et ce que chacun a choisi. Il passe lui-même à la suite.'],
-  ['appli', 'L\'appli', 'Tout le monde joue. Une voix annonce chaque étape et tout s\'enchaîne avec un chrono.'],
+  ['appli', 'L\'appli, à voix haute', 'Tout le monde joue. Une voix annonce chaque étape et tout s\'enchaîne avec un chrono.'],
+  ['silence', 'L\'appli, en silence', 'Tout le monde joue, sans voix ni son. La nuit, chacun garde les yeux sur son téléphone et touche l\'écran : personne ne sait qui joue vraiment.'],
 ];
 const SPECIALS = ['voyante', 'sorciere', 'chasseur', 'garde', 'cupidon', 'petite_fille', 'ancien', 'idiot', 'renard', 'corbeau', 'montreur_ours', 'joueur_flute', 'loup_blanc'];
 const fmtDuration = (s) => (s < 60 ? `${s} s` : `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60}` : ''}`);
@@ -85,7 +86,7 @@ export default function WerewolfOptions({ playerCount, together, onStart }) {
       {/* Qui mène la partie */}
       <div>
         <p className="lg-title text-sm text-amber-100 mb-2">Qui mène la partie ?</p>
-        <div className="grid sm:grid-cols-2 gap-2">
+        <div className="grid sm:grid-cols-3 gap-2">
           {LEADS.map(([id, label, text]) => (
             <button key={id} type="button" disabled={!isHost} aria-pressed={o.lead === id} onClick={() => set('lead', id)} className={`text-left rounded-xl px-3 py-2.5 border transition ${o.lead === id ? 'bg-white/10 border-amber-300/80' : 'bg-black/25 border-white/10'}`}>
               <span className="block font-semibold">{label}</span><span className="block text-xs text-slate-300">{text}</span>

@@ -98,7 +98,7 @@ export function Night({ ctx }) {
   );
   if (!mine) {
     if (ghost) return <GhostNight ctx={ctx} />;
-    if (ctx.together && !s.led && alive && !priv.screen && !priv.spectator) return <Decoy ctx={ctx} />;
+    if ((ctx.together || s.options?.lead === 'silence') && !s.led && alive && !priv.screen && !priv.spectator) return <Decoy ctx={ctx} />;
     return <Sleep s={s} text={s.led && step === 'LOVERS' && alive ? 'Cupidon ne t\'a pas choisi' : undefined} />;
   }
   switch (step) {
