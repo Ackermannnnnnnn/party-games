@@ -10,7 +10,7 @@ const here = (g) => g.playerIds.filter((id) => g.room.players.get(id)?.connected
 const all = (g) => [...g.playerIds];
 const set = (a) => new Set(a);
 /** Qui peut faire avancer : l'hôte, ou tout le monde si le serveur l'accepte. */
-const lead = (g) => (typeof g.room.canLead === 'function' ? all(g).filter((id) => g.room.canLead(id)) : [g.room.hostId]);
+const lead = (g) => (typeof g.room.canLead === 'function' ? [...all(g), ...(g.gm ? [g.gm] : [])].filter((id) => g.room.canLead(id)) : [g.room.hostId]);
 const next = (g, type, t = [3, 7], key, payload) => ({ any: lead(g), type, t, kind: 'admin', key, payload });
 
 export const drivers = {};
@@ -150,15 +150,29 @@ drivers.imposter = (g, x) => {
     return { live: talking, busy: talking ? set(all(g)) : set([]), acts: talking ? [] : [{ any: [...new Set([id, ...lead(g)])], type: 'spoke', t: m.forget ? [5, 11] : [0.8, 2.5], kind: 'admin', key: `${k}!` }] };
   }
   if (g.phase === 'ROUND_END') return talk(g, 'startVote', [15, 40], `e${p.round}-${p.speakingRound}`);
-  if (g.phase === 'VOTE') return { live: true, busy: set(all(g)), acts: here(g).filter((id) => p.voterIds.includes(id) && !p.votedIds.includes(id)).map((id) => ({ pid: id, type: 'castVote', t: [5, 18], key: `v${p.round}${id}`, payload: { targetId: pick(p.voterIds.filter((q) => q !== id)) } })) };
+  if (g.phase === 'VOTE') return { live: true, busy: set(all(g)), acts: here(g).filter((id) => p.voterIds.includes(id) && !p.votedIds.includes(id)).map((id) => ({ pid: id, type: 'castVote', t: [5, 18], key: `v${p.round}${id}`, run: (q) => { const others = p.voterIds.filter((z) => z !== q); const guess = (real, no) => { const l = others.filter((z) => z !== no); return R() < 0.5 && l.includes(real) ? real : pick(l); }; const a = guess([...g.imposterIds][0], null); g.handleAction(q, 'castVote', { targetId: a, ...(g.mrWhiteActive ? { mrWhiteTargetId: guess(g.mrWhiteId, a) } : {}) }); } })) };
   if (g.phase === 'MR_WHITE_GUESS') return { live: true, acts: [{ pid: p.mrWhiteId, type: 'mrWhiteGuess', t: [8, 20], payload: { guess: 'x' } }] };
   if (g.phase === 'RESULTS') { if (p.round >= 3) return { over: true }; const r = talk(g, 'nextMatch', [10, 20], `f${p.round}`); if (m.f !== p.round) { m.f = p.round; e.manches += 1; } return r; }
   return {};
 };
 
 // ───────── Quiz · Petit Bac ─────────
-drivers.quiz = (g) => {
+drivers.quiz = (g, x) => {
   const p = g.getPublicState();
+  if (p.buzzer) {
+    const m = x.memo; const k = `${g.gameNo}-${g.currentIdx}`;
+    if (m.q !== k) { m.q = k; m.lost = R() < 0.2; }
+    if (g.phase === 'BUZZ') {
+      const can = here(g).filter((id) => !g.out.has(g.side(id))); const acts = [];
+      if (p.reading) acts.push({ ...next(g, 'read', [4, 9], `rd${k}`) });
+      if (!m.lost && can.length && !p.reading) acts.push({ any: can, type: 'buzz', t: [2, 12], key: `bz${k}-${g.buzzNo}` });
+      if (m.lost && !p.reading) acts.push(next(g, R() < 0.5 ? 'choices' : 'giveUp', [12, 25], `gu${k}`));
+      return { live: true, busy: set(all(g)), acts };
+    }
+    if (g.phase === 'ANSWER') { const j = [...all(g), ...(g.gm ? [g.gm] : [])].filter((id) => g.canJudge(id)); return { live: true, busy: set(all(g)), acts: [{ any: j, type: 'judge', t: [3, 8], kind: 'admin', key: `ju${k}-${g.buzzNo}`, run: (id) => g.handleAction(id, 'judge', { ok: R() < 0.6, no: g.buzzNo }) }] }; }
+    if (g.phase === 'REVEAL') return talk(g, 'next', [4, 9], `q${k}`);
+    return { live: g.phase !== 'PODIUM', busy: set(all(g)), over: g.phase === 'PODIUM' };
+  }
   if (g.phase === 'QUESTION') return { live: true, busy: set(all(g)), acts: here(g).filter((id) => p.expectedIds.includes(id) && !p.answeredIds.includes(id)).map((id) => ({ pid: id, type: 'answer', t: [4, 15], payload: { idx: Math.floor(R() * p.answers.length) }, key: `q${p.currentIdx}${id}` })) };
   if (g.phase === 'REVEAL' && !g.revealMs) return talk(g, 'next', [5, 12], `q${p.currentIdx}`); // on passe à la main
   return { live: g.phase !== 'PODIUM', busy: set(all(g)), over: g.phase === 'PODIUM' };

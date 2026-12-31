@@ -83,7 +83,7 @@ export default function GameOver({ ctx }) {
           <button type="button" className="lg-btn" onClick={() => api.gameAction('restart')}>🔁 Rejouer (mêmes réglages)</button>
           <button type="button" className="lg-btn lg-btn-ghost" onClick={() => api.gameAction('endGame')}>🏠 Retour au salon</button>
         </div>
-      ) : <p className="text-center text-sm text-slate-300 italic">L'hôte peut relancer une partie…</p>}
+      ) : <p className="text-center text-sm text-slate-300 italic">Le maître du jeu peut relancer une partie…</p>}
     </div>
   );
 }

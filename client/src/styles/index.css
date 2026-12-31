@@ -676,6 +676,11 @@ input::placeholder, textarea::placeholder { color: #6c6785; }
   -webkit-tap-highlight-color: transparent; user-select: none;
 }
 .bt-buzzer-label { font-family: 'Bebas Neue', Inter, sans-serif; font-size: 3rem; font-weight: 800; letter-spacing: 0.08em; line-height: 1; }
+.bz-big { width: min(68vw, 17rem); height: min(68vw, 17rem); touch-action: manipulation; }
+.bz-big[style*='--bz'] { background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--bz) 65%, white), var(--bz) 55%, color-mix(in srgb, var(--bz) 60%, black)); box-shadow: inset 0 -12px 0 rgba(0, 0, 0, 0.3), 0 0 0 10px color-mix(in srgb, var(--bz) 25%, transparent), 0 20px 40px -10px var(--bz); }
+.bz-big:disabled { opacity: 0.4; }
+.bz-big .bt-buzzer-label { font-size: 4.25rem; }
+:root { --bz-0: #e11d48; --bz-1: #0284c7; --bz-2: #059669; --bz-3: #d97706; --bz-4: #7c3aed; }
 .bt-buzzer:active { box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.3), 0 0 0 12px rgba(244, 63, 94, 0.35); }
 @media (prefers-reduced-motion: reduce) { .bt-spin, .bt-eq { animation: none; } }
 

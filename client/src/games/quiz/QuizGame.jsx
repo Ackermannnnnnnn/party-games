@@ -5,6 +5,7 @@ import { useSounds, playSuccess, playFail } from '../../hooks/useSounds.js';
 import PhaseQuestion from './PhaseQuestion.jsx';
 import PhaseReveal from './PhaseReveal.jsx';
 import PhasePodium from './PhasePodium.jsx';
+import Buzzer from './Buzzer.jsx';
 
 export const SHAPES = ['▲', '◆', '●', '■'];
 export const DIFF = { 1: { label: 'Facile', color: 'text-emerald-300' }, 2: { label: 'Moyen', color: 'text-amber-300' }, 3: { label: 'Difficile', color: 'text-orange-400' }, 4: { label: 'Extrême', color: 'text-rose-400' } };
@@ -41,7 +42,7 @@ function Countdown({ endsAt }) {
           {n > 0 ? n : 'GO !'}
         </motion.span>
       </AnimatePresence>
-      <p className="text-slate-300">{p.options?.hardcoreMode ? '⌨️ Réponse libre : tape la réponse' : 'Touche la bonne réponse le plus vite possible'}{p.options?.battleRoyaleMode ? ' · ⚔️ une erreur et tu es éliminé !' : ''}</p>
+      <p className="text-slate-300">{p.buzzer ? 'La première équipe qui buzze répond à voix haute' : p.options?.hardcoreMode ? '⌨️ Réponse libre : tape la réponse' : 'Touche la bonne réponse le plus vite possible'}{p.options?.battleRoyaleMode ? ' · ⚔️ une erreur et tu es éliminé !' : ''}</p>
     </div>
   );
 }
@@ -56,7 +57,7 @@ export default function QuizGame() {
 
   // Son à la révélation : bonne ou mauvaise réponse
   useEffect(() => {
-    if (phase !== 'REVEAL' || !p?.reveal) return;
+    if (phase !== 'REVEAL' || !p?.reveal || p.buzzer) return;
     const key = `${p.gameNo}-${p.reveal.index}`;
     if (lastRevealKey.current === key) return;
     lastRevealKey.current = key;
@@ -68,6 +69,7 @@ export default function QuizGame() {
   if (!p) return null;
   let content = null;
   if (phase === 'COUNTDOWN') content = <Countdown endsAt={p.phaseEndsAt} />;
+  else if (p.buzzer && phase !== 'PODIUM') content = <Buzzer />;
   else if (phase === 'QUESTION') content = <PhaseQuestion />;
   else if (phase === 'REVEAL') content = <PhaseReveal />;
   else if (phase === 'PODIUM') content = <PhasePodium />;

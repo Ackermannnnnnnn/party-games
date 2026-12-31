@@ -139,7 +139,7 @@ export function PartyBoard({ party, isHost }) {
       <Ranking ranking={party.ranking} />
       {step.status === 'done' && (isHost
         ? <button type="button" className="btn btn-token w-full" onClick={() => api.nextParty()}>{last ? 'Voir le podium de la soirée' : 'Jeu suivant'}</button>
-        : <p className="text-center text-sm text-slate-400">L'hôte lance le jeu suivant…</p>)}
+        : <p className="text-center text-sm text-slate-400">Le maître du jeu lance le jeu suivant…</p>)}
     </section>
   );
 }
@@ -160,7 +160,7 @@ export function PartyBar({ party, isHost, me }) {
       </p>
       {isHost
         ? <button type="button" className="btn btn-token text-sm !px-4 !py-2 !min-h-0" onClick={() => api.nextParty()}>{last ? 'Podium de la soirée' : `Jeu suivant : ${getGame(party.steps[party.index + 1].gameId)?.label}`}</button>
-        : <p className="text-xs text-slate-400">L'hôte lance la suite</p>}
+        : <p className="text-xs text-slate-400">Le maître du jeu lance la suite</p>}
     </motion.div>
   );
 }

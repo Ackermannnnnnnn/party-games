@@ -6,22 +6,33 @@
  */
 const you = (t) => ({ t, me: true });
 const say = (t) => ({ t, me: false });
+/** Une tâche que le maître du jeu fait aussi quand il ne joue pas. */
+const lead = (t) => ({ t, me: true, gm: true });
 const count = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
 const RANK = { K: 'Rois', Q: 'Dames', A: 'As' };
+const TEAM_FR = ['rouge', 'bleue', 'verte', 'jaune', 'violette'];
 const TEAM = { red: 'rouge', blue: 'bleue' };
 
 export const NOW = {
-  imposter: ({ p, v, id, name, together }) => {
+  imposter: ({ p, v, id, name, together, watching }) => {
     const oral = together || p.options?.clueMode === 'oral';
-    if (p.phase === 'REVEAL') return p.readyIds?.includes(id) ? say('Mot lu. On attend les autres.') : you('Lis ton mot en secret. Ne le montre à personne.');
-    if (p.phase === 'DESCRIBE') return p.currentSpeakerId === id ? you(`Donne un indice d'un seul mot${oral ? ', à voix haute' : ''}. Pas trop clair, pas trop flou.`) : say(`${name(p.currentSpeakerId)} donne son indice. Colle-t-il à ton mot ?`);
+    if (p.phase === 'REVEAL') return watching ? say('Chacun lit son mot en secret.') : p.readyIds?.includes(id) ? say('Mot lu. On attend les autres.') : you('Lis ton mot en secret. Ne le montre à personne.');
+    if (p.phase === 'DESCRIBE') return p.currentSpeakerId === id ? you(`Donne un indice d'un seul mot${oral ? ', à voix haute' : ''}. Pas trop clair, pas trop flou.`) : say(watching ? `${name(p.currentSpeakerId)} donne son indice.` : `${name(p.currentSpeakerId)} donne son indice. Colle-t-il à ton mot ?`);
     if (p.phase === 'ROUND_END') return say('Tout le monde a parlé. Encore un tour d\'indices, ou on vote ?');
-    if (p.phase === 'VOTE') return v.myVote ? say('Vote enregistré. On attend les autres.') : you('Vote pour celui qui a un mot différent, selon toi.');
+    if (p.phase === 'VOTE') return v.myVote ? say('Vote enregistré. On attend les autres.') : watching ? say('Les joueurs votent en secret.') : you(p.options?.mrWhiteEnabled ? 'Désigne l\'imposteur, et aussi Mr White.' : 'Vote pour celui qui a un mot différent, selon toi.');
     if (p.phase === 'MR_WHITE_GUESS') return v.isMrWhite ? you('Tu es démasqué ! Devine le mot des autres pour gagner quand même.') : say('Mr White est démasqué. Il peut encore gagner s\'il devine le mot.');
     return null;
   },
-  quiz: ({ p, id }) => {
+  quiz: ({ p, v, id, name, tv, watching }) => {
     if (p.phase === 'COUNTDOWN') return say('La première question arrive.');
+    if (p.buzzer) {
+      if (tv) return null;
+      const who = p.buzz ? (p.lineup?.n ? `L'équipe ${TEAM_FR[p.buzz.side]}` : name(p.buzz.by)) : null;
+      if (v.ask) return p.phase === 'ANSWER' ? lead(`${who} a buzzé. Sa réponse est-elle juste ?`) : p.reading ? lead('Lis la question à voix haute, puis lance le chrono.') : say('On attend un buzz.');
+      if (p.phase === 'BUZZ') return watching ? say('Le premier qui buzze répond.') : v.locked ? say('Raté pour cette question. Les autres peuvent encore buzzer.') : you('Tu sais ? Buzze !');
+      if (p.phase === 'ANSWER') return p.buzz.by === id ? you('Réponds à voix haute, vite !') : v.judge ? you('Sa réponse est-elle juste ?') : say(`${who} a buzzé.`);
+      return null;
+    }
     if (p.phase !== 'QUESTION') return null;
     if (p.eliminatedIds?.includes(id)) return say('Tu es éliminé. Regarde qui tiendra le plus longtemps.');
     return p.answeredIds?.includes(id) ? say('Réponse envoyée. On attend les autres.') : you(p.options?.hardcoreMode ? 'Écris la réponse, le plus vite possible.' : 'Choisis la bonne réponse, le plus vite possible.');
@@ -97,7 +108,7 @@ export const NOW = {
   quisuisje: ({ p, v, id, name, tv }) => {
     const x = p.turn === null || p.turn === undefined ? null : p.teams?.[p.turn]; const guess = v.guess ?? null;
     const oral = p.options?.oral; const me = guess === null ? null : p.teams[guess];
-    if (p.phase === 'PREP') return v.picks?.length ? you(v.picks.length > 1 ? 'Choisis la carte de chacun.' : `Choisis la carte de ${name(p.teams[v.picks[0]].guesserId)}. Garde-la secrète.`) : say('On choisit les cartes.');
+    if (p.phase === 'PREP') return v.picks?.length ? lead(v.picks.length > 1 ? 'Choisis la carte de chacun.' : `Choisis la carte de ${name(p.teams[v.picks[0]].guesserId)}. Garde-la secrète.`) : say('On choisit les cartes.');
     if (p.phase === 'READY') {
       if (x.guesserId === id) return you('C\'est à toi de deviner. Lance le chrono quand tu es prêt.');
       if (tv) return null;
@@ -121,7 +132,7 @@ export const NOW = {
       if (p.actorId === id) return you('Fais deviner la carte à ton équipe.');
       const team = p.players?.find((x) => x.id === id)?.team;
       if (team === p.turnTeam) return you('Devine ! Crie tout ce qui te passe par la tête.');
-      return v.judge ? you('Ne dis rien. Touche « Trouvé » dès que son équipe dit le mot.') : say(`${name(p.actorId)} fait deviner son équipe.`);
+      return v.judge ? lead('Ne dis rien. Touche « Trouvé » dès que son équipe dit le mot.') : say(`${name(p.actorId)} fait deviner son équipe.`);
     }
     if (p.phase === 'ROUND_END') return say('Manche finie. La règle change à la suivante.');
     return null;
@@ -167,6 +178,6 @@ export function nowOf(gameId, x) {
   if (!f || !x.p?.phase) return null;
   try {
     const r = f(x);
-    return r && x.watching && r.me ? null : r; // un spectateur n'a rien à faire
+    return r && x.watching && r.me && !(r.gm && x.v?.gm) ? null : r; // un spectateur n'a rien à faire, sauf ce qui revient au maître du jeu
   } catch { return null; }
 }

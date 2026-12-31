@@ -209,7 +209,7 @@ export class CemantixGame extends BaseGame {
   // ───────── Actions ─────────
   handleAction(playerId, type, payload) {
     if (['reveal', 'nextWord', 'endGame'].includes(type)) {
-      if (!this.room.canLead(playerId)) return this._error(playerId, 'NOT_HOST', "Seul l'hôte peut faire ça.");
+      if (!this.room.canLead(playerId)) return this._error(playerId, 'NOT_HOST', "Seul le maître du jeu peut faire ça.");
       if (type === 'reveal') return this.phase === PHASES.PLAYING && this._reveal('HOST');
       if (type === 'nextWord') return this._startNewWord();
       this.cleanup();

@@ -143,7 +143,7 @@ export default function WerewolfOptions({ playerCount, together, onStart }) {
       </div>
 
       <p className="text-[11px] text-slate-400 leading-snug">
-        🗣️ L'appli fait le meneur de jeu : un narrateur vocal annonce chaque étape sur le téléphone de l'hôte (activable sur chaque appareil avec 🤐/🗣️).
+        🗣️ L'appli fait le meneur de jeu : un narrateur vocal annonce chaque étape sur le téléphone du maître du jeu (activable sur chaque appareil avec 🤐/🗣️).
         Jouez dans la même pièce ou en vocal : la nuit, chacun garde les yeux sur son écran… ou fermés !
       </p>
 

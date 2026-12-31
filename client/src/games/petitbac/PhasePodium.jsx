@@ -129,7 +129,7 @@ export default function PhasePodium() {
                 🔄 Retour au lobby (mêmes joueurs)
               </button>
             ) : (
-              <p className="text-slate-400 italic text-sm self-center">En attente de l'hôte…</p>
+              <p className="text-slate-400 italic text-sm self-center">En attente du maître du jeu…</p>
             )}
           </div>
         </motion.div>

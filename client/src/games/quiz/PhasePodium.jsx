@@ -201,7 +201,7 @@ export default function PhasePodium() {
                 </button>
               </>
             ) : (
-              <p className="text-slate-400 italic text-sm self-center">En attente de l'hôte…</p>
+              <p className="text-slate-400 italic text-sm self-center">En attente du maître du jeu…</p>
             )}
           </motion.div>
         </>
@@ -228,9 +228,10 @@ export default function PhasePodium() {
                   <p className="text-sm">
                     {!my.answered && <span className="text-slate-400 italic">⏰ Pas répondu</span>}
                     {my.answered && my.correct && (
-                      <span className="text-emerald-300">✓ Bonne réponse (+{my.points} pts)</span>
+                      <span className="text-emerald-300">✓ Bonne réponse (+{my.points} {my.points > 1 ? 'pts' : 'pt'})</span>
                     )}
-                    {my.answered && !my.correct && (
+                    {p.buzzer && my.answered && !my.correct && <span className="text-rose-300">✗ Buzz raté</span>}
+                    {!p.buzzer && my.answered && !my.correct && (
                       <span className="text-rose-300">
                         ✗ Tu as répondu :{' '}
                         <strong>

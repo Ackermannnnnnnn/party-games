@@ -103,7 +103,7 @@ export default function PhaseScoring() {
         </div>
       )}
       {!isHost && (
-        <p className="text-center text-slate-400 italic text-sm">En attente de l'hôte…</p>
+        <p className="text-center text-slate-400 italic text-sm">En attente du maître du jeu…</p>
       )}
     </div>
   );

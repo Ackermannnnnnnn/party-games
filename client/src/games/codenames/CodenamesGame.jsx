@@ -126,7 +126,7 @@ function TeamsPhase({ state, playerId, isHost }) {
           </button>
         </div>
       ) : (
-        <p className="text-center text-slate-400 italic text-sm">L'hôte lance la partie quand les équipes sont prêtes.</p>
+        <p className="text-center text-slate-400 italic text-sm">Le maître du jeu lance la partie quand les équipes sont prêtes.</p>
       )}
       {!state.teamsReady && (
         <p className="text-center text-xs text-amber-300">{state.coop ? 'Il faut un maître-espion et au moins une personne pour deviner.' : 'Il faut un maître-espion et au moins un agent dans chaque équipe.'}</p>
@@ -402,7 +402,7 @@ export default function CodenamesGame() {
                 <button className="btn btn-ghost" onClick={() => api.gameAction('endGame', {})}>🏠 Lobby</button>
               </div>
             ) : (
-              <p className="text-center text-slate-400 italic text-sm">En attente de l'hôte…</p>
+              <p className="text-center text-slate-400 italic text-sm">En attente du maître du jeu…</p>
             ))}
 
             {isHost && state.phase === 'PLAYING' && (

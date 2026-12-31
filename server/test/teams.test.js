@@ -173,3 +173,49 @@ test('Liar\'s Bar : le poseur part alors que le suivant, sans cartes, devait le 
   assert.ok(g.alive.has(c) && ids.length === 4);
   g.cleanup();
 });
+
+test('Maître du jeu qui anime : lui seul passe ou arrête, et un adversaire ne lance jamais le chrono d\'une autre équipe', () => {
+  const { room, g, ids } = play('quisuisje', 5, { plan: 2, watch: [0] });
+  assert.equal(room.canLead(ids[0]), true); assert.equal(room.canLead(ids[1]), false);
+  assert.equal(g.phase, 'READY'); const foe = ids.slice(1).find((id) => !g.teams[g.turn].ids.includes(id));
+  room.act(foe, 'go'); assert.equal(g.phase, 'READY');
+  room.act(g.teams[g.turn].ids[0], 'go'); assert.equal(g.phase, 'PLAY');
+  room.players.get(ids[0]).connected = false; assert.equal(room.canLead(ids[1]), true); // il a perdu sa connexion : la partie ne reste pas bloquée
+  g.cleanup();
+});
+
+test('Imposteur avec Mr White : seul celui qui s\'en sort gagne, et le maître du jeu note les indices', () => {
+  const { room, g, ids } = play('imposter', 6, { watch: [0], opts: { mrWhiteEnabled: true, clueMode: 'oral', clueRounds: 1 } });
+  for (const id of g.speakingOrder) room.act(id, 'ready'); g._startSpeakingRound();
+  const first = g.speakingOrder[0]; g._phaseAt = 0; room.act(ids[0], 'spoke', { text: ' Broche ' });
+  assert.deepEqual(g.descriptions.get(first), ['Broche']);
+  g._startVotePhase(); const imp = [...g.imposterIds][0]; const mw = g.mrWhiteId; const civ = g.speakingOrder.filter((id) => id !== imp && id !== mw);
+  for (const id of g.speakingOrder) room.act(id, 'castVote', { targetId: id === imp ? civ[0] : imp, mrWhiteTargetId: civ[id === civ[0] ? 1 : id === civ[1] || id === imp ? 2 : 0] });
+  const r = g.lastResult; assert.equal(r.winner, 'imposter');
+  if (!g.eliminatedIds.has(mw)) { assert.equal(r.points[imp], 0); assert.ok(r.points[mw] > 0); }
+  g.cleanup();
+});
+
+test('Quiz buzzer : le maître du jeu lit et juge, un buzz par équipe, faux passe la main, erreur d\'arbitrage corrigée', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_700_000_000_000 });
+  const { room, g, ids } = play('quiz', 7, { plan: 3, opts: { buzzer: true, difficulty: 'medium', nbQuestions: 5, buzzMalus: 1 } });
+  assert.ok(room.watchers.has(ids[0]), 'l\'hôte est mis maître du jeu'); assert.equal(g.master, ids[0]);
+  t.mock.timers.tick(3600); assert.equal(g.phase, 'BUZZ');
+  assert.equal(room._public().question, null); assert.ok(room._private(ids[0]).ask.question); assert.equal(room._private(ids[1]).ask, undefined);
+  const [r, b, v] = [0, 1, 2].map((k) => ids.slice(1).filter((id) => g.teamOf(id) === k)); const J = (ok) => room.act(ids[0], 'judge', { ok, no: g.buzzNo });
+  t.mock.timers.tick(60_000); assert.equal(g.phase, 'BUZZ'); // tant qu'il lit, pas de chrono
+  room.act(ids[0], 'read'); t.mock.timers.tick(5000);
+  room.act(r[0], 'buzz'); room.act(b[0], 'buzz'); assert.equal(g.buzz.by, r[0]);
+  room.act(b[0], 'judge', { ok: true, no: g.buzzNo }); assert.equal(g.phase, 'ANSWER', 'un joueur ne juge pas quand il y a un maître du jeu');
+  J(false); assert.equal(g.phase, 'BUZZ'); room.act(r[1], 'buzz'); assert.equal(g.phase, 'BUZZ', 'toute l\'équipe est hors jeu');
+  room.act(b[1], 'buzz'); J(true); assert.equal(g.phase, 'REVEAL'); assert.equal(g.scores.get(b[1]), 2);
+  assert.deepEqual(g.teamBoard().map((x) => x.score), [0, 2, 0]);
+  room.act(ids[1], 'award', { side: 2 }); assert.equal(g.scores.get(b[1]), 2); // réservé au maître du jeu
+  room.act(ids[0], 'award', { side: 2 }); assert.deepEqual(g.teamBoard().map((x) => x.score), [0, 0, 2]);
+  t.mock.timers.tick(5000); room.act(ids[0], 'next'); room.act(ids[0], 'choices'); assert.equal(room._public().answers.length, 4); assert.equal(g.worth(), 1);
+  room.act(ids[0], 'read'); t.mock.timers.tick(20_100); assert.equal(g.phase, 'REVEAL'); assert.equal(g.lastReveal.by, null);
+  t.mock.timers.tick(5000); room.act(ids[0], 'next'); // plus de maître du jeu : la question s'affiche, les adversaires jugent
+  room.setWatching(ids[0], false); assert.equal(g.master, null); assert.ok(room._public().question); assert.ok(g.phaseEndsAt);
+  room.act(v[0], 'buzz'); assert.equal(g.canJudge(v[1]), false); assert.ok(room._private(r[0]).answer); room.act(r[0], 'judge', { ok: true, no: g.buzzNo }); assert.equal(g.phase, 'REVEAL');
+  room.gameInstance.cleanup(); room.endGame({}); room.openBriefing(GAMES.quiz, { buzzer: true }); assert.ok(room.watchers.has(ids[0])); room.openBriefing(GAMES.bluff, {}); assert.ok(!room.watchers.has(ids[0]), 'il rejoue au jeu suivant');
+});

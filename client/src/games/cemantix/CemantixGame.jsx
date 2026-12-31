@@ -107,7 +107,7 @@ function Feed({ feed, players }) {
 function Reveal({ state, playerId, isHost }) {
   const ranking = [...state.players].sort((a, b) =>
     (a.foundRank ?? 99) - (b.foundRank ?? 99) || (b.bestTemp ?? -99) - (a.bestTemp ?? -99));
-  const reasons = { ALL_FOUND: 'Tout le monde a trouvé !', FOUND: "L'équipe a trouvé !", FIRST: 'Premier arrivé !', TIME: 'Temps écoulé.', HOST: "L'hôte a révélé le mot." };
+  const reasons = { ALL_FOUND: 'Tout le monde a trouvé !', FOUND: "L'équipe a trouvé !", FIRST: 'Premier arrivé !', TIME: 'Temps écoulé.', HOST: "Le maître du jeu a révélé le mot." };
   return (
     <div className="space-y-6 text-center">
       <div className="space-y-2">
@@ -152,7 +152,7 @@ function Reveal({ state, playerId, isHost }) {
           <button className="cx-btn-ghost" onClick={() => api.gameAction('endGame', {})}>🏠 Retour au lobby</button>
         </div>
       ) : (
-        <p className="text-slate-400 italic text-sm">En attente de l'hôte…</p>
+        <p className="text-slate-400 italic text-sm">En attente du maître du jeu…</p>
       )}
     </div>
   );

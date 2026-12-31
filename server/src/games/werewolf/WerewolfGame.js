@@ -1034,7 +1034,7 @@ export class WerewolfGame extends BaseGame {
     return d;
   }
 
-  _notHost(playerId) { return this._error(playerId, 'NOT_HOST', "Seul l'hôte peut faire ça."); }
+  _notHost(playerId) { return this._error(playerId, 'NOT_HOST', "Seul le maître du jeu peut faire ça."); }
   _error(playerId, code, message) {
     this.room.emitToPlayer(playerId, 'error', { code, message: message || code });
   }

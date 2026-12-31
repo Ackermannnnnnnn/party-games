@@ -96,7 +96,7 @@ function Reveal({ p, playerId, person, isHost, tv }) {
       </ul>
       {p.gains[playerId] ? <p className="text-center text-xl font-semibold text-emerald-300">+{p.gains[playerId]} pour toi</p> : null}
       <Ranking rows={p.ranking.slice(0, tv ? 5 : 20)} playerId={playerId} />
-      {isHost ? <button type="button" className="btn btn-token w-full" onClick={() => act('next')}>{p.round >= p.rounds ? 'Voir le classement' : 'Question suivante'}</button> : !tv && <p className="text-center text-sm text-slate-400">L'hôte lance la suite.</p>}
+      {isHost ? <button type="button" className="btn btn-token w-full" onClick={() => act('next')}>{p.round >= p.rounds ? 'Voir le classement' : 'Question suivante'}</button> : !tv && <p className="text-center text-sm text-slate-400">Le maître du jeu lance la suite.</p>}
     </>
   );
 }

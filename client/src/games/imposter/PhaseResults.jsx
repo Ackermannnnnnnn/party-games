@@ -13,18 +13,18 @@ const ROLES = {
 
 const REASONS = {
   ALL_FOUND:        'Le vote a visé juste.',
-  TIE:              "Égalité au vote : les imposteurs s'en sortent.",
-  NO_VOTE:          "Personne n'a été éliminé : les imposteurs s'en sortent.",
+  TIE:              "Égalité au vote : personne n'est démasqué.",
+  NO_VOTE:          "Personne n'a été démasqué.",
   CIVIL_ELIMINATED: 'Un civil a été éliminé à tort.',
   PARTIAL:          "Tous les coupables n'ont pas été démasqués.",
   MR_WHITE_GUESSED: 'Éliminé, il a quand même trouvé le mot des civils.',
 };
 
 /** Est-ce que le joueur ayant ce rôle fait partie des gagnants ? */
-function hasWon(role, winner) {
+function hasWon(role, winner, out) {
   if (winner === 'civils')   return role === 'civil';
   if (winner === 'mr_white') return role === 'mr_white';
-  if (winner === 'imposter') return role === 'imposter' || role === 'mr_white';
+  if (winner === 'imposter') return (role === 'imposter' || role === 'mr_white') && !out; // démasqué : perdu
   return false;
 }
 
@@ -38,13 +38,16 @@ export default function PhaseResults() {
   const roles = r.roles || [];
   const byId = (id) => roles.find((x) => x.id === id);
   const name = (id) => byId(id)?.pseudo || '?';
-  const badCount = roles.filter((x) => x.role !== 'civil').length;
+  const bad = roles.filter((x) => x.role !== 'civil');
+  const free = bad.filter((x) => !x.eliminated); const caught = bad.filter((x) => x.eliminated); // qui s'en sort, qui est démasqué
+  const who = (x) => `${x.pseudo}${x.role === 'mr_white' ? ' (Mr White)' : ' (imposteur)'}`;
+  const split = r.winner === 'imposter' && caught.length > 0 && free.length > 0;
   const myRole = gameState?.private?.role;
-  const won = !r.aborted && myRole && hasWon(myRole, r.winner);
+  const won = !r.aborted && myRole && hasWon(myRole, r.winner, byId(playerId)?.eliminated);
 
   const banner = r.winner === 'civils' ? { icon: '🎉', title: 'Les civils gagnent !', color: 'from-emerald-500/30 to-emerald-900/10 border-emerald-400/50' }
     : r.winner === 'mr_white' ? { icon: '🎩', title: 'Mr White gagne seul !', color: 'from-amber-500/30 to-amber-900/10 border-amber-400/50' }
-    : r.winner === 'imposter' ? { icon: '😈', title: badCount > 1 ? 'Les imposteurs gagnent !' : "L'imposteur gagne !", color: 'from-rose-500/30 to-rose-900/10 border-rose-400/50' }
+    : r.winner === 'imposter' ? { icon: '😈', title: (split || bad.length === 1) && free.length === 1 ? (free[0].role === 'mr_white' ? 'Mr White gagne !' : "L'imposteur gagne !") : 'Les imposteurs gagnent !', color: 'from-rose-500/30 to-rose-900/10 border-rose-400/50' }
     : { icon: '🚪', title: 'Partie interrompue', color: 'from-slate-500/20 to-slate-900/10 border-slate-400/40' };
 
   const voteLine = (label, eliminatedId, tied) => {
@@ -68,7 +71,7 @@ export default function PhaseResults() {
         className={`rounded-2xl border bg-gradient-to-b ${banner.color} p-5 text-center space-y-2`}>
         <div className="text-6xl" aria-hidden="true">{banner.icon}</div>
         <p className="imp-title text-4xl sm:text-5xl leading-none">{banner.title}</p>
-        <p className="text-slate-200 text-sm">{r.aborted ? 'Un joueur indispensable a quitté la partie.' : REASONS[r.reason]}</p>
+        <p className="text-slate-200 text-sm">{r.aborted ? 'Un joueur indispensable a quitté la partie.' : split ? `${caught.map(who).join(' et ')} est démasqué, mais ${free.map(who).join(' et ')} s'en sort.` : REASONS[r.reason]}</p>
         {!r.aborted && myRole && (
           <p className={`inline-block rounded-full px-4 py-1 text-sm font-bold ${won ? 'bg-emerald-400/20 text-emerald-200' : 'bg-rose-500/20 text-rose-200'}`}>
             {won ? '🏆 Tu as gagné' : '💀 Tu as perdu'}{r.points?.[playerId] ? ` · +${r.points[playerId]} pt${r.points[playerId] > 1 ? 's' : ''}` : ''}
@@ -142,7 +145,7 @@ export default function PhaseResults() {
           <button type="button" className="btn btn-primary text-lg" onClick={() => api.gameAction('nextMatch', {})}>▶ Partie suivante</button>
           <button type="button" className="btn btn-ghost" onClick={() => api.gameAction('endGame', {})}>🏠 Retour au salon</button>
         </div>
-      ) : <p className="text-center text-slate-400 italic text-sm">L'hôte lance la partie suivante…</p>}
+      ) : <p className="text-center text-slate-400 italic text-sm">Le maître du jeu lance la partie suivante…</p>}
     </div>
   );
 }

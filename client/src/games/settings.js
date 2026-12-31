@@ -17,6 +17,8 @@ const PASSES = { k: 'passes', label: 'Mots qu\'on peut passer par tour', items: 
 const TOOLS = { k: 'tools', label: 'Défi de dessin', items: [['tout', 'Aucun'], ['mono', 'Une seule couleur'], ['trait', 'Sans gomme ni retour']], more: true, live: true };
 const together = (_o, c) => c.together;
 const remote = (_o, c) => !c.together;
+const buzzer = (o) => !!o.buzzer;
+const classic = (o) => !o.buzzer;
 
 export const SETTINGS = {
   mimes: {
@@ -40,7 +42,7 @@ export const SETTINGS = {
       { k: 'laps', label: 'Chacun devine', items: [[1, '1 fois'], [2, '2 fois'], [3, '3 fois'], [4, '4 fois']] },
       { k: 'maxSec', label: 'Temps maximum pour trouver', items: [[60, '1 min'], [90, '1 min 30'], [120, '2 min'], [180, '3 min'], [240, '4 min'], [300, '5 min'], [420, '7 min'], [0, 'Sans limite']], live: true },
       { k: 'picker', label: 'Qui choisit les cartes ?', items: [['app', 'Le jeu'], ['adverse', 'L\'équipe d\'en face'], ['maitre', 'Le maître du jeu']], note: 'Le maître du jeu choisit quand il anime sans jouer. Sinon, c\'est le jeu.', when: (o, c) => !(o.format === 'tournant' && c.n % 2) },
-      { k: 'hints', label: 'Indices qui tombent', items: [['aucun', 'Aucun'], ['lent', 'Tard'], ['normal', 'Normal'], ['rapide', 'Vite']], live: true },
+      { k: 'hints', label: 'Indices', items: [['aucun', 'Aucun'], ['lent', 'Un seul'], ['normal', 'Peu'], ['rapide', 'Beaucoup']], live: true },
       { k: 'points', label: 'Points par manche', items: [['places', 'Selon le temps de chacun'], ['premier', 'Un seul, pour le plus rapide']], more: true, live: true },
       { k: 'answerers', label: 'Qui répond aux questions ?', items: [['equipe', 'Son équipe'], ['tous', 'Tout le monde']], more: true, live: true },
       { k: 'showKind', label: 'Dire la catégorie au départ', note: '« Tu es un animal ».', items: YES, more: true, live: true },
@@ -174,13 +176,17 @@ export const SETTINGS = {
     ],
   },
   quiz: {
-    defaults: { timePerQuestionSec: 20, speed: true, streak: true, malus: 0, revealSec: 7, lives: 1, battleRoyaleMode: false },
+    defaults: { timePerQuestionSec: 20, speed: true, streak: true, malus: 0, revealSec: 7, lives: 1, battleRoyaleMode: false, buzzer: false, buzzSec: 10, showQ: 'maitre', worth: 'niveau', buzzMalus: 0 },
     fields: [
       { k: 'timePerQuestionSec', label: 'Temps par question', items: sec(10, 15, 20, 30, 45, 60), live: true, own: true },
-      { k: 'revealSec', label: 'Temps pour lire la réponse', items: [[4, '4 s'], [7, '7 s'], [12, '12 s'], [20, '20 s'], [0, 'On passe à la main']], more: true, live: true },
-      { k: 'speed', label: 'Répondre vite rapporte plus', items: YES, more: true, live: true },
-      { k: 'streak', label: 'Bonus de série', items: YES, more: true, live: true },
-      { k: 'malus', label: 'Mauvaise réponse', items: [[0, 'Rien'], [50, '−50 points'], [100, '−100 points']], more: true, live: true },
+      { k: 'showQ', label: 'Qui voit la question ?', items: [['maitre', 'Le maître du jeu seul'], ['tous', 'Tout le monde']], live: true, when: buzzer },
+      { k: 'buzzSec', label: 'Temps pour répondre après un buzz', items: sec(5, 10, 15, 20), live: true, when: buzzer },
+      { k: 'worth', label: 'Une question vaut', items: [['niveau', 'De 1 à 5 points selon la difficulté'], ['un', '1 point']], live: true, when: buzzer },
+      { k: 'buzzMalus', label: 'Mauvaise réponse', items: [[0, 'Rien'], [1, '−1 point'], [2, '−2 points']], live: true, when: buzzer },
+      { k: 'revealSec', label: 'Temps pour lire la réponse', items: [[4, '4 s'], [7, '7 s'], [12, '12 s'], [20, '20 s'], [0, 'On passe à la main']], more: true, live: true, when: classic },
+      { k: 'speed', label: 'Répondre vite rapporte plus', items: YES, more: true, live: true, when: classic },
+      { k: 'streak', label: 'Bonus de série', items: YES, more: true, live: true, when: classic },
+      { k: 'malus', label: 'Mauvaise réponse', items: [[0, 'Rien'], [50, '−50 points'], [100, '−100 points']], more: true, live: true, when: classic },
       { k: 'lives', label: 'Vies en Battle Royale', items: num(1, 2, 3), more: true, when: (o) => o.battleRoyaleMode },
     ],
   },

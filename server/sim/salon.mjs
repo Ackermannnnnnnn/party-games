@@ -37,7 +37,7 @@ const DROP_AFTER = 45 * S;       // un téléphone verrouillé perd sa connexion
 const CAP = 45 * 60 * S;
 const HASARD = process.argv.includes('--hasard');
 /** Des réglages au hasard parmi ceux proposés à l'hôte. */
-const draw = (id, n, keep) => Object.fromEntries((SETTINGS[id]?.fields || []).filter(keep).map((f) => { const l = itemsOf(f, { n, together: true }); return [f.k, l[Math.floor(R() * l.length)][0]]; }));
+const draw = (id, n, keep) => Object.fromEntries((SETTINGS[id]?.fields || []).filter(keep).map((f) => { const l = itemsOf(f, { n, together: true }); return [f.k, l[Math.floor(R() * l.length)][0]]; }).concat(id === 'quiz' && R() < 0.5 ? [['buzzer', true]] : []));
 const NAMES = ['Moh', 'Lina', 'Yanis', 'Sofia', 'Adam', 'Inès', 'Karim', 'Nora', 'Sami', 'Léa'];
 
 export const SCENARIOS = {

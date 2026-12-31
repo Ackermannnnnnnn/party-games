@@ -1,5 +1,6 @@
 import { ImposterGame } from './imposter/ImposterGame.js';
 import { QuizGame }     from './quiz/QuizGame.js';
+import './quiz/buzzer.js'; // le quiz avec buzzers (même jeu, réglage « Buzzer »)
 import { PetitBacGame } from './petitbac/PetitBacGame.js';
 import { WerewolfGame } from './werewolf/WerewolfGame.js';
 import { TelephoneGame } from './telephone/TelephoneGame.js';

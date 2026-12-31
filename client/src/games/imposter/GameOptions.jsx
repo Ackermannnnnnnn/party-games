@@ -7,7 +7,7 @@ const DEFAULT_OPTS = {
   themes: [],
   level: 'mixte',
   imposterCount: 1,
-  imposterKnows: true,
+  imposterKnows: false,
   voteDurationSec: 60,
   turnDurationSec: 0,
   mrWhiteEnabled: false,
@@ -123,7 +123,7 @@ export default function GameOptions({ playerCount, together, onStart }) {
         <Toggle on={opts.mrWhiteEnabled} disabled={!isHost} onChange={(v) => set('mrWhiteEnabled', v)} title="🎩 Mr White"
           desc={playerCount < mrWhiteMin && opts.mrWhiteEnabled ? `⚠️ Il faut ${mrWhiteMin} joueurs : la partie se jouera sans lui.` : 'Un joueur en plus, sans mot. Éliminé, il peut gagner seul en devinant le mot.'} />
         <Toggle on={opts.imposterKnows} disabled={!isHost} onChange={(v) => set('imposterKnows', v)} title="👁 L'imposteur le sait"
-          desc="Décoché = mode hardcore : personne ne sait s'il est imposteur." />
+          desc="Décoché : personne n'est prévenu, pas même l'imposteur." />
         <Toggle on={opts.showTheme} disabled={!isHost} onChange={(v) => set('showTheme', v)} title="🏷️ Afficher le thème"
           desc="Tout le monde voit le thème du mot (aide Mr White et l'imposteur)." />
       </section>

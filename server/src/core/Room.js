@@ -61,8 +61,11 @@ export class Room {
 
   setTogether(on) { this.together = !!on; this.emitRoomState(); }
 
-  /** Qui peut faire avancer la partie : l'hôte, ou n'importe quel joueur quand tout le monde est dans la pièce. */
-  canLead(playerId) { return playerId === this.hostId || (this.together && this.players.has(playerId)); }
+  /** Qui peut faire avancer la partie : l'hôte, ou n'importe quel joueur quand tout le monde est dans la pièce.
+   *  Un maître du jeu qui anime sans jouer est là pour ça : lui seul passe, relance ou arrête (tant qu'il est connecté). */
+  canLead(playerId) { return playerId === this.hostId || (this.together && this.players.has(playerId) && !this.masterHere); }
+
+  get masterHere() { return this.watchers.has(this.hostId) && this.players.get(this.hostId)?.connected !== false; }
 
   /** Temps pendant lequel on garde la place d'un joueur déconnecté. */
   graceMs(normal) { return this.together ? Math.max(normal, LEFT_TOGETHER_MS) : normal; }
@@ -91,6 +94,7 @@ export class Room {
     const p = this.players.get(id);
     if (!p || p.guest || this.watchers.has(id) === on) return;
     if (on) this.watchers.add(id); else this.watchers.delete(id);
+    if (this._autoWatch === id) this._autoWatch = null; // il a choisi lui-même
     this.emitRoomState();
     if (!this.gameInstance) return;
     try {
@@ -110,7 +114,11 @@ export class Room {
   }
 
   // ───────── Préparation : règles, qui joue, équipes ─────────
-  openBriefing(GameClass, options = {}) {
+  openBriefing(Base, options = {}) {
+    const GameClass = Base.variant?.(options) || Base;
+    // un jeu mené par un maître du jeu : l'hôte y est mis d'office (il peut repasser joueur), et rejoue au jeu suivant
+    if (GameClass.wantsMaster && this.humans().length >= 3) { if (!this.watchers.has(this.hostId)) { this.watchers.add(this.hostId); this._autoWatch = this.hostId; } }
+    else if (this._autoWatch) { this.watchers.delete(this._autoWatch); this._autoWatch = null; }
     this.briefing = { GameClass, options, ready: new Set() };
     this._arrange();
     this.emitRoomState();
@@ -312,7 +320,7 @@ export class Room {
     this.hostId = next ? next.id : null;
     if (next) {
       logger.info({ room: this.code, host: next.pseudo }, 'Host transferred');
-      this.broadcast('room:notice', { code: 'HOST_CHANGED', message: `👑 ${next.pseudo} est maintenant l'hôte.` });
+      this.broadcast('room:notice', { code: 'HOST_CHANGED', message: `👑 ${next.pseudo} est maintenant maître du jeu.` });
       this.emitRoomState();
       // Le jeu en cours renvoie son état (boutons d'hôte, etc.)
       this.emitGameState();
@@ -466,7 +474,8 @@ export class Room {
   }
 
   // ───────── Game lifecycle ─────────
-  startGame(GameClass, options) {
+  startGame(Base, options) {
+    const GameClass = Base.variant?.(options) || Base;
     const lineup = this._lineup(GameClass, options);
     this.briefing = null;
     for (const g of this.guests.values()) { if (GameClass.guests) this.players.set(g.id, g); else this.players.delete(g.id); }

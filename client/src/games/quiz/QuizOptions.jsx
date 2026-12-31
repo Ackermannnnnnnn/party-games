@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { socket } from '../../lib/socket.js';
-import { More } from '../kit/kit.jsx';
+import { Fields, More } from '../kit/kit.jsx';
 import { useGameOptions } from '../../hooks/useGameOptions.js';
 
 const DEFAULT_OPTS = {
@@ -11,7 +11,12 @@ const DEFAULT_OPTS = {
   hardcoreMode: false,
   battleRoyaleMode: false,
   jokers: true,
+  buzzer: false,
 };
+const MODES = [
+  [false, 'Classique', 'Chacun répond sur son téléphone, parmi quatre choix.'],
+  [true, 'Buzzer', 'Le maître du jeu pose les questions. La première équipe qui buzze répond à voix haute, et il juge.'],
+];
 const COUNTS = [5, 10, 15, 20, 25, 30, 40];
 const TIMES = [10, 15, 20, 30, 45, 60];
 
@@ -40,6 +45,18 @@ export default function QuizOptions({ playerCount, together, onStart }) {
 
   return (
     <div className="space-y-5">
+      <section>
+        <p className="text-xs uppercase tracking-wider text-slate-400 mb-2">Comment on joue</p>
+        <div className="grid sm:grid-cols-2 gap-2">
+          {MODES.map(([on, label, text]) => (
+            <button key={label} type="button" disabled={!isHost} aria-pressed={!!opts.buzzer === on} onClick={() => set('buzzer', on)} className={`text-left rounded-xl px-3 py-2.5 transition ${!!opts.buzzer === on ? 'bg-brand/20 ring-2 ring-brand' : 'bg-white/[0.04] ring-1 ring-white/[0.06]'}`}>
+              <span className="block font-semibold text-slate-50">{label}</span><span className="block text-sm text-slate-300">{text}</span>
+            </button>
+          ))}
+        </div>
+        {opts.buzzer && <p className="mt-2 text-sm text-slate-400">Tu seras le maître du jeu. À l'écran suivant, tu peux donner ce rôle à quelqu'un d'autre. S'il n'y en a pas, la question s'affiche partout et les adversaires jugent.</p>}
+      </section>
+
       <section>
         <div className="flex items-center justify-between mb-2">
           <p className="text-xs uppercase tracking-wider text-slate-400">Catégories</p>
@@ -93,13 +110,15 @@ export default function QuizOptions({ playerCount, together, onStart }) {
         </label>
       </section>
 
-      <section className="grid sm:grid-cols-3 gap-2">
+      {opts.buzzer && <Fields game="quiz" o={opts} setO={setOpts} isHost={isHost} ctx={{ together, n: playerCount }} />}
+
+      {!opts.buzzer && <><section className="grid sm:grid-cols-3 gap-2">
         <Toggle on={opts.jokers} disabled={!isHost} onChange={(v) => set('jokers', v)} title="🃏 Jokers" desc="50/50 et points ×2, une fois chacun par partie." />
         <Toggle on={opts.hardcoreMode} disabled={!isHost} onChange={(v) => set('hardcoreMode', v)} title="⌨️ Réponse libre" desc="Pas de choix : on tape la réponse (petites fautes tolérées)." />
         <Toggle on={opts.battleRoyaleMode} disabled={!isHost} onChange={(v) => set('battleRoyaleMode', v)} title="⚔️ Battle Royale" desc="Une mauvaise réponse et tu es éliminé. Dernier debout gagne." />
       </section>
 
-      <p className="text-[11px] text-slate-500 text-center">Points : base selon la difficulté + bonus de rapidité + 🔥 bonus de série.</p>
+      <p className="text-[11px] text-slate-500 text-center">Points : base selon la difficulté + bonus de rapidité + 🔥 bonus de série.</p></>}
 
       <More game="quiz" o={opts} setO={setOpts} isHost={isHost} ctx={{ together, n: playerCount }} />
 

@@ -15,8 +15,8 @@ import { followNewAddress } from './lib/arrive.js';
 import { SERVER_URL } from './lib/socket.js';
 
 const REDIRECT_LABELS = {
-  HOST_LEFT:        "L'hôte a quitté la room.",
-  KICKED:           "L'hôte t'a expulsé de la room.",
+  HOST_LEFT:        "Le maître du jeu a quitté la room.",
+  KICKED:           "Le maître du jeu t'a expulsé de la room.",
   ROOM_CLOSED:      'La room a été fermée.',
   ROOM_NOT_FOUND:   "Cette room n'existe plus.",
   PLAYER_NOT_FOUND: 'Ta session de joueur a expiré.',

@@ -28,7 +28,7 @@ export const GUIDES = {
     const max = c.o.maxSec ? `${time(c.o.maxSec)} maximum.` : 'Pas de limite de temps.';
     const card = ['Une carte que tu ne vois pas', `Un joueur doit trouver qui il est : un personnage, un animal, un objet… Tout le monde voit sa carte, sauf lui.`];
     const ask = ['Des questions, et seulement oui ou non', `Il demande « Est-ce que je suis vivant ? ». ${Who} ${s ? 'répondent' : 'répond'} par oui ou non, rien d'autre.`];
-    const hints = c.o.hints !== 'aucun' && ['Des indices tombent', 'Première lettre, longueur du mot, puis une lettre sur deux. Les mêmes pour tous, au même moment du chrono.'];
+    const hints = c.o.hints !== 'aucun' && ['Des indices si ça traîne', `${{ lent: 'La première lettre, vers la fin du temps.', rapide: 'La première lettre, la longueur du mot, puis une lettre sur deux.' }[c.o.hints] || 'La première lettre après la moitié du temps, puis la longueur du mot.'} Les mêmes pour tous.`];
     const flow = {
       chrono: [
         [solo ? 'Un joueur à la fois' : 'Une équipe à la fois', `Quand ${solo ? 'il est prêt' : 'elle est prête'}, on lance son chrono. ${max}`],
@@ -85,11 +85,12 @@ export const GUIDES = {
     goal: 'Trouver l\'imposteur… ou ne pas se faire prendre si c\'est toi.',
     steps: some([
       ['Lis ton mot en secret', `Tout le monde a le même mot, sauf ${c.o.imposterCount > 1 ? `${c.o.imposterCount} imposteurs, qui ont` : 'l\'imposteur, qui a'} un mot proche.`],
+      !c.o.imposterKnows && ['Il ne sait pas que c\'est lui', 'Personne n\'est prévenu. Si ton mot colle mal avec les indices des autres, c\'est peut-être toi : fais comme si de rien n\'était.'],
       ['Donne un indice d\'un seul mot', `Chacun son tour, ${c.together || c.o.clueMode === 'oral' ? 'à voix haute' : 'à l\'écrit'}. Assez clair pour prouver que tu as le bon mot, assez flou pour ne pas aider l'imposteur.`],
       c.o.mrWhiteEnabled && ['Mr White n\'a aucun mot', 'Il doit improviser. S\'il est démasqué, il peut encore gagner en devinant le mot des autres.'],
-      ['Votez', 'Discutez, puis chacun vote pour celui qu\'il soupçonne.'],
+      ['Votez', c.o.mrWhiteEnabled ? 'Discutez, puis chacun désigne deux personnes : l\'imposteur et Mr White.' : 'Discutez, puis chacun vote pour celui qu\'il soupçonne.'],
     ]),
-    win: 'L\'imposteur est éliminé : les autres gagnent. Il s\'en sort : c\'est lui qui gagne.',
+    win: c.o.mrWhiteEnabled ? 'Vous démasquez l\'imposteur et Mr White : les autres gagnent. Un des deux s\'en sort : c\'est lui qui gagne.' : 'L\'imposteur est éliminé : les autres gagnent. Il s\'en sort : c\'est lui qui gagne.',
     ex: 'Mot : « plage ». Mot de l\'imposteur : « piscine ». Indice « sable » : bon indice. Indice « eau » : trop vague, louche.',
   }),
 
@@ -132,7 +133,17 @@ export const GUIDES = {
     win: `Plus on trouve vite, plus on marque. Le dessinateur marque aussi${c.teams ? ', sauf si on lui a volé le mot' : ' quand on trouve'}.${teamPoints(c)}`,
   }),
 
-  quiz: (c) => ({
+  quiz: (c) => (c.o.buzzer ? {
+    goal: 'Buzzer avant les autres, et avoir la bonne réponse.',
+    steps: some([
+      ['Le maître du jeu pose la question', c.o.showQ === 'tous' ? 'Il la lit à voix haute, elle s\'affiche aussi sur les écrans.' : 'Il la lit à voix haute. Écoutez bien, elle n\'est pas écrite.'],
+      ['Buzzez !', c.teams ? 'Tous les téléphones d\'une équipe sont son buzzer. Le premier qui appuie répond pour elle.' : 'Le premier qui appuie répond.'],
+      [`${time(c.o.buzzSec || 10)} pour répondre`, 'À voix haute. Le maître du jeu dit si c\'est juste.'],
+      ['Faux ? Aux autres', `${c.teams ? 'L\'équipe' : 'Le joueur'} qui s\'est trompé${c.teams ? 'e' : ''} ne peut plus buzzer sur cette question.${c.o.buzzMalus ? ` Et ça coûte ${c.o.buzzMalus} point${c.o.buzzMalus > 1 ? 's' : ''}.` : ''}`],
+      ['Personne ne sait ?', 'Le maître du jeu peut donner quatre choix. La question ne vaut plus que 1 point.'],
+    ]),
+    win: `Le plus de points après ${c.o.nbQuestions || 15} questions. ${c.o.worth === 'un' ? 'Une question vaut 1 point.' : 'Une question facile vaut 1 point, une moyenne 2, une difficile 3, une extrême 5.'}`,
+  } : {
     goal: c.o.battleRoyaleMode ? 'Être le dernier encore en jeu.' : 'Marquer le plus de points.',
     steps: some([
       ['Une question s\'affiche', c.o.hardcoreMode ? 'Pas de choix : tu écris la réponse.' : 'Quatre réponses, une seule est bonne.'],

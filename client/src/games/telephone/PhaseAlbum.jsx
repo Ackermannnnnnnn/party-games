@@ -148,7 +148,7 @@ export default function PhaseAlbum() {
         </div>
       ) : (
         <p className="text-center text-slate-400 italic text-sm">
-          {pub.finished ? "Tous les albums ont été lus. En attente de l'hôte…" : "L'hôte tourne les pages…"}
+          {pub.finished ? "Tous les albums ont été lus. En attente du maître du jeu…" : "Le maître du jeu tourne les pages…"}
         </p>
       )}
     </div>

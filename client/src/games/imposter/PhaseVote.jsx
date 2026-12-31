@@ -81,7 +81,7 @@ export default function PhaseVote() {
                   ? <span className="text-sm italic text-slate-500">aucun mot</span>
                   : words.map((w, i) => (
                       <span key={i} className="text-xs bg-violet-500/25 text-violet-100 px-2 py-0.5 rounded-lg font-semibold">
-                        {w}
+                        {w === '🗣️' ? 'à l\'oral' : w}
                       </span>
                     ))
                 }
@@ -118,7 +118,7 @@ export default function PhaseVote() {
               } ${disabled ? 'opacity-50' : ''}`}
             >
               {header}
-              {!isMe && (
+              {!isMe && !gameState?.private?.watching && (
                 <div className="mt-3 grid grid-cols-2 gap-2">
                   <button
                     disabled={disabled}

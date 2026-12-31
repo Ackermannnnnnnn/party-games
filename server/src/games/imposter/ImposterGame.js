@@ -47,7 +47,7 @@ const DEFAULT_OPTIONS = {
   themes: [],             // thèmes choisis ([] = tous)
   level: 'mixte',         // facile | mixte | difficile
   imposterCount: 1,
-  imposterKnows: true,    // l'imposteur sait qu'il est imposteur ?
+  imposterKnows: false,   // l'imposteur sait qu'il est imposteur ?
   voteDurationSec: 60,
   turnDurationSec: 0,     // 0 = pas de timer par tour
   mrWhiteEnabled: false,  // Si true : un joueur EN PLUS des imposteurs est "Mr White" (sans mot)
@@ -139,7 +139,7 @@ export class ImposterGame extends BaseGame {
     if (!LEVELS.includes(o.level)) o.level = 'mixte';
     if (!CLUE_MODES.includes(o.clueMode)) o.clueMode = 'ecrit';
     o.imposterCount   = Math.max(1, Math.min(3, parseInt(o.imposterCount, 10) || 1));
-    o.imposterKnows   = o.imposterKnows !== false;
+    o.imposterKnows   = o.imposterKnows === true;
     o.voteDurationSec = Math.max(20, Math.min(180, parseInt(o.voteDurationSec, 10) || 60));
     o.turnDurationSec = Math.max(0, Math.min(120, parseInt(o.turnDurationSec, 10) || 0));
     o.mrWhiteEnabled  = !!o.mrWhiteEnabled;
@@ -369,14 +369,14 @@ export class ImposterGame extends BaseGame {
   // ───────── Actions joueurs ─────────
   handleAction(playerId, type, payload) {
     // Spectateurs (rejoint en cours) : aucune action en jeu, sauf actions host
-    const hostOnly = ['skipSpeaker', 'nextSpeakingRound', 'startVote', 'nextMatch', 'endGame', 'resetScores'];
+    const hostOnly = ['spoke', 'skipSpeaker', 'nextSpeakingRound', 'startVote', 'nextMatch', 'endGame', 'resetScores'];
     if (this.isSpectator(playerId) && !hostOnly.includes(type)) {
       return this._error(playerId, 'SPECTATOR', 'Tu es spectateur, attends la prochaine partie.');
     }
 
     switch (type) {
       case 'ready':              return this._onReady(playerId);
-      case 'spoke':              return this._onSpoke(playerId);
+      case 'spoke':              return this._onSpoke(playerId, payload);
       case 'resetScores':        return this._onResetScores(playerId);
       case 'submitWord':         return this._onSubmitWord(playerId, payload);
       case 'dontKnowWord':       return this._onDontKnowWord(playerId);
@@ -410,12 +410,13 @@ export class ImposterGame extends BaseGame {
   }
 
   /** Mode oral : le joueur a dit son indice à voix haute (ou l'hôte valide pour lui). */
-  _onSpoke(playerId) {
+  _onSpoke(playerId, payload) {
     if (this.phase !== PHASES.DESCRIBE || this.options.clueMode !== 'oral') return;
     const current = this.speakingOrder[this.currentSpeakerIdx];
     if (playerId !== current && !this.room.canLead(playerId)) return this._error(playerId, 'NOT_YOUR_TURN', "Ce n'est pas ton tour.");
     const list = this.descriptions.get(current) || [];
-    list.push(SPOKEN);
+    // noté ou non : ce qui est écrit se relit au moment du vote
+    list.push(String(payload?.text || '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 30) || SPOKEN);
     this.descriptions.set(current, list);
     this._advanceSpeaker();
   }
@@ -428,7 +429,7 @@ export class ImposterGame extends BaseGame {
 
   _onSubmitWord(playerId, payload) {
     if (this.phase !== PHASES.DESCRIBE) return this._error(playerId, 'BAD_PHASE');
-    if (this.options.clueMode === 'oral') return this._onSpoke(playerId);
+    if (this.options.clueMode === 'oral') return this._onSpoke(playerId, payload);
     const currentSpeakerId = this.speakingOrder[this.currentSpeakerIdx];
     if (playerId !== currentSpeakerId) return this._error(playerId, 'NOT_YOUR_TURN', "Ce n'est pas ton tour.");
 
@@ -644,7 +645,7 @@ export class ImposterGame extends BaseGame {
       for (const id of this.speakingOrder) {
         const role = this._roleOf(id);
         if (winner === 'civils' && role === 'civil') add(id, POINTS.civilWin);
-        if (winner === 'imposter' && role !== 'civil') add(id, POINTS.imposterWin);
+        if (winner === 'imposter' && role !== 'civil' && !this.eliminatedIds.has(id)) add(id, POINTS.imposterWin); // démasqué : il ne gagne rien, même si l'autre s'en sort
         if (winner === 'mr_white' && role === 'mr_white') add(id, POINTS.mrWhiteGuess);
       }
       for (const [id, n] of gained) this.scores.set(id, (this.scores.get(id) || 0) + n);

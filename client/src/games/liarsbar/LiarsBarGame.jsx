@@ -458,7 +458,7 @@ function GameOver({ p, isHost, playerId }) {
           <button type="button" onClick={() => { unlockSound(); api.gameAction('restart'); }} className="btn btn-primary">🔁 Rejouer</button>
           <button type="button" onClick={() => api.gameAction('endGame')} className="btn btn-ghost">🏠 Retour au salon</button>
         </div>
-      ) : <p className="text-sm text-slate-400">L'hôte peut relancer une partie.</p>}
+      ) : <p className="text-sm text-slate-400">Le maître du jeu peut relancer une partie.</p>}
     </div>
   );
 }

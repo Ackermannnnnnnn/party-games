@@ -21,7 +21,7 @@ export default function PhaseRoundEnd() {
           <button type="button" className="btn btn-primary" onClick={() => api.gameAction('startVote', {})}>🗳️ Passer au vote</button>
         </div>
       ) : (
-        <p className="text-center text-slate-400 italic text-sm">L'hôte choisit : un autre tour d'indices, ou le vote…</p>
+        <p className="text-center text-slate-400 italic text-sm">Le maître du jeu choisit : un autre tour d'indices, ou le vote…</p>
       )}
     </div>
   );

@@ -265,7 +265,7 @@ function Lobby({ room, isHost }) {
       {selected && isHost && !party && <JumpToGame target={setup} game={selected} />}
       {selected && (
         <section className="card scroll-mt-20" ref={setup}>
-          {!isHost && !party && <p className="text-sm text-slate-400 mb-3">L'hôte a choisi :</p>}
+          {!isHost && !party && <p className="text-sm text-slate-400 mb-3">Le maître du jeu a choisi :</p>}
           <div className="flex items-center gap-3 mb-4">
             <span className="text-4xl leading-none" aria-hidden="true">{selected.icon}</span>
             <div className="min-w-0">
@@ -292,7 +292,7 @@ function Lobby({ room, isHost }) {
           {!isHost && (
             <p className="mt-4 flex items-center justify-center gap-2 text-slate-400 text-sm">
               <span className="w-2 h-2 rounded-full bg-token animate-pulse" aria-hidden="true" />
-              En attente que l'hôte lance la partie
+              En attente que le maître du jeu lance la partie
             </p>
           )}
           {!enoughPlayers && (

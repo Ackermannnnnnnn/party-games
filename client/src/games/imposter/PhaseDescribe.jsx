@@ -53,6 +53,18 @@ export function CluesTable({ highlightId = null, onPick, pickable, renderExtra }
   );
 }
 
+/** Indice dit à voix haute : on peut le noter, pour que tout le monde le relise au moment du vote. */
+function SaidClue({ label, small }) {
+  const [t, setT] = useState('');
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); api.gameAction('spoke', { text: t.trim() }); setT(''); }} className={`gm-form mx-auto ${small ? 'flex gap-2 max-w-sm' : 'space-y-2 max-w-md'}`}>
+      <input value={t} maxLength={30} autoComplete="off" onChange={(e) => setT(e.target.value)} aria-label="Noter l'indice" placeholder={small ? 'Noter son indice' : 'Écris-le aussi, on le relira au vote'}
+        className="w-full min-w-0 rounded-xl bg-black/40 border-2 border-white/15 focus:border-amber-300 px-4 py-2.5 text-base text-center font-semibold outline-none" />
+      <button className={small ? 'btn btn-ghost !px-4 shrink-0' : 'btn btn-primary text-lg w-full'}>{label}</button>
+    </form>
+  );
+}
+
 export default function PhaseDescribe() {
   const { gameState, room, playerId } = useGameStore();
   const [text, setText] = useState('');
@@ -118,7 +130,7 @@ export default function PhaseDescribe() {
             <div className="space-y-3">
               <p className="imp-title text-3xl text-amber-200">🗣️ Dis UN mot à voix haute</p>
               <p className="text-sm text-slate-300">Un mot en rapport avec {word ? <>ton mot <strong>« {word} »</strong></> : 'ce que tu as compris'}, sans le dire !</p>
-              <button type="button" className="btn btn-primary text-lg" onClick={() => api.gameAction('spoke', {})}>✓ J'ai donné mon indice</button>
+              <SaidClue key={`${speakingRound}`} label="J'ai donné mon indice" />
             </div>
           ) : (
             <div className="space-y-2">
@@ -134,12 +146,14 @@ export default function PhaseDescribe() {
             </div>
           )
         ) : (
-          <div className="flex items-center justify-center gap-3">
+          <div className="space-y-3"><div className="flex items-center justify-center gap-3">
             {currentSpeaker && <Avatar id={currentSpeaker.avatar} size="md" />}
             <p className="text-lg">{oral ? '🗣️' : '🎤'} C'est à <strong className="text-amber-200">{currentSpeaker?.pseudo || '…'}</strong> {oral ? 'de parler' : 'de donner un indice'}</p>
-            {oral && isHost && (
+            {oral && isHost && playerId !== room.hostId && (
               <button type="button" className="text-xs underline text-slate-300" style={{ minHeight: 0 }} onClick={() => api.gameAction('spoke', {})}>valider pour lui</button>
             )}
+          </div>
+            {oral && playerId === room.hostId && <SaidClue small key={`${speakingRound}-${currentSpeakerId}`} label="Suivant" />}
           </div>
         )}
       </motion.div>

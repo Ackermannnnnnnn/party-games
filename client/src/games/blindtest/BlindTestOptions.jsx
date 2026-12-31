@@ -126,7 +126,7 @@ export default function BlindTestOptions({ playerCount, together, onStart }) {
       </section>
 
       <Toggle on={opts.gameMaster} disabled={!isHost} onChange={(v) => set('gameMaster', v)}
-        title="🎙️ Maître du jeu" desc="L'hôte ne joue pas : il voit la réponse, contrôle l'extrait et valide les buzz à l'oral." />
+        title="🎙️ Maître du jeu" desc="Le maître du jeu ne joue pas : il voit la réponse, contrôle l'extrait et valide les buzz à l'oral." />
 
       <section className="grid grid-cols-2 gap-3">
         <label className="flex flex-col gap-1 text-xs text-slate-400">🎧 Nombre d'extraits

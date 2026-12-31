@@ -469,7 +469,7 @@ export class BlindTestGame extends BaseGame {
         this.audio = { ...this.audio, playing: true, posMs: 0, at: Date.now() + RESUME_LEAD_MS };
         return this.room.emitGameState();
       case 'next':
-        if (!isHost) return this._error(playerId, 'NOT_HOST', "Seul l'hôte peut passer.");
+        if (!isHost) return this._error(playerId, 'NOT_HOST', "Seul le maître du jeu peut passer.");
         if (this.phase === PH.ROUND) return this._reveal();
         if (this.phase === PH.REVEAL) return this._next();
         return undefined;

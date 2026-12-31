@@ -457,7 +457,7 @@ function Result({ p, playerId, person, isHost, tv }) {
         ))}
       </ol>
       <div className="space-y-2"><p className="text-sm text-slate-400">Classement</p><Standing p={p} person={person} playerId={playerId} tv={tv} /></div>
-      {isHost && !tv ? <button type="button" className="btn btn-token w-full" onClick={() => act('next')}>{last ? 'Voir le résultat final' : 'Manche suivante'}</button> : !tv && <p className="text-sm text-slate-400">L'hôte lance la suite.</p>}
+      {isHost && !tv ? <button type="button" className="btn btn-token w-full" onClick={() => act('next')}>{last ? 'Voir le résultat final' : 'Manche suivante'}</button> : !tv && <p className="text-sm text-slate-400">Le maître du jeu lance la suite.</p>}
       <div className="flex justify-center gap-5">
         <HostLink show={isHost && !tv && p.last?.how === 'found'} onClick={() => act('undo')}>Erreur : ce n'était pas trouvé</HostLink>
         <HostLink show={isHost && !tv && !last} onClick={() => act('finish')}>Terminer la partie</HostLink>

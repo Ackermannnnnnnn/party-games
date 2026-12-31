@@ -60,7 +60,7 @@ export default function PhaseValidating() {
               🧮 Calculer les scores
             </button>
           ) : (
-            <span className="text-xs text-slate-400 italic">L'hôte clique quand on a fini</span>
+            <span className="text-xs text-slate-400 italic">Le maître du jeu clique quand on a fini</span>
           )}
         </div>
       </div>

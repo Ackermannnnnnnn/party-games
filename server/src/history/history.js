@@ -118,13 +118,15 @@ const EXTRACTORS = {
   },
   imposter(g, pub) {
     const r = pub.result || {};
-    const winRole = r.winner === 'civils' ? 'civil' : r.winner;
+    // un coupable démasqué ne gagne pas, même si l'autre s'en sort
+    const won = (x) => !!x && (r.winner === 'civils' ? x.role === 'civil' : r.winner === 'mr_white' ? x.role === 'mr_white' : r.winner === 'imposter' && x.role !== 'civil' && !x.eliminated);
+    const winners = (r.roles || []).filter(won);
     return {
-      winnerText: IMPOSTER_WINNER[r.winner] || r.winner || null,
-      winnerIds: (r.roles || []).filter((x) => x.role === winRole).map((x) => x.id),
+      winnerText: (r.winner === 'imposter' && winners.length && winners.every((x) => x.role === 'mr_white') ? 'Mr White' : IMPOSTER_WINNER[r.winner]) || r.winner || null,
+      winnerIds: winners.map((x) => x.id),
       ranking: (pub.scores || []).map((s) => {
-        const role = (r.roles || []).find((x) => x.id === s.id)?.role;
-        return { id: s.id, score: s.points, detail: role === 'imposter' ? 'Imposteur' : role === 'mr_white' ? 'Mr White' : 'Civil', win: role === winRole };
+        const me = (r.roles || []).find((x) => x.id === s.id); const role = me?.role;
+        return { id: s.id, score: s.points, detail: role === 'imposter' ? 'Imposteur' : role === 'mr_white' ? 'Mr White' : 'Civil', win: won(me) };
       }),
       recap: {
         civilWord: r.civilWord ?? g.civilWord, imposterWord: r.imposterWord ?? g.imposterWord, theme: r.themeLabel,

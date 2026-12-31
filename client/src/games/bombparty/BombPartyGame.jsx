@@ -100,7 +100,7 @@ function GameOver({ state, playerId, isHost }) {
           <button className="bp-btn-ghost" onClick={() => api.gameAction('endGame', {})}>🏠 Retour au lobby</button>
         </div>
       ) : (
-        <p className="text-slate-400 italic text-sm">En attente de l'hôte…</p>
+        <p className="text-slate-400 italic text-sm">En attente du maître du jeu…</p>
       )}
     </div>
   );

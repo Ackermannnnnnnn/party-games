@@ -26,7 +26,8 @@ const SWAP_MS = 10_000;               // changer de carte coûte dix secondes
 const MAX_SECS = [0, 60, 90, 120, 180, 240, 300, 420]; // 0 : jusqu'à ce que quelqu'un trouve
 const NO_LIMIT_HINTS = 240_000;       // sans limite, les indices tombent comme pour une manche de 4 minutes
 // première lettre, forme du mot, une lettre sur deux : part du temps de l'équipe
-const HINT_PACE = { aucun: [], lent: [0.5, 0.7, 0.85], normal: [0.33, 0.55, 0.75], rapide: [0.2, 0.4, 0.6] };
+// parts du temps maximum : 1re lettre, longueur du mot, une lettre sur deux. « Normal » n'aide que ceux qui sont bloqués.
+const HINT_PACE = { aucun: [], lent: [0.75], normal: [0.6, 0.8], rapide: [0.33, 0.55, 0.75] };
 const DEFAULTS = { format: 'fixe', pace: 'chrono', laps: 1, decks: DEFAULT_DECKS, picker: 'app', maxSec: 180, hints: 'normal', points: 'places', answerers: 'equipe', swaps: 2, showKind: true };
 
 export const formatFor = (format) => (format === 'tournant' ? 'tournant' : 'fixe');
@@ -422,7 +423,8 @@ export class QuiSuisJeGame extends TableGame {
   }
 
   /** Qui peut lancer le chrono de l'équipe dont c'est le tour. */
-  _canGo(pid) { return this.phase === 'READY' && this._known(pid) && (this.teams[this.turn].ids.includes(pid) || this.room.canLead(pid)); }
+  /** Lancer le chrono : l'équipe qui passe, ou le maître du jeu. Jamais les adversaires. */
+  _canGo(pid) { return this.phase === 'READY' && this._known(pid) && (this.teams[this.turn].ids.includes(pid) || pid === this.room.hostId); }
 
   // ───────── Actions ─────────
   handleAction(pid, type, payload) {

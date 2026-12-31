@@ -31,6 +31,12 @@ const DEFAULT_OPTIONS = {
   malus: 0,           // points perdus sur une mauvaise réponse
   revealSec: 7,       // temps pour lire la réponse ; 0 = on passe à la main
   lives: 1,           // vies en Battle Royale
+  // Buzzer (voir buzzer.js)
+  buzzer: false,
+  buzzSec: 10,        // temps pour répondre après un buzz
+  showQ: 'maitre',    // qui voit la question : le maître du jeu seul, ou tout le monde
+  worth: 'niveau',    // points : selon la difficulté, ou 1 par question
+  buzzMalus: 0,       // points perdus après une mauvaise réponse
 };
 
 const normalize = (s) => String(s ?? '')
@@ -84,7 +90,7 @@ export class QuizGame extends BaseGame {
   static minPlayers = 1;
   static maxPlayers = 20;
   static teams = { solo: true };
-  static live = ['timePerQuestionSec', 'speed', 'streak', 'malus', 'revealSec'];
+  static live = ['timePerQuestionSec', 'speed', 'streak', 'malus', 'revealSec', 'buzzSec', 'showQ', 'worth', 'buzzMalus'];
 
   static getOptionsManifest() {
     return {
@@ -119,6 +125,12 @@ export class QuizGame extends BaseGame {
     o.malus = oneOf(o.malus, [0, 50, 100], 0);
     o.revealSec = oneOf(o.revealSec, [0, 4, 7, 12, 20], 7);
     o.lives = between(o.lives, 1, 3, 1);
+    o.buzzer = o.buzzer === true;
+    if (o.buzzer) { o.hardcoreMode = false; o.battleRoyaleMode = false; o.jokers = false; }
+    o.buzzSec = oneOf(o.buzzSec, [5, 10, 15, 20], 10);
+    o.showQ = oneOf(o.showQ, ['maitre', 'tous'], 'maitre');
+    o.worth = oneOf(o.worth, ['niveau', 'un'], 'niveau');
+    o.buzzMalus = oneOf(o.buzzMalus, [0, 1, 2], 0);
     return o;
   }
 
@@ -322,7 +334,7 @@ export class QuizGame extends BaseGame {
       case 'answer': return this._onAnswer(playerId, payload);
       case 'joker': return this._onJoker(playerId, payload);
       case 'next':
-        if (!isHost) return this._error(playerId, 'NOT_HOST', "Seul l'hôte peut passer.");
+        if (!isHost) return this._error(playerId, 'NOT_HOST', "Seul le maître du jeu peut passer.");
         if (this.phase === PHASES.REVEAL) return this._next();
         if (this.phase === PHASES.QUESTION) return this._reveal();
         return undefined;

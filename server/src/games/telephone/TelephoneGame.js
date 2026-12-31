@@ -259,7 +259,7 @@ export class TelephoneGame extends BaseGame {
   handleAction(playerId, type, payload) {
     const hostOnly = ['forceNext', 'albumNext', 'albumGoto', 'restart', 'endGame'];
     if (hostOnly.includes(type)) {
-      if (!this.room.canLead(playerId)) return this._error(playerId, 'NOT_HOST', "Seul l'hôte peut faire ça.");
+      if (!this.room.canLead(playerId)) return this._error(playerId, 'NOT_HOST', "Seul le maître du jeu peut faire ça.");
     } else if (this.isSpectator(playerId)) {
       return this._error(playerId, 'SPECTATOR', 'Tu es spectateur, attends la prochaine partie.');
     }

@@ -99,10 +99,11 @@ test('Qui suis-je réunis : indices et durée réglables, catégorie cachée', (
   const { g, ids } = setup('quisuisje', 4, { hints: 'rapide', maxSec: 0, showKind: false, swaps: 0 }, true);
   g.handleAction(ids[0], 'go'); const [a, b] = g.teams; const foe = (x) => x.ids.find((id) => id !== x.guesserId);
   assert.equal(g.getPublicState().teams[0].kind, null); assert.equal(g.getPublicState().teams[0].swapsLeft, 0);
-  t.mock.timers.tick(48_100); assert.equal(a.hint, 1);
-  t.mock.timers.tick(100_000); assert.equal(a.hint, 3); assert.equal(b.hint, 0);
+  t.mock.timers.tick(79_400); assert.equal(a.hint, 1);
+  t.mock.timers.tick(101_000); assert.equal(a.hint, 3); assert.equal(b.hint, 0);
   t.mock.timers.tick(3_600_000); assert.equal(g.phase, 'PLAY'); // sans limite
   g.handleAction(foe(a), 'answer', { t: 0, v: 'found' });
+  g.tune({ hints: 'normal' }); assert.deepEqual(g._hintTimes(), [144_000, 192_000]); // « peu » : rien avant la moitié du temps
   g.tune({ hints: 'aucun', maxSec: 180 });
   g.handleAction(ids[0], 'go'); assert.equal(g.getPublicState().teams[1].nextHint, null);
   t.mock.timers.tick(180_100); assert.equal(g.phase, 'RESULT'); assert.equal(b.hint, 0); assert.equal(b.state, 'lost');

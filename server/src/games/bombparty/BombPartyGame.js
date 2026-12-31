@@ -278,7 +278,7 @@ export class BombPartyGame extends BaseGame {
   // ───────── Actions joueurs ─────────
   handleAction(playerId, type, payload) {
     if (['restart', 'endGame'].includes(type)) {
-      if (!this.room.canLead(playerId)) return this._error(playerId, 'NOT_HOST', "Seul l'hôte peut faire ça.");
+      if (!this.room.canLead(playerId)) return this._error(playerId, 'NOT_HOST', "Seul le maître du jeu peut faire ça.");
       return type === 'restart' ? this._onRestart(playerId) : this._onEndGame();
     }
     if (this.isSpectator(playerId)) {

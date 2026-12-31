@@ -44,7 +44,7 @@ export default function PhaseReveal() {
         {opts.mrWhiteEnabled && ' · 🎩 Mr White'}
         {opts.mrWhiteRequested && !opts.mrWhiteEnabled && ' · sans Mr White (4 joueurs min.)'}
         {' · '}{opts.clueMode === 'oral' ? '🗣️ indices à voix haute' : '⌨️ indices écrits'}
-        {!opts.imposterKnows && ' · 🎭 hardcore'}
+        {!opts.imposterKnows && ' · l\'imposteur ne le sait pas'}
       </p>
 
       <button type="button" onClick={() => setFlipped((f) => !f)} className="lg-flip w-56 sm:w-64 aspect-[5/6] block" style={{ minHeight: 0 }}
