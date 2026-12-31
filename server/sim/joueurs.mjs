@@ -248,11 +248,13 @@ drivers.blindtest = (g, x) => {
   if (g.phase === 'LOADING') return { live: false };
   if (g.phase !== 'ROUND') return { live: true, busy: set(all(g)) };
   if (!p.buzz) {
-    if (m.i !== p.roundIdx) { m.i = p.roundIdx; m.know = R() < 0.7; m.at = x.now() + x.rnd(4, 16) * 1000; }
+    if (m.i !== p.roundIdx) { m.i = p.roundIdx; m.know = R() < 0.88; m.at = x.now() + x.rnd(3, 14) * 1000; }
     return { live: true, busy: set(all(g)), acts: m.know && x.now() > m.at ? [{ any: here(g).filter((id) => !p.lockedOut.includes(id)), type: 'buzz', t: [0.5, 2], key: `b${p.roundIdx}-${p.lockedOut.length}` }] : [] };
   }
-  if (!p.buzz.card) return { live: true, busy: set(all(g)), acts: [{ pid: p.buzz.playerId, type: 'said', t: [2, 6], key: `s${p.roundIdx}` }] };
-  return { live: false, acts: [{ any: here(g).filter((id) => id !== p.buzz.playerId), type: 'judge', t: [1.5, 5], payload: { ok: R() < 0.85 }, kind: 'admin', key: `j${p.roundIdx}` }] };
+  const n = `${p.roundIdx}-${p.lockedOut.length}`; const ok = { ok: R() < 0.75 };
+  if (g.judge) return { live: true, busy: set([p.buzz.playerId]), acts: [{ pid: g.judge, type: 'judge', t: [2.5, 7], payload: ok, key: `j${n}` }] };
+  if (!p.buzz.said) return { live: true, busy: set(all(g)), acts: [{ pid: p.buzz.playerId, type: 'said', t: [2, 6], key: `s${n}` }] };
+  return { live: false, acts: [{ any: g.options.miss === 'fin' ? here(g).filter((id) => id !== p.buzz.playerId) : [p.buzz.playerId], type: 'judge', t: [1.5, 5], payload: ok, kind: 'admin', key: `j${n}` }] };
 };
 drivers.blindtest.options = () => ({ answerMode: 'buzzer', nbRounds: 10 });
 

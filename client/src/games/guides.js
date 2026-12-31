@@ -212,11 +212,11 @@ export const GUIDES = {
     steps: some([
       ['Un extrait se lance', `Film, série, dessin animé ou chanson. Tu as ${time(c.o.roundSec || 25)}.`],
       c.together || c.o.answerMode === 'buzzer'
-        ? ['Tu sais ? Buzze', c.together ? 'La musique s\'arrête. Dis ta réponse à voix haute, affiche la solution, et les autres jugent.' : 'La musique s\'arrête et tu as quelques secondes pour répondre.']
+        ? ['Tu sais ? Buzze', c.together ? `La musique s'arrête. Dis ta réponse à voix haute. ${c.o.miss === 'fin' ? 'Affiche la solution, et les autres jugent.' : 'Le maître du jeu dit si c\'est bon. S\'il n\'y en a pas, toi seul vois la solution, et tu dis si tu l\'avais.'}` : 'La musique s\'arrête et tu as quelques secondes pour répondre.']
         : c.o.answerMode === 'qcm' ? ['Choisis parmi quatre réponses', 'Une seule tentative.'] : ['Écris ta réponse', 'Autant d\'essais que tu veux. Les petites fautes sont acceptées.'],
-      (c.together || c.o.answerMode === 'buzzer') && ['Mauvaise réponse', c.together ? `La manche est finie${c.o.malus ? ` et tu perds ${c.o.malus} points` : ''}.` : c.teams ? 'Toute ton équipe est bloquée jusqu\'à l\'extrait suivant.' : 'Tu es bloqué jusqu\'à l\'extrait suivant.'],
+      (c.together || c.o.answerMode === 'buzzer') && ['Mauvaise réponse', c.together ? `${c.o.miss === 'fin' ? 'L\'extrait est perdu pour tout le monde' : `La musique repart pour les autres, et ${c.teams ? 'ton équipe ne peut' : 'tu ne peux'} plus buzzer sur cet extrait`}${c.o.malus ? `. Tu perds ${c.o.malus} points` : ''}.` : c.teams ? 'Toute ton équipe est bloquée jusqu\'à l\'extrait suivant.' : 'Tu es bloqué jusqu\'à l\'extrait suivant.'],
     ]),
-    win: `Plus tu es rapide, plus tu marques. ${c.o.nbRounds || 15} extraits.${teamPoints(c)}`,
+    win: `${c.together || c.o.answerMode === 'buzzer' ? 'Un extrait trouvé rapporte de 100 à 200 points : plus tu buzzes tôt, plus tu marques.' : 'Plus tu es rapide, plus tu marques.'} ${c.o.nbRounds || 15} extraits.${teamPoints(c)}`,
   }),
 
   liarsbar: (c) => ({

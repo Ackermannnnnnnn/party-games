@@ -24,6 +24,7 @@ const PH = { LOADING: 'LOADING', COUNTDOWN: 'COUNTDOWN', ROUND: 'ROUND', REVEAL:
 const COUNTDOWN_MS = 3500;
 const AUDIO_LEAD_MS = 800;      // marge pour que tous les appareils démarrent en même temps
 const RESUME_LEAD_MS = 500;
+const RESUME_MIN_MS = 6000;
 const MAX_GUESSES = 40;
 const POPULARITY = ['mix', 'mainstream', 'niche'];
 const ROUND_COUNTS = [5, 10, 15, 20, 25, 30, 40];
@@ -40,7 +41,8 @@ const DEFAULT_OPTIONS = {
   roundSec: 25,
   revealSec: 8,        // temps pour voir la réponse
   buzzSec: 12,         // temps pour taper sa réponse après un buzz (sans maître du jeu)
-  malus: 50,           // buzz raté : points perdus (jamais en dessous de zéro)
+  malus: 0,            // buzz raté : points perdus (jamais en dessous de zéro)
+  miss: 'repart',      // réunis, buzz raté : la musique repart pour les autres, ou 'fin' : l'extrait est perdu pour tous
 };
 
 // ───────── Comparaison des réponses ─────────
@@ -112,7 +114,7 @@ export class BlindTestGame extends BaseGame {
   static maxPlayers = 20;
   static teams = { solo: true };
   static masterActions = ['judge', 'said', 'replay'];
-  static live = ['roundSec', 'revealSec', 'buzzSec', 'malus'];
+  static live = ['roundSec', 'revealSec', 'buzzSec', 'malus', 'miss'];
 
   static getOptionsManifest() {
     return {
@@ -149,7 +151,8 @@ export class BlindTestGame extends BaseGame {
     o.roundSec = Math.max(10, Math.min(30, Number.isFinite(s) ? s : 25));
     o.revealSec = oneOf(o.revealSec, [4, 8, 12, 20], 8);
     o.buzzSec = oneOf(o.buzzSec, [8, 12, 20, 30], 12);
-    o.malus = oneOf(o.malus, [0, 50, 100], 50);
+    o.malus = oneOf(o.malus, [0, 50, 100], 0);
+    o.miss = oneOf(o.miss, ['repart', 'fin'], 'repart');
     return o;
   }
 
@@ -327,7 +330,7 @@ export class BlindTestGame extends BaseGame {
     if (!this.audio || this.audio.playing) return;
     const at = Date.now() + RESUME_LEAD_MS;
     this.audio = { ...this.audio, playing: true, at };
-    this.roundEndsAt = at + (this.roundRemaining || 5000);
+    this.roundEndsAt = at + Math.max(RESUME_MIN_MS, this.roundRemaining || 0); // un buzz raté à la dernière seconde laisse leur chance aux autres
     this.phaseEndsAt = this.roundEndsAt;
     this.roundRemaining = null;
     this._armRoundTimer();
@@ -460,6 +463,7 @@ export class BlindTestGame extends BaseGame {
       case 'said': return this._onSaid(playerId);
       case 'buzzAnswer': return this._onBuzzAnswer(playerId, payload);
       case 'judge':
+        if (playerId === this.judge) return this._onJudge(!!payload?.ok);
         if (this._oralBuzz()) return this._onVerdict(playerId, !!payload?.ok);
         if (playerId !== this.gmId) return this._error(playerId, 'NOT_GM', 'Seul le maître du jeu peut valider.');
         return this._onJudge(!!payload?.ok);
@@ -542,7 +546,7 @@ export class BlindTestGame extends BaseGame {
     this._addPlayer(playerId);
     this._pause();
     const free = this.options.gameMaster || this.options.oral;
-    this.buzz = { playerId, endsAt: free ? null : Date.now() + this.options.buzzSec * 1000, oral: this._oral(), card: null };
+    this.buzz = { playerId, endsAt: free ? null : Date.now() + this.options.buzzSec * 1000, oral: this._oral(), card: null, at: Date.now() };
     if (!free) {
       this._buzzTimer = this.setTimer(this.options.buzzSec * 1000, () => this._buzzFailed(playerId));
     }
@@ -569,17 +573,20 @@ export class BlindTestGame extends BaseGame {
     if (!ok) return this._buzzFailed(playerId);
     this.found.set(playerId, f);
     const bonus = isMusic(e) && f.title && f.artist ? 50 : 0;
-    return this._buzzWon(playerId, 150 + bonus);
+    return this._buzzWon(playerId, bonus);
   }
 
   // Mode Réunis sans maître du jeu : on répond à voix haute, la réponse s'affiche, les autres jugent
   _oral() { return this.options.oral && !this.options.gameMaster; }
+  /** Le maître du jeu qui regarde a la réponse sous les yeux : c'est lui qui juge, sans rien montrer aux autres. */
+  get judge() { return this.options.gameMaster ? this.gmId : this._oral() && this.gm && this.room.masterHere !== false && this.room.masterSees !== false ? this.gm : null; }
   _oralBuzz() { return this.phase === PH.ROUND && !!this.buzz && this._oral(); }
 
   /** « J'ai répondu » : le buzzeur (ou l'hôte) affiche la bonne réponse. */
   _onSaid(playerId) {
-    if (!this._oralBuzz() || this.buzz.card) return;
-    if (playerId !== this.buzz.playerId && !this.room.canLead(playerId)) return;
+    if (!this._oralBuzz() || this.buzz.card || this.judge) return;
+    // la musique va peut-être repartir : lui seul voit la réponse, et il dit s'il l'avait
+    if (playerId !== this.buzz.playerId && (this.options.miss === 'repart' || !this.room.canLead(playerId))) return;
     const r = this.rounds[this.idx]; const e = r.entry;
     this.buzz.card = { universe: e.universe, answer: isMusic(e) ? e.song : e.answer, sub: isMusic(e) ? e.artist : `${e.artist} — ${e.song}`, cover: r.cover };
     this.room.emitGameState();
@@ -592,7 +599,11 @@ export class BlindTestGame extends BaseGame {
   _onVerdict(playerId, ok) {
     const id = this.buzz.playerId;
     const others = this._expected().filter((x) => x !== id);
-    if (!this.buzz.card || (playerId === id && others.length)) return;
+    if (this.options.miss === 'repart') {
+      if (!this.judge && this.buzz.card && playerId === id) this._onJudge(ok);
+      return;
+    }
+    if (this.judge || !this.buzz.card || (playerId === id && others.length)) return;
     if (ok) return this._onJudge(true);
     // la réponse a été montrée : la manche est finie, et buzzer au hasard coûte des points
     this._award(id, -Math.min(this.options.malus, this.scores.get(id) || 0));
@@ -607,12 +618,20 @@ export class BlindTestGame extends BaseGame {
     if (ok) {
       const e = this.rounds[this.idx].entry;
       this.found.set(id, isMusic(e) ? { title: Date.now(), artist: Date.now() } : { work: Date.now() });
-      return this._buzzWon(id, 150);
+      return this._buzzWon(id);
+    }
+    if (this._oral()) this._award(id, -Math.min(this.options.malus, this.scores.get(id) || 0));
+    if (this._oral() && this.options.miss === 'fin') {
+      this.buzz = null;
+      this.room.broadcast('game:event', { type: 'buzzResult', payload: { playerId: id, ok: false } });
+      return this._reveal();
     }
     return this._buzzFailed(id);
   }
 
-  _buzzWon(id, pts) {
+  /** Bon buzz : 100 points, et jusqu'à 100 de plus selon le temps qui restait. */
+  _buzzWon(id, bonus = 0) {
+    const pts = 100 + 10 * Math.round(10 * Math.min(1, (this.roundRemaining || 0) / this.roundMs)) + bonus;
     if (this._buzzTimer) { clearTimeout(this._buzzTimer); this._timers.delete(this._buzzTimer); this._buzzTimer = null; }
     this._award(id, pts);
     this.foundCounts.set(id, (this.foundCounts.get(id) || 0) + 1);
@@ -676,7 +695,7 @@ export class BlindTestGame extends BaseGame {
         nextUrl: this.rounds[this.idx + 1]?.preview || null,
         roundEndsAt: this.roundEndsAt,
         roundRemaining: this.roundRemaining,
-        buzz: this.buzz,
+        buzz: this.buzz && { ...this.buzz, card: this.options.miss === 'fin' ? this.buzz.card : null, said: !!this.buzz.card, judge: !!this.judge },
         lockedOut: [...this.lockedOut],
         progress,
         answeredIds: [...this.qcm.keys()],
@@ -696,7 +715,7 @@ export class BlindTestGame extends BaseGame {
   getMasterState() {
     const r = this.rounds[this.idx];
     const card = r && this.phase === PH.ROUND ? { answer: r.entry.answer, alt: r.entry.alt, artist: r.entry.artist, song: r.entry.song, cover: r.cover, universe: r.entry.universe } : null;
-    return { isGm: !!this.options.gameMaster, gmCard: card, gmInfo: card && !this.options.gameMaster ? [{ label: 'La réponse', text: card.universe === 'musique' ? `${card.artist} · ${card.song}` : card.answer }] : null, found: {}, guesses: [], myChoice: null, lockedOut: false };
+    return { isGm: !!this.options.gameMaster, gmCard: card, found: {}, guesses: [], myChoice: null, lockedOut: false };
   }
 
   getPrivateStateFor(playerId) {
@@ -707,6 +726,7 @@ export class BlindTestGame extends BaseGame {
       guesses: (this.guesses.get(playerId) || []).slice(-6),
       myChoice: this.qcm.get(playerId)?.idx ?? null,
       lockedOut: this.lockedOut.has(playerId),
+      solution: this.buzz?.playerId === playerId ? this.buzz.card : null,
     };
     const r = this.rounds[this.idx];
     if (isGm && r && this.phase === PH.ROUND) {

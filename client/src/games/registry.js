@@ -132,7 +132,7 @@ export const GAMES = {
     label: 'Blind Test',
     icon: '🎧',
     description: 'Films, séries, anime et musique : reconnais l\'extrait le plus vite possible. Saisie libre, QCM, buzzer ou maître du jeu.',
-    together: "Le son sort d'un seul appareil. On buzze, on répond à voix haute, les autres jugent.",
+    together: "Le son sort d'un seul appareil. On buzze et on répond à voix haute. Raté ? La musique repart pour les autres.",
     minPlayers: 1,
     Component: BlindTestGame,
     OptionsComp: BlindTestOptions,

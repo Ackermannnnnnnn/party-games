@@ -72,7 +72,7 @@ test('BombParty à voix haute : mot dit, puis refusé par la moitié des autres'
 test('Blind Test à voix haute : la solution, puis le verdict des autres', () => {
   const { room, ids } = makeRoom(3);
   room.together = true;
-  const g = new BlindTestGame(room, { playMode: 'local', oral: true }); room.gameInstance = g;
+  const g = new BlindTestGame(room, { playMode: 'local', oral: true, miss: 'fin', malus: 50 }); room.gameInstance = g;
   assert.equal(g.options.answerMode, 'buzzer');
   g._reset(); ids.forEach((id) => g._addPlayer(id));
   const entry = { id: 'x', universe: 'film', answer: 'Titanic', alt: [], artist: 'James Horner', song: 'Rose', pop: 1 };
@@ -83,9 +83,9 @@ test('Blind Test à voix haute : la solution, puis le verdict des autres', () =>
   g.handleAction(ids[1], 'said'); assert.equal(g.getPublicState().buzz.card.answer, 'Titanic');
   g.handleAction(ids[1], 'judge', { ok: true }); assert.equal(g.phase, 'ROUND');
   g.handleAction(ids[2], 'judge', { ok: true });
-  assert.deepEqual([g.phase, g.scores.get(ids[1])], ['REVEAL', 150]);
+  assert.deepEqual([g.phase, g.scores.get(ids[1])], ['REVEAL', 200]);
   g._ask(1); g.handleAction(ids[1], 'buzz'); g.handleAction(ids[1], 'said'); g.handleAction(ids[0], 'judge', { ok: false });
-  assert.deepEqual([g.phase, g.scores.get(ids[1])], ['REVEAL', 100]);
+  assert.deepEqual([g.phase, g.scores.get(ids[1])], ['REVEAL', 150]);
   g.cleanup();
 });
 

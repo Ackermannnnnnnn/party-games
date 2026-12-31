@@ -83,11 +83,14 @@ export const NOW = {
     if (p.phase === 'TEAMS') return you(p.coop ? 'Choisissez qui sera maître-espion, puis lancez.' : 'Choisissez un maître-espion par équipe, puis lancez.');
     return null; // pendant la partie, le panneau d'indice dit déjà qui fait quoi
   },
-  blindtest: ({ p, v, id, name, together }) => {
+  blindtest: ({ p, v, id, name, together, watching }) => {
     if (p.phase === 'LOADING') return say('On prépare les extraits.');
     if (p.phase === 'COUNTDOWN') return say('Le premier extrait arrive. Monte le son.');
     if (p.phase !== 'ROUND') return null;
+    if (v.gmCard) return p.buzz ? lead(`${name(p.buzz.playerId)} répond. C'est juste ?`) : say('Toi seul vois la réponse. Attends un buzz.');
+    if (p.buzz && together && p.options?.miss !== 'fin') return p.buzz.playerId !== id ? say(`${name(p.buzz.playerId)} répond à voix haute.`) : v.solution ? you('Voici la réponse. Tu l\'avais ?') : you(p.buzz.judge ? 'Dis ta réponse à voix haute. Le maître du jeu juge.' : 'Dis ta réponse à voix haute, puis regarde la solution.');
     if (p.buzz) return p.buzz.playerId === id ? you(together ? 'Dis ta réponse à voix haute, puis affiche la solution.' : 'Donne ta réponse, vite !') : say(together ? `${name(p.buzz.playerId)} répond. A-t-il raison ? À vous de juger.` : `${name(p.buzz.playerId)} a buzzé.`);
+    if (watching && !v.gmCard) return say('Le premier qui reconnaît buzze.');
     if (p.options?.answerMode === 'buzzer') return v.lockedOut ? say('Tu es bloqué jusqu\'au prochain extrait.') : you('Tu reconnais ? Buzze avant les autres.');
     if (p.options?.answerMode === 'qcm') return v.myChoice !== null && v.myChoice !== undefined ? say('Réponse envoyée.') : you('Choisis la bonne réponse, le plus vite possible.');
     return v.found?.work || (v.found?.title && v.found?.artist) ? say('Trouvé ! On attend les autres.') : you(p.universe === 'musique' ? 'Écris le titre et l\'artiste, dans l\'ordre que tu veux.' : 'Écris ta réponse, autant de fois que tu veux.');

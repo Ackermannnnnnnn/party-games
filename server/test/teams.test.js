@@ -302,3 +302,16 @@ test('Codenames réunis : double temps au premier indice, chrono annoncé, indic
   room.act(spy(b), 'giveClue', { count: 1 }); assert.equal(g.turn.clue.word, null); g.handleAction(g._agentsOf(b)[0], 'reveal', { index: g.board.findIndex((c) => c.color === b) }); room.act(ids[0], 'cancelClue'); assert.equal(g.turn.stage, 'GUESS', 'trop tard, une carte est retournée');
   room.act(ids[0], 'passTurn'); assert.equal(g.turn.team, a); g.clearAllTimers();
 });
+
+test('Blind Test réunis : raté, la musique repart pour les autres ; le maître du jeu juge, sinon le joueur se juge sans rien montrer', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1e12 });
+  const entry = { id: 'x', universe: 'film', answer: 'Titanic', alt: [], artist: 'James Horner', song: 'Rose', pop: 1 };
+  const setup = (watch) => { const { room, ids, g } = play('blindtest', 5, { watch }); g._token += 1; g._reset(); g.playerIds.forEach((id) => g._addPlayer(id)); g.rounds = [0, 1].map(() => ({ entry, preview: 'u', trackId: 1 })); g._ask(0); return { room, ids, g }; };
+  let { room, ids, g } = setup([0]); assert.equal(g.judge, ids[0]); t.mock.timers.tick(25000);
+  room.act(ids[1], 'buzz'); room.act(ids[1], 'said'); assert.equal(g.buzz.card, null, 'le maître du jeu juge'); room.act(ids[1], 'judge', { ok: true }); assert.ok(g.buzz);
+  room.act(ids[0], 'judge', { ok: false }); assert.deepEqual([g.phase, g.buzz, g.scores.get(ids[1])], ['ROUND', null, 0]); assert.ok(g.audio.playing && g.roundEndsAt - Date.now() >= 6000);
+  room.act(ids[1], 'buzz'); assert.equal(g.buzz, null, 'un seul essai'); room.act(ids[2], 'buzz'); room.act(ids[0], 'judge', { ok: true }); assert.deepEqual([g.phase, g.scores.get(ids[2])], ['REVEAL', 130]); g.cleanup();
+  ({ room, ids, g } = setup([])); assert.equal(g.judge, null); room.act(ids[1], 'buzz'); room.act(ids[2], 'said'); assert.equal(g.buzz.card, null); room.act(ids[1], 'said');
+  assert.equal(g.getPrivateStateFor(ids[1]).solution.answer, 'Titanic'); assert.ok(!JSON.stringify([g.getPublicState(), g.getPrivateStateFor(ids[2])]).includes('Titanic'), 'les autres peuvent encore chercher');
+  room.act(ids[2], 'judge', { ok: true }); assert.ok(g.buzz); room.act(ids[1], 'judge', { ok: false }); assert.equal(g.phase, 'ROUND'); for (const id of [ids[0], ids[2], ids[3], ids[4]]) { room.act(id, 'buzz'); room.act(id, 'said'); room.act(id, 'judge', { ok: false }); } assert.equal(g.phase, 'REVEAL', 'tout le monde a raté'); g.cleanup();
+});

@@ -5,9 +5,9 @@ import { socket } from '../lib/socket.js';
 /** Réglages gardés sur l'appareil de l'hôte : la prochaine soirée reprend les mêmes. Le Loup-Garou se compose selon le nombre de joueurs. */
 const NOT_KEPT = { werewolf: ['wolves', 'roles', 'lead', 'own'] };
 /** Réglages refaits : on repart des nouvelles valeurs au lieu de reprendre les anciennes. */
-const REMADE = { quisuisje: 2, imposter: 2, petitbac: 3 };
+const REMADE = { quisuisje: 2, imposter: 2, petitbac: 3, blindtest: 2 };
 /** Ce qu'on garde des anciens réglages d'un jeu refait. */
-const CARRY = { petitbac: ({ timePerRoundSec, stopSec, ...o }) => o };
+const CARRY = { blindtest: ({ malus, ...o }) => o, petitbac: ({ timePerRoundSec, stopSec, ...o }) => o };
 const keyOf = (gameId) => `reglages:${gameId}${REMADE[gameId] || ''}`;
 const read = (key) => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } };
 const saved = (gameId) => read(keyOf(gameId)) || (CARRY[gameId] ? CARRY[gameId](read(`reglages:${gameId}`) || {}) : {});

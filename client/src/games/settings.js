@@ -234,9 +234,10 @@ export const SETTINGS = {
     ],
   },
   blindtest: {
-    defaults: { roundSec: 25, revealSec: 8, buzzSec: 12, malus: 50, answerMode: 'free' },
+    defaults: { roundSec: 25, revealSec: 8, buzzSec: 12, malus: 0, miss: 'repart', answerMode: 'free' },
     fields: [
       { k: 'roundSec', label: 'Temps d\'écoute', items: sec(10, 15, 20, 25, 30), live: true, own: true },
+      { k: 'miss', label: 'Après une mauvaise réponse', items: [['repart', 'La musique repart pour les autres'], ['fin', 'L\'extrait est perdu pour tous']], live: true, when: together },
       { k: 'revealSec', label: 'Temps pour voir la réponse', items: sec(4, 8, 12, 20), more: true, live: true },
       { k: 'buzzSec', label: 'Temps pour répondre après un buzz', items: sec(8, 12, 20, 30), more: true, live: true, when: (o, c) => !c.together && o.answerMode === 'buzzer' },
       { k: 'malus', label: 'Buzzer à tort coûte', items: [[0, 'Rien'], [50, '50 points'], [100, '100 points']], more: true, live: true, when: together },

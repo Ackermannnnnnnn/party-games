@@ -381,9 +381,18 @@ function shuffle(arr) {
  * popularity : 'mix' (60 % grand public / 40 % niche) · 'mainstream' · 'niche'
  * Les entrées récemment jouées passent en dernier.
  */
+/** Autant d'extraits de chaque univers : la musique a six fois plus de titres que l'anime, elle prendrait toute la place. */
+function inTurn(list) {
+  const by = new Map();
+  for (const e of shuffle(list)) by.set(e.universe, [...(by.get(e.universe) || []), e]);
+  const piles = shuffle([...by.values()]); const out = [];
+  for (let k = 0; out.length < list.length; k++) for (const p of piles) if (k < p.length) out.push(p[k]);
+  return out;
+}
+
 export function pickCandidates(universes, count, popularity = 'mix', excluded = new Set()) {
   const pool = CATALOG.filter((e) => !universes.length || universes.includes(e.universe));
-  const fresh = (list) => [...shuffle(list.filter((e) => !excluded.has(e.id))), ...shuffle(list.filter((e) => excluded.has(e.id)))];
+  const fresh = (list) => [...inTurn(list.filter((e) => !excluded.has(e.id))), ...inTurn(list.filter((e) => excluded.has(e.id)))];
   const main = fresh(pool.filter((e) => e.pop === 1));
   const niche = fresh(pool.filter((e) => e.pop === 2));
 

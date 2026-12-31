@@ -13,12 +13,14 @@ const DEFAULT_OPTS = {
   gameMaster: false,
   nbRounds: 15,
   roundSec: 25,
+  malus: 0,
+  miss: 'repart',
 };
 
 const POPULARITY = [
-  { id: 'mainstream', label: '🌟 Grand public' },
-  { id: 'mix', label: '⚖️ Mélange 60/40' },
-  { id: 'niche', label: '💎 Niche' },
+  { id: 'mainstream', label: 'Connues de tous' },
+  { id: 'mix', label: 'Un peu de tout' },
+  { id: 'niche', label: 'Pour experts' },
 ];
 
 const PLAY_MODES = [
@@ -86,14 +88,6 @@ export default function BlindTestOptions({ playerCount, together, onStart }) {
       </section>
 
       <section>
-        <p className="text-xs uppercase tracking-wider text-slate-400 mb-2">Format</p>
-        <div className="grid grid-cols-2 gap-1.5">
-          <div className="rounded-xl px-3 py-2.5 text-sm font-semibold border bg-brand/25 border-brand">🎵 Extrait musical</div>
-          <div className="rounded-xl px-3 py-2.5 text-sm font-semibold border bg-slate-900/40 border-slate-800 text-slate-500">🖼️ Image <span className="text-[10px] font-normal">· bientôt</span></div>
-        </div>
-      </section>
-
-      <section>
         <p className="text-xs uppercase tracking-wider text-slate-400 mb-2">Références</p>
         <div className="grid grid-cols-3 gap-1.5">
           {POPULARITY.map((p) => (
@@ -106,6 +100,7 @@ export default function BlindTestOptions({ playerCount, together, onStart }) {
         <p className="text-[11px] text-slate-500 mt-1">{available} extraits disponibles · jamais les mêmes que lors des 5 dernières parties.</p>
       </section>
 
+      {!together && <>
       <section>
         <p className="text-xs uppercase tracking-wider text-slate-400 mb-2">Où joue-t-on ?</p>
         <div className="grid sm:grid-cols-2 gap-1.5">
@@ -127,6 +122,7 @@ export default function BlindTestOptions({ playerCount, together, onStart }) {
 
       <Toggle on={opts.gameMaster} disabled={!isHost} onChange={(v) => set('gameMaster', v)}
         title="🎙️ Maître du jeu" desc="Le maître du jeu ne joue pas : il voit la réponse, contrôle l'extrait et valide les buzz à l'oral." />
+      </>}
 
       <section className="grid grid-cols-2 gap-3">
         <label className="flex flex-col gap-1 text-xs text-slate-400">🎧 Nombre d'extraits

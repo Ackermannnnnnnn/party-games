@@ -193,30 +193,44 @@ function QcmAnswer() {
   );
 }
 
-/** Mode Réunis : réponse à voix haute, la solution s'affiche, les autres jugent. */
+/** Compte à rebours après un buzz. Il ne coupe rien : c'est le maître du jeu, ou le joueur, qui tranche. */
+function AnswerClock({ at, sec }) {
+  const now = useNow(200);
+  const left = Math.ceil((at + sec * 1000 - now) / 1000);
+  return <p className={`font-mono text-4xl font-bold tabular-nums ${left <= 3 ? 'text-rose-300' : 'text-amber-200'}`}>{left > 0 ? left : 'Temps écoulé'}</p>;
+}
+
+function Solution({ c }) {
+  return (
+    <div className="w-full rounded-2xl bg-white/[0.06] border border-white/10 p-3 flex items-center justify-center gap-4">
+      {c.cover && <img src={c.cover} alt="" className="w-20 h-20 rounded-xl" />}
+      <div className="text-left"><p className="text-2xl font-bold leading-tight">{c.answer}</p><p className="text-slate-300 mt-1">{c.sub}</p></div>
+    </div>
+  );
+}
+
+/** Dans la même pièce : on répond à voix haute. Le maître du jeu juge ; sans lui, le joueur voit la solution et dit s'il l'avait. */
 function OralBuzz({ buzz, who, mine }) {
   const { p, priv, isHost } = useMe();
   const alone = (p.expectedIds || []).filter((id) => id !== buzz.playerId).length === 0;
-  const c = buzz.card;
-  const canJudge = (!priv.screen || priv.gm) && (alone || !mine);
+  const again = p.options?.miss !== 'fin';
+  const c = again ? priv.solution : buzz.card;
+  const canJudge = !!c && (again ? mine : (!priv.screen || priv.gm) && (alone || !mine));
+  const show = !buzz.judge && !buzz.said && (mine || (!again && isHost));
   return (
     <div className="flex flex-col items-center gap-3 py-3 text-center">
       <Avatar id={who?.avatar} size={priv.screen ? 'xl' : 'lg'} />
-      <p className="text-xl font-bold">🔔 {mine ? 'À toi : réponds à voix haute !' : `${who?.pseudo || '?'} répond à voix haute`}</p>
-      {!c && (mine || isHost) && <button type="button" className={`btn ${mine ? 'btn-primary text-lg w-full' : 'btn-ghost text-sm'}`} onClick={() => api.gameAction('said')}>{mine ? "J'ai répondu, voir la solution" : 'Afficher la solution'}</button>}
-      {c && (
-        <div className="w-full rounded-2xl bg-white/[0.06] border border-white/10 p-3 flex items-center justify-center gap-4">
-          {c.cover && <img src={c.cover} alt="" className="w-20 h-20 rounded-xl" />}
-          <div className="text-left"><p className="qz-title text-3xl leading-none">{c.answer}</p><p className="text-slate-300 mt-1">{c.sub}</p></div>
-        </div>
-      )}
-      {c && canJudge && (
+      <p className={`font-bold ${priv.screen && !priv.gm ? 'text-4xl' : 'text-2xl'}`}>{mine ? 'À toi, réponds à voix haute !' : `${who?.pseudo || '?'} répond`}</p>
+      {!buzz.said && buzz.at && <AnswerClock at={buzz.at} sec={p.options?.buzzSec || 12} />}
+      {show && <button type="button" className={`btn ${mine ? 'btn-token text-lg w-full' : 'btn-ghost text-sm'}`} onClick={() => api.gameAction('said')}>{mine ? 'J\'ai répondu, voir la solution' : 'Afficher la solution'}</button>}
+      {c && <Solution c={c} />}
+      {canJudge && (
         <div className="grid grid-cols-2 gap-2 w-full">
-          <button type="button" onClick={() => api.gameAction('judge', { ok: true })} className="btn bg-emerald-600 hover:bg-emerald-500 text-white text-lg">✓ Bonne réponse</button>
-          <button type="button" onClick={() => api.gameAction('judge', { ok: false })} className="btn bg-rose-600 hover:bg-rose-500 text-white text-lg">✗ Raté{p.options?.malus ? ` (−${p.options.malus})` : ''}</button>
+          <button type="button" onClick={() => api.gameAction('judge', { ok: true })} className="btn bg-emerald-600 hover:bg-emerald-500 text-white text-lg">{again ? 'Je l\'avais' : 'Bonne réponse'}</button>
+          <button type="button" onClick={() => api.gameAction('judge', { ok: false })} className="btn bg-rose-600 hover:bg-rose-500 text-white text-lg">{again ? 'Je me suis trompé' : 'Raté'}{p.options?.malus ? ` (−${p.options.malus})` : ''}</button>
         </div>
       )}
-      {c && !canJudge && <p className="text-slate-400">Les autres décident…</p>}
+      {!canJudge && buzz.said && <p className="text-slate-300">{again ? `${who?.pseudo || '?'} vérifie sa réponse…` : 'Les autres décident…'}</p>}
     </div>
   );
 }
@@ -231,7 +245,7 @@ function BuzzerAnswer() {
   const gm = !!p.gmId;
   useEffect(() => { setText(''); if (mine && !gm) setTimeout(() => inputRef.current?.focus(), 50); }, [buzz?.playerId, mine, gm]);
 
-  if (priv.isGm) return null;
+  if (priv.isGm || priv.gmCard) return null;
   if (priv.screen && !buzz) return <p className="text-center text-2xl text-amber-200 font-bold py-4">Buzzez sur vos téléphones !</p>;
   if (buzz) {
     const who = player(buzz.playerId);
@@ -259,7 +273,7 @@ function BuzzerAnswer() {
       </div>
     );
   }
-  if (priv.lockedOut) return <p className="text-center text-rose-300 font-semibold py-6">❌ Raté — tu ne peux plus buzzer sur cet extrait.</p>;
+  if (priv.lockedOut) return <p className="text-center text-rose-300 font-semibold py-6">{p.lineup ? 'Raté. Ton équipe attend l\'extrait suivant.' : 'Raté. Tu attends l\'extrait suivant.'}</p>;
   return (
     <div className="flex justify-center py-2">
       <motion.button type="button" whileTap={{ scale: 0.92 }} onClick={() => { unlockAudio(); api.gameAction('buzz'); }} className="bt-buzzer" aria-label="Buzzer">
@@ -276,7 +290,7 @@ function GmPanel() {
   const buzzer = p.buzz ? player(p.buzz.playerId) : null;
   return (
     <div className="rounded-2xl border border-amber-300/40 bg-amber-400/10 p-3 space-y-3">
-      <p className="text-[11px] uppercase tracking-wider text-amber-200">🎙️ Maître du jeu — réponse</p>
+      <p className="text-[11px] uppercase tracking-wider text-amber-200">La réponse, pour toi seul</p>
       <div className="flex items-center gap-3">
         {c.cover && <img src={c.cover} alt="" className="w-14 h-14 rounded-lg" />}
         <div>
@@ -287,16 +301,16 @@ function GmPanel() {
       </div>
       {buzzer ? (
         <div className="space-y-2">
-          <p className="text-center font-semibold">🔔 {buzzer.pseudo} a buzzé — sa réponse est-elle bonne ?</p>
+          <p className="text-center font-semibold">{buzzer.pseudo} a buzzé. Sa réponse est bonne ?</p>
           <div className="grid grid-cols-2 gap-2">
-            <button type="button" onClick={() => api.gameAction('judge', { ok: true })} className="btn bg-emerald-600 hover:bg-emerald-500 text-white text-lg">✓ Bonne</button>
-            <button type="button" onClick={() => api.gameAction('judge', { ok: false })} className="btn bg-rose-600 hover:bg-rose-500 text-white text-lg">✗ Fausse</button>
+            <button type="button" onClick={() => api.gameAction('judge', { ok: true })} className="btn bg-emerald-600 hover:bg-emerald-500 text-white text-lg gm-ok">Oui</button>
+            <button type="button" onClick={() => api.gameAction('judge', { ok: false })} className="btn bg-rose-600 hover:bg-rose-500 text-white text-lg gm-ok">Non</button>
           </div>
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-2">
-          <button type="button" onClick={() => api.gameAction('replay')} className="btn btn-ghost text-sm">🔁 Rejouer l'extrait</button>
-          <button type="button" onClick={() => api.gameAction('next')} className="btn btn-ghost text-sm">⏭ Révéler</button>
+          <button type="button" onClick={() => api.gameAction('replay')} className="btn btn-ghost text-sm">Rejouer l'extrait</button>
+          <button type="button" onClick={() => api.gameAction('next')} className="btn btn-ghost text-sm">Révéler</button>
         </div>
       )}
     </div>
@@ -326,7 +340,7 @@ function Round({ isDiffuser }) {
         <p className="text-lg sm:text-xl font-bold">{UNIVERSE_ICON[p.universe]} {p.find}</p>
       </div>
 
-      {priv.isGm && <GmPanel />}
+      {(priv.isGm || priv.gmCard) && <GmPanel />}
       {!priv.isGm && mode === 'free' && <FreeAnswer />}
       {!priv.isGm && mode === 'qcm' && <QcmAnswer />}
       {mode === 'buzzer' && <BuzzerAnswer />}
@@ -342,7 +356,7 @@ function Round({ isDiffuser }) {
         })}
       </div>
 
-      {isHost && !priv.isGm && (
+      {isHost && !priv.isGm && !priv.gmCard && (
         <div className="flex justify-center">
           <button type="button" onClick={() => api.gameAction('next')} className="text-xs text-slate-400 underline" style={{ minHeight: 0 }}>Passer cet extrait</button>
         </div>
@@ -412,7 +426,7 @@ function Reveal() {
           </ul>
         </div>
       )}
-      {!qcm && finders.length === 0 && <p className="text-center text-slate-400 text-sm">Personne n'a trouvé 😶</p>}
+      {!qcm && finders.length === 0 && <p className="text-center text-slate-400 text-sm">Personne n'a trouvé.</p>}
 
       <ol className="space-y-1">
         {top.map((row, i) => (
@@ -426,7 +440,7 @@ function Reveal() {
       </ol>
 
       {isHost && (
-        <button type="button" onClick={() => api.gameAction('next')} className="btn btn-primary w-full">{last ? '🏆 Voir le classement' : '⏭ Extrait suivant'}</button>
+        <button type="button" onClick={() => api.gameAction('next')} className="btn btn-primary w-full">{last ? 'Voir le classement' : 'Extrait suivant'}</button>
       )}
     </div>
   );
@@ -436,15 +450,16 @@ function Podium() {
   const { p, playerId, isHost, player } = useMe();
   const ranking = p.ranking || [];
   const medals = ['🥇', '🥈', '🥉'];
+  const rank = (row) => ranking.findIndex((x) => x.points === row.points); // à égalité, même place
   return (
     <div className="space-y-5">
-      <p className="qz-title text-5xl text-center">🏆 Classement</p>
+      <p className="qz-title text-5xl text-center">Classement</p>
       <ol className="space-y-1.5">
         {ranking.map((row, i) => (
           <motion.li key={row.playerId} initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: (ranking.length - i) * 0.25 }}
             className={`flex items-center gap-3 rounded-xl px-3 py-2 ${row.playerId === playerId ? 'bg-amber-500/25 border border-amber-300/50' : 'bg-white/[0.05]'}`}>
-            <span className="w-8 text-center text-xl">{medals[i] || i + 1}</span>
-            <Avatar id={row.avatar} size={i === 0 ? 'md' : 'sm'} />
+            <span className="w-8 text-center text-xl">{(row.points > 0 && medals[rank(row)]) || rank(row) + 1}</span>
+            <Avatar id={row.avatar} size={rank(row) === 0 ? 'md' : 'sm'} />
             <span className="flex-1 truncate font-semibold">{row.pseudo}</span>
             <span className="text-xs text-slate-400">{row.found} trouvé{row.found > 1 ? 's' : ''}</span>
             <span className="font-mono font-bold text-lg">{row.points}</span>
@@ -453,7 +468,7 @@ function Podium() {
       </ol>
 
       <details className="rounded-xl bg-white/[0.04] p-3">
-        <summary className="cursor-pointer text-sm font-semibold">🎧 Récap des extraits</summary>
+        <summary className="cursor-pointer text-sm font-semibold">Récap des extraits</summary>
         <ul className="mt-2 space-y-1.5">
           {(p.history || []).map((h, i) => (
             <li key={i} className="flex items-center gap-2 text-sm">
@@ -470,8 +485,8 @@ function Podium() {
 
       {isHost ? (
         <div className="grid grid-cols-2 gap-2">
-          <button type="button" onClick={() => { unlockAudio(); api.gameAction('restart'); }} className="btn btn-primary">🔁 Rejouer</button>
-          <button type="button" onClick={() => api.gameAction('endGame')} className="btn btn-ghost">🏠 Retour au salon</button>
+          <button type="button" onClick={() => { unlockAudio(); api.gameAction('restart'); }} className="btn btn-primary">Rejouer</button>
+          <button type="button" onClick={() => api.gameAction('endGame')} className="btn btn-ghost">Choisir un autre jeu</button>
         </div>
       ) : <p className="text-center text-sm text-slate-400">Le maître du jeu peut relancer une partie.</p>}
     </div>
