@@ -1,5 +1,200 @@
 [
  {
+  "id": "2026-12-31-a52479f7",
+  "game": "imposter",
+  "label": "Jeu de l'imposteur",
+  "room": "BEYYB7",
+  "startedAt": 1798756338422,
+  "endedAt": 1798756742939,
+  "durationSec": 405,
+  "host": "Mo",
+  "players": [
+   {
+    "pseudo": "Mo",
+    "avatar": "walter"
+   },
+   {
+    "pseudo": "Leila",
+    "avatar": "photo:66c98c84aa53a7e2"
+   },
+   {
+    "pseudo": "Souli",
+    "avatar": "photo:a87212ff92881544"
+   },
+   {
+    "pseudo": "Chamsou",
+    "avatar": "photo:a147441419bb9071"
+   },
+   {
+    "pseudo": "Safae",
+    "avatar": "photo:96382b3e3f0fe95b"
+   },
+   {
+    "pseudo": "Mehdi",
+    "avatar": "photo:720b60d21841a9ee"
+   },
+   {
+    "pseudo": "Sanae",
+    "avatar": "photo:cfa6f75e104d30d4"
+   },
+   {
+    "pseudo": "Anto",
+    "avatar": "img:perso/capitan-america"
+   },
+   {
+    "pseudo": "Ness",
+    "avatar": "photo:422553e0fe6ee53d"
+   }
+  ],
+  "winner": "Mr White (Leila)",
+  "ranking": [
+   {
+    "rank": 1,
+    "pseudo": "Leila",
+    "avatar": "photo:66c98c84aa53a7e2",
+    "score": 3,
+    "detail": "Mr White",
+    "win": true
+   },
+   {
+    "rank": 2,
+    "pseudo": "Souli",
+    "avatar": "photo:a87212ff92881544",
+    "score": 2,
+    "detail": "Civil",
+    "win": false
+   },
+   {
+    "rank": 3,
+    "pseudo": "Chamsou",
+    "avatar": "photo:a147441419bb9071",
+    "score": 1,
+    "detail": "Civil",
+    "win": false
+   },
+   {
+    "rank": 4,
+    "pseudo": "Mo",
+    "avatar": "walter",
+    "score": 0,
+    "detail": "Civil",
+    "win": false
+   },
+   {
+    "rank": 5,
+    "pseudo": "Safae",
+    "avatar": "photo:96382b3e3f0fe95b",
+    "score": 0,
+    "detail": "Civil",
+    "win": false
+   },
+   {
+    "rank": 6,
+    "pseudo": "Mehdi",
+    "avatar": "photo:720b60d21841a9ee",
+    "score": 0,
+    "detail": "Civil",
+    "win": false
+   },
+   {
+    "rank": 7,
+    "pseudo": "Sanae",
+    "avatar": "photo:cfa6f75e104d30d4",
+    "score": 0,
+    "detail": "Civil",
+    "win": false
+   },
+   {
+    "rank": 8,
+    "pseudo": "Anto",
+    "avatar": "img:perso/capitan-america",
+    "score": 0,
+    "detail": "Civil",
+    "win": false
+   },
+   {
+    "rank": 9,
+    "pseudo": "Ness",
+    "avatar": "photo:422553e0fe6ee53d",
+    "score": 0,
+    "detail": "Imposteur",
+    "win": false
+   }
+  ],
+  "recap": {
+   "civilWord": "Ikea",
+   "imposterWord": "Conforama",
+   "theme": "🏷️ Marques",
+   "reason": "TIE",
+   "votes": {
+    "Chamsou": {
+     "imposter": "Ness",
+     "mrWhite": "Safae"
+    },
+    "Souli": {
+     "imposter": "Ness",
+     "mrWhite": "Leila"
+    },
+    "Ness": {
+     "imposter": "Anto",
+     "mrWhite": "Mo"
+    }
+   },
+   "clues": {
+    "Ness": [
+     "Mal au dos",
+     "Confort"
+    ],
+    "Chamsou": [
+     "Maison",
+     "Ustensiles"
+    ],
+    "Mehdi": [
+     "Suede",
+     "Labyrinthe"
+    ],
+    "Mo": [
+     "Carton",
+     "Anderlecht"
+    ],
+    "Souli": [
+     "La glace",
+     "Cora"
+    ],
+    "Safae": [
+     "Propriétaire",
+     "Garderie"
+    ],
+    "Leila": [
+     "Objet",
+     "Sièges"
+    ],
+    "Sanae": [
+     "Meuble",
+     "Tapis"
+    ],
+    "Anto": [
+     "Livreur",
+     "Carte de fidélité"
+    ]
+   }
+  },
+  "options": {
+   "themes": [],
+   "level": "mixte",
+   "imposterCount": 1,
+   "imposterKnows": false,
+   "voteDurationSec": 60,
+   "turnDurationSec": 0,
+   "mrWhiteEnabled": true,
+   "clueMode": "oral",
+   "showTheme": true,
+   "revealSec": 25,
+   "clueRounds": 0,
+   "tie": "imposteur"
+  }
+ },
+ {
   "id": "2026-12-31-16003d42",
   "game": "front",
   "label": "Sur le front",
