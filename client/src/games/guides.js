@@ -283,9 +283,9 @@ export const GUIDES = {
     steps: some([
       c.o.mode !== 'prefere' && ['« Qui de nous… ? »', 'Vote en secret pour la personne à qui la question va le mieux.'],
       c.o.mode !== 'qui' && ['« Tu préfères… ? »', 'Choisis entre deux options, sans discuter avant.'],
-      ['On découvre les votes', c.o.open === false ? 'On voit les totaux, pas qui a voté quoi.' : 'On voit qui a voté quoi. Expliquez-vous !'],
+      ['On découvre les votes', c.o.open === false ? 'On voit les totaux, pas qui a voté quoi.' : 'On voit qui a voté quoi. Le plus désigné se défend !'],
     ]),
-    win: { minorite: 'Un point si tu as voté autrement que la majorité.', aucun: 'Pas de points, juste des discussions.' }[c.o.scoring] || 'Un point si tu as voté comme la majorité.',
+    win: { minorite: 'Un point si tu as voté autrement que la majorité.', aucun: 'Pas de points, juste des discussions.' }[c.o.scoring] || `Un point si tu as voté comme la majorité.${c.o.mode !== 'qui' ? ' À moitié-moitié, personne ne marque.' : ''}`,
   }),
 
   des: (c) => ({

@@ -72,6 +72,86 @@ export const QUI = list(`
   écrirait un livre sur sa vie, et l'exagérerait ?
   serait capable de parler pendant deux heures sans pause ?
   dirait la vérité même quand il ne faut pas ?
+  mangerait le dernier morceau sans demander ?
+  enverrait un message à la mauvaise personne ?
+  ferait croire qu'il connaît une chanson qu'il n'a jamais entendue ?
+  resterait bloqué dans des toilettes ?
+  tiendrait le plus longtemps sans parler ?
+  se ferait adopter par une famille de singes ?
+  prendrait en photo son plat avant de le laisser refroidir ?
+  saluerait quelqu'un qui saluait la personne derrière ?
+  arriverait à l'aéroport cinq heures trop tôt ?
+  raterait son avion en étant déjà à l'aéroport ?
+  partirait en vacances avec une seule chaussette ?
+  prendrait trois valises pour un week-end ?
+  dormirait pendant un feu d'artifice ?
+  gagnerait à un concours de la meilleure excuse ?
+  appellerait ses parents pour savoir cuire un œuf ?
+  tomberait amoureux en vacances, chaque année ?
+  ferait le meilleur discours de mariage ?
+  ferait un discours de mariage beaucoup trop long ?
+  danserait en premier, même sans musique ?
+  quitterait la soirée sans dire au revoir ?
+  serait encore là à six heures du matin ?
+  rangerait la cuisine des autres pendant une fête ?
+  casserait un verre ce soir ?
+  se ferait arnaquer sur internet ?
+  réussirait à négocier le prix d'une baguette ?
+  garderait le ticket de caisse pendant dix ans ?
+  oublierait où il a garé la voiture ?
+  parlerait à sa voiture pour qu'elle démarre ?
+  conduirait le mieux une ambulance ?
+  freinerait avec son pied du côté passager ?
+  monterait un meuble sans lire la notice ?
+  finirait avec trois vis en trop ?
+  tuerait une plante en plastique ?
+  parlerait à ses plantes ?
+  donnerait un nom à son aspirateur ?
+  sauterait sur une chaise devant une araignée ?
+  partirait en courant en laissant tout le monde derrière ?
+  sauverait tout le monde dans un film catastrophe ?
+  ouvrirait la porte de la cave dans un film d'horreur ?
+  serait le coupable qu'on ne soupçonne jamais ?
+  ferait le meilleur détective ?
+  avouerait tout après deux minutes d'interrogatoire ?
+  deviendrait ami avec son gardien de prison ?
+  survivrait avec dix euros pendant un mois ?
+  prêterait de l'argent sans jamais le revoir ?
+  oublierait de rembourser, mais vraiment sans faire exprès ?
+  gagnerait au loto et perdrait le ticket ?
+  ouvrirait un restaurant avec un seul plat ?
+  inventerait une recette dangereuse ?
+  mettrait de la sauce sur absolument tout ?
+  mangerait quelque chose tombé par terre ?
+  aurait le plus de mal à dire non ?
+  s'excuserait auprès d'une porte ?
+  aurait le dernier mot contre un avocat ?
+  lancerait un débat juste pour s'amuser ?
+  bouderait le plus longtemps ?
+  pardonnerait le plus vite ?
+  se souviendrait de tout, même de ce qu'on voudrait oublier ?
+  raconterait la fin d'un film sans prévenir ?
+  commenterait tout pendant le film ?
+  regarderait une saison entière en une nuit ?
+  rirait de sa propre blague avant de la finir ?
+  ferait la blague de trop ?
+  ferait le meilleur père Noël ?
+  offrirait un cadeau qu'on lui avait offert ?
+  commencerait ses cadeaux de Noël le 24 au soir ?
+  tiendrait ses bonnes résolutions plus d'une semaine ?
+  s'inscrirait à la salle de sport pour y aller deux fois ?
+  gagnerait un marathon sans s'entraîner ?
+  simulerait une blessure pour ne pas courir ?
+  ferait le meilleur entraîneur ?
+  deviendrait arbitre juste pour avoir un sifflet ?
+  aurait le plus de chances d'aller dans l'espace ?
+  vomirait dans la fusée ?
+  serait un excellent roi du Moyen Âge ?
+  se ferait bannir du village ?
+  parlerait anglais avec l'accent le plus drôle ?
+  se perdrait dans un magasin de meubles ?
+  ferait la sieste n'importe où ?
+  mettrait dix réveils pour n'en entendre aucun ?
 `);
 
 /** « Tu préfères… » : deux choix, la majorité marque. */
@@ -126,4 +206,54 @@ export const PREFERE = list(`
   Vivre sans café ni thé | Vivre sans dessert
   Avoir la mémoire parfaite | Pouvoir oublier ce que tu veux
   Dormir dans une maison hantée | Dormir dans une forêt inconnue
+  Avoir trois bras | Avoir trois jambes
+  Parler toujours en chuchotant | Parler toujours en criant
+  Dormir debout | Manger couché
+  Vivre sans miroir | Vivre sans montre
+  Être réveillé par un coq | Être réveillé par une perceuse
+  Un chauffeur pour toute la vie | Un cuisinier pour toute la vie
+  Partir en vacances avec tes parents | Partir en vacances avec tes collègues
+  Gagner toutes les disputes | Ne plus jamais te disputer
+  Connaître la fin de chaque film | Ne jamais connaître la fin d'un film
+  Rester coincé dans une attraction | Rester coincé dans un magasin la nuit
+  Avoir un chien qui parle | Avoir un chat qui fait le ménage
+  Une journée sans téléphone par semaine | Un mois sans téléphone par an
+  Manger toujours tiède | Boire toujours tiède
+  Porter des chaussures trop petites | Porter des chaussures beaucoup trop grandes
+  Éternuer toutes les dix minutes | Avoir le hoquet une heure par jour
+  Trouver un billet de 20 € chaque semaine | Trouver 1 000 € une seule fois
+  Habiter à côté d'une boulangerie | Habiter à côté d'une plage
+  Ne jamais avoir mal au dos | Ne jamais être enrhumé
+  Savoir jouer de tous les instruments | Savoir pratiquer tous les sports
+  Être le chef d'une petite équipe | Être l'adjoint d'une grande star
+  Recevoir des visites surprises tous les jours | Ne plus jamais avoir de visite
+  Vivre au temps des chevaliers | Vivre au temps des pharaons
+  Dormir une nuit dans un musée | Dormir une nuit dans un zoo
+  Une pluie de croquettes | Une pluie de chaussettes
+  Un sac à dos volant | Une voiture sous-marine
+  Parler uniquement en rimes | Parler uniquement en questions
+  Revivre ta plus belle journée | Effacer ta pire journée
+  Avoir toujours le bon mot | Avoir toujours le bon vêtement
+  Un café avec ton toi de 10 ans | Un café avec ton toi de 80 ans
+  Ne plus jamais porter de sac | Ne plus jamais faire la vaisselle
+  Passer Noël à la plage | Passer l'été sous la neige
+  Une barbe qui pousse en une heure | Des cheveux qui changent de couleur avec ton humeur
+  Perdre à tous les jeux | Gagner, mais toujours contre des enfants
+  Marcher pieds nus partout | Porter des gants tout le temps
+  Savoir toujours l'heure exacte | Savoir toujours où est le nord
+  Un grand mariage raté | Un petit mariage parfait, mais oublié par tous
+  Être suivi partout par un canard | Être suivi partout par une fanfare
+  Te téléporter, mais arriver sans chaussures | Voler, mais à la vitesse d'un vélo
+  Manger la même soupe toute l'année | Manger un plat inconnu chaque jour
+  Connaître tous les ragots | Ne jamais être le sujet d'un ragot
+  Un voisin qui chante faux | Un voisin qui cuisine du poisson
+  Ne plus jamais attendre un colis | Ne plus jamais chercher une place de parking
+  Être très fort cinq minutes par jour | Être très rapide cinq minutes par jour
+  Une semaine dans le noir | Une semaine sans dormir dans un lit
+  Lire un seul livre toute ta vie | Écouter une seule chanson toute ta vie
+  Monter tous les escaliers à reculons | Ouvrir toutes les portes avec le coude
+  Rencontrer un extraterrestre | Rencontrer un dinosaure
+  Que tes blagues fassent toujours rire | Que tes conseils soient toujours suivis
+  Travailler la nuit, payé double | Travailler le jour, payé normalement
+  Avoir la voix d'un dessin animé | Avoir la démarche d'un pingouin
 `).map((l) => l.split('|').map((x) => x.trim()));

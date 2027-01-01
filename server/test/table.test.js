@@ -180,3 +180,15 @@ test('cartes personnalisées : nettoyées, en priorité, et jamais dans l\'état
   assert.deepEqual(v.g.mine, { verite: ['Dis tout', 'Question simple'], action: ['Saute'] });
   v.g.setPhase('CHOOSE'); v.g.handleAction(v.g.playerId, 'choose', { kind: 'action' }); assert.equal(v.g.prompt, 'Saute'); v.g.cleanup();
 });
+
+test('Qui de nous : alternance, moitié-moitié sans point, titres et duos à la fin', () => {
+  const { g, ids } = setup(QuiDeNousGame, 4, { count: 10 });
+  assert.deepEqual(g.deck.map((q) => q.t), Array.from({ length: 10 }, (_, i) => (i % 2 ? 'prefere' : 'qui')));
+  const vote = (...v) => ids.forEach((id, i) => g.handleAction(id, 'vote', { v: v[i] }));
+  const text = g.q.text; vote(ids[2], ids[2], ids[2], ids[0]); assert.deepEqual(g.result.top, [ids[2]]); assert.equal(g.result.tie, false); g.handleAction(ids[0], 'next');
+  vote('a', 'a', 'b', 'b'); assert.equal(g.result.tie, true); assert.deepEqual(g.result.scored, []); assert.deepEqual(ids.map((id) => g.scores.get(id)), [1, 1, 1, 0]); g.handleAction(ids[0], 'next');
+  vote(ids[0], ids[0], ids[1], ids[1]); assert.equal(g.result.top.length, 2, 'à égalité, les deux sont désignés'); g.handleAction(ids[0], 'next');
+  vote('a', 'a', 'a', 'b'); g.handleAction(ids[0], 'finish'); const p = g.getPublicState(); assert.equal(p.phase, 'GAME_OVER');
+  assert.deepEqual(p.titles.find((t) => t.id === ids[2]).list, [text]); assert.deepEqual([...p.twins.ids].sort(), [ids[0], ids[1]].sort()); assert.equal(p.twins.same, 4); assert.ok(p.foes.ids.includes(ids[3]));
+  g.cleanup(); const h = setup(QuiDeNousGame, 4, { open: false }); h.g._over(); assert.equal(h.g.getPublicState().twins, undefined); h.g.cleanup();
+});

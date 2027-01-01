@@ -188,7 +188,17 @@ export const NOW = {
     if (p.phase === 'VOTE') return v.myVote !== null && v.myVote !== undefined ? say('Vote enregistré. On attend les autres.') : you('Laquelle est vraie ? Vote.');
     return null;
   },
-  quidenous: ({ p, v }) => (p.phase === 'VOTE' ? (v.myVote ? say('Vote enregistré. On attend les autres.') : you('Vote en secret, sans en parler.')) : p.phase === 'RESULT' ? say('Alors, d\'accord ? Expliquez-vous.') : null),
+  quidenous: ({ p, v, id, name, tv, watching }) => {
+    if (p.phase === 'VOTE') return tv ? null : watching ? lead('Lis la question à voix haute.') : v.myVote ? say('C\'est noté. Tu peux encore changer.') : you('Vote en secret, sans en parler.');
+    if (p.phase !== 'RESULT') return null;
+    const { top, votes, tally } = p.result; const who = (l) => l.map(name);
+    const and = (l) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} et ${l.at(-1)}` : l[0]);
+    if (p.question.t === 'qui') return !top.length ? say('Personne n\'est d\'accord. Expliquez-vous !') : top.includes(id) ? you('C\'est toi ! Défends-toi.') : say(`${and(who(top))}, ${top.length > 1 ? 'défendez-vous' : 'défends-toi'} !`);
+    // « Tu préfères » : ceux qui sont seuls contre tous s'expliquent
+    const few = top.length && tally[top[0] === 'a' ? 'b' : 'a'] ? Object.entries(votes).filter(([, x]) => x !== top[0]).map(([x]) => x) : [];
+    if (!few.length || few.length > 3) return say('Alors, d\'accord ? Expliquez-vous.');
+    return few.includes(id) ? you(few.length > 1 ? 'Vous êtes peu nombreux : défendez votre choix.' : 'Tu es seul contre tous : défends ton choix.') : say(`${and(who(few))}, ${few.length > 1 ? 'expliquez-vous' : 'explique-toi'} !`);
+  },
   des: ({ p, id, name }) => {
     if (p.phase !== 'BID') return p.phase === 'REVEAL' ? say('On compte les dés de toute la table.') : null;
     if (p.turnId !== id) return say(`Au tour de ${name(p.turnId)}.`);
