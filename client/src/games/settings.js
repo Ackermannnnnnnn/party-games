@@ -111,12 +111,13 @@ export const SETTINGS = {
     ],
   },
   des: {
-    defaults: { dice: 0, turnSec: 45, wild: true, exact: true, loss: 'un', gain: 'reprend', memory: true },
+    defaults: { dice: 0, turnSec: 45, wild: true, exact: true, loss: 'un', gain: 'reprend', memory: true, ghosts: 'reviennent' },
     fields: [
-      { k: 'dice', label: 'Dés par joueur', items: (c) => [[0, `Auto (${c.n <= 3 ? 5 : c.n <= 5 ? 4 : 3})`], ...num(2, 3, 4, 5, 6)] },
+      { k: 'dice', label: 'Dés par joueur', items: (c) => [[0, `Auto (${c.n <= 3 ? 5 : c.n <= 5 ? 4 : c.n <= 8 ? 3 : 2})`], ...num(2, 3, 4, 5, 6)] },
       { k: 'turnSec', label: 'Temps par tour', items: sec(0, 20, 30, 45, 60, 90), live: true },
       { k: 'wild', label: 'Les 1 sont des jokers', items: YES },
       { k: 'exact', label: 'Annonce « Pile ! » autorisée', items: YES, live: true },
+      { k: 'ghosts', label: 'Les éliminés', note: 'Ils parient sur celui qui va perdre un dé. Deux bons paris : ils reviennent avec un dé, une seule fois, tant qu\'il reste plus de trois joueurs.', items: [['reviennent', 'Parient et reviennent'], ['parient', 'Parient seulement'], ['regardent', 'Regardent']], live: true },
       { k: 'loss', label: 'Celui qui se trompe perd', items: [['un', 'Un dé'], ['ecart', 'Un dé par dé d\'écart']], more: true, live: true },
       { k: 'gain', label: '« Pile ! » réussi', items: [['reprend', 'On reprend un dé'], ['autres', 'Les autres en perdent un']], more: true, live: true, when: (o) => o.exact },
       { k: 'memory', label: 'Annonces précédentes affichées', items: YES, more: true, live: true },

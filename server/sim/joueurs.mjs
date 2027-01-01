@@ -134,14 +134,24 @@ drivers.bluff = (g, x) => {
   if (g.phase === 'REVEAL') return talk(g, 'next', [6, 15], `r${p.round}`);
   return { over: g.phase === 'GAME_OVER' };
 };
-drivers.des = (g) => {
-  const p = g.getPublicState();
+drivers.des = (g, x) => {
+  const p = g.getPublicState(); const m = (x.memo.des ||= { key: null });
   if (g.phase === 'BID') {
     const key = `b${p.round}${p.turnId}${p.bid?.count}${p.bid?.face}`;
-    const ch = p.bid && (p.bid.count > p.total / 3 + 1 || R() < 0.08);
-    return { live: true, busy: set(all(g)), acts: [{ pid: p.turnId, type: 'x', t: [4, 11], key, run: (id) => { const f = [2, 3, 4, 5, 6].filter((q) => p.mins[q - 1] <= p.total); if ((ch || !f.length) && p.bid) g.handleAction(id, 'liar', {}); else { const face = pick(f); g.handleAction(id, 'bid', { count: p.mins[face - 1], face }); } } }] };
+    if (m.key !== key) { // une seule décision par tour, avec ses propres dés
+      m.key = key; const mine = g.dice.get(p.turnId) || []; const w = g.options.wild; const odds = w ? 1 / 3 : 1 / 6; const has = (f) => mine.filter((d) => d === f || (w && f !== 1 && d === 1)).length;
+      const expect = (f) => has(f) + (p.total - mine.length) * (f === 1 && w ? 1 / 6 : odds); const gap = p.bid ? p.bid.count - expect(p.bid.face) : -9;
+      const faces = [2, 3, 4, 5, 6, ...(p.bid ? [1] : [])].filter((f) => p.mins[f - 1] <= p.total).sort((a, b) => (p.mins[a - 1] - expect(a)) - (p.mins[b - 1] - expect(b)));
+      const room = faces.length ? expect(faces[0]) - p.mins[faces[0] - 1] : -9;
+      const call = p.bid && (!faces.length || gap > 1.2 || (room < -0.6 && gap > 0.2) || (gap > 0 && R() < 0.25));
+      const exact = call && g.options.exact && Math.abs(gap) < 0.7 && R() < 0.35;
+      const face = R() < 0.2 && faces.length > 1 ? faces[1] : faces[0]; // de temps en temps, un bluff
+      m.do = call ? { type: exact ? 'exact' : 'liar' } : { type: 'bid', payload: { face, count: Math.min(p.total, p.mins[face - 1] + (!p.bid ? Math.max(0, Math.round(expect(face)) - 2) : R() < 0.15 ? 1 : 0)) } };
+    }
+    const ghosts = g.order.filter((id) => g.isGhost(id) && !g.bets.has(id) && here(g).includes(id));
+    return { live: true, busy: set(all(g)), acts: [{ pid: p.turnId, t: [4, 12], key, ...m.do }, ...ghosts.map((id) => ({ pid: id, type: 'bet', t: [3, 14], key: `g${p.round}${id}`, payload: { id: pick(g.alive()) } }))] };
   }
-  if (g.phase === 'REVEAL') return talk(g, 'next', [5, 9], `r${p.round}`);
+  if (g.phase === 'REVEAL') return talk(g, 'next', [9, 15], `r${p.round}`); // on compte les dés, on râle
   return { over: g.phase === 'GAME_OVER' };
 };
 drivers.dessin = (g, x) => {

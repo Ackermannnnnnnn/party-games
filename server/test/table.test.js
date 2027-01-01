@@ -192,3 +192,25 @@ test('Qui de nous : alternance, moitié-moitié sans point, titres et duos à la
   assert.deepEqual(p.titles.find((t) => t.id === ids[2]).list, [text]); assert.deepEqual([...p.twins.ids].sort(), [ids[0], ids[1]].sort()); assert.equal(p.twins.same, 4); assert.ok(p.foes.ids.includes(ids[3]));
   g.cleanup(); const h = setup(QuiDeNousGame, 4, { open: false }); h.g._over(); assert.equal(h.g.getPublicState().twins, undefined); h.g.cleanup();
 });
+
+test('Dés menteurs : les éliminés parient, reviennent une fois, et les titres de la fin', () => {
+  const { g, room, ids } = setup(DesGame, 5, { dice: 3, turnSec: 0 }); const [a, b, c, e, d] = g.order;
+  const out = (id) => { g.count.set(id, 0); g.dice.delete(id); g.out.push(id); }; out(d);
+  const set = (n) => { g.dice = new Map(g.alive().map((id) => [id, Array(g.count.get(id)).fill(n)])); g.turnId = a; };
+  g.handleAction(a, 'bet', { id: b }); assert.equal(g.bets.size, 0, 'un joueur en vie ne parie pas'); assert.equal(g.getPrivateStateFor(a).ghost, null);
+  for (let k = 1; k <= 2; k++) { // a ment, b passe, c attrape b
+    set(6); g.handleAction(d, 'bet', { id: d }); assert.equal(g.bets.size, 0); g.handleAction(d, 'bet', { id: a }); g.handleAction(d, 'bet', { id: b });
+    g.handleAction(a, 'bid', { count: 2, face: 2 }); g.handleAction(b, 'bid', { count: 3, face: 2 }); assert.match(g.getMasterState().gmInfo[0].text, /^0 dé .*fausse/);
+    g.count.set(b, 3); g.handleAction(c, 'liar'); assert.equal(g.result.loserId, b); assert.deepEqual(g.result.right, [d]); assert.deepEqual(g.result.back, k === 2 ? [d] : []); g._resume(a);
+  }
+  assert.equal(g.count.get(d), 1); assert.ok(g.alive().includes(d)); assert.ok(!g.out.includes(d)); assert.equal(g.dice.get(d).length, 1); assert.equal(g.getPrivateStateFor(d).ghost, null);
+  out(d); set(6); for (let k = 0; k < 2; k++) { g.hits.set(d, 5); g.turnId = a; g.dice = new Map(g.alive().map((id) => [id, [6, 6, 6]])); g.count.set(b, 3); g.handleAction(d, 'bet', { id: b }); g.handleAction(a, 'bid', { count: 1, face: 2 }); g.handleAction(b, 'bid', { count: 2, face: 2 }); g.handleAction(c, 'liar'); assert.deepEqual(g.result.back, [], 'une seule fois'); g._resume(a); }
+  g._over(); const w = g.getPublicState().awards; assert.deepEqual(w.liar, { ids: [a], n: 4 }); assert.deepEqual(w.hunter, { ids: [c], n: 4 }); assert.equal(w.exact, null); assert.equal(w.ghost.ids[0], d);
+  assert.equal(new Set(g.places()).size, 5); g.cleanup();
+  // à trois, c'est la finale : plus de retour
+  const h = setup(DesGame, 4, { turnSec: 0 }).g; const [q, u, , v] = h.order; h.count.set(v, 0); h.out.push(v); h.hits.set(v, 5); assert.equal(h.getPrivateStateFor(v).ghost.canBack, false);
+  h.handleAction(v, 'bet', { id: q }); h.turnId = q; h.dice = new Map(h.alive().map((id) => [id, [6]])); h.handleAction(q, 'bid', { count: 3, face: 2 }); h.handleAction(u, 'liar'); assert.deepEqual(h.result.right, [v]); assert.deepEqual(h.result.back, []); h.cleanup();
+  const f = setup(DesGame, 3, { turnSec: 0 }).g; const [x, y, z] = f.order; f.count.set(z, 0); f.out.push(z); f.hits.set(z, 2); f.count.set(y, 1); f.dice = new Map([[x, [6, 6]], [y, [6]]]);
+  f.handleAction(z, 'bet', { id: y }); f.turnId = y; f.handleAction(y, 'bid', { count: 3, face: 2 }); f.handleAction(x, 'liar'); assert.deepEqual(f.result.back, []); f._resume(x); assert.equal(f.phase, 'GAME_OVER'); assert.equal(f.places()[0], x); f.cleanup();
+  assert.ok(room && ids && e);
+});

@@ -5,11 +5,14 @@ import { oneOf, yes } from '../kit/settings.js';
  * Dés menteurs : chacun cache ses dés et annonce « il y a au moins N dés de valeur F sur la table ».
  * On surenchérit, ou on crie « Menteur ! » (ou « Pile ! » si on pense que l'annonce est exacte).
  * Les 1 sont des jokers. Celui qui se trompe perd un dé ; le dernier qui a des dés gagne.
+ * Les éliminés parient à chaque manche sur celui qui va perdre un dé : deux bons paris, et ils reviennent (réglable).
  * BID → REVEAL → BID … → GAME_OVER
  */
 const TURN_SECS = [0, 20, 30, 45, 60, 90];
-const REVEAL_MS = 14_000;
-const DEFAULTS = { dice: 0, turnSec: 45, wild: true, exact: true, loss: 'un', gain: 'reprend', memory: true };
+const REVEAL_MS = 20_000; // les dés se comptent un par un avant le verdict
+const BACK_AT = 2;          // bons paris pour revenir avec un dé, une seule fois
+const FINAL = 3;            // à trois, c'est la finale : plus personne ne revient
+const DEFAULTS = { dice: 0, turnSec: 45, wild: true, exact: true, loss: 'un', gain: 'reprend', memory: true, ghosts: 'reviennent' };
 
 /** Nombre minimum pour annoncer la valeur `face` après l'annonce `last`. */
 export function minCount(last, face, wild) {
@@ -23,7 +26,7 @@ export function minCount(last, face, wild) {
 export const countFace = (all, face, wild) => all.filter((d) => d === face || (wild && face !== 1 && d === 1)).length;
 
 /** À beaucoup, 5 dés chacun font durer la partie une demi-heure. */
-export const autoDice = (n) => (n <= 3 ? 5 : n <= 5 ? 4 : 3);
+export const autoDice = (n) => (n <= 3 ? 5 : n <= 5 ? 4 : n <= 8 ? 3 : 2);
 
 export class DesGame extends TableGame {
   static id = 'des';
@@ -32,7 +35,7 @@ export class DesGame extends TableGame {
   static maxPlayers = 12;
   static teams = { solo: true };
   static teamUnit = 'dés';
-  static live = ['turnSec', 'exact', 'loss', 'gain', 'memory'];
+  static live = ['turnSec', 'exact', 'loss', 'gain', 'memory', 'ghosts'];
 
   static getOptionsManifest() { return { defaults: DEFAULTS, turnSecs: TURN_SECS, maxPlayers: DesGame.maxPlayers }; }
 
@@ -46,6 +49,7 @@ export class DesGame extends TableGame {
       loss: oneOf(o.loss, ['un', 'ecart'], DEFAULTS.loss),        // celui qui se trompe perd un dé, ou autant que l'écart
       gain: oneOf(o.gain, ['reprend', 'autres'], DEFAULTS.gain),  // « Pile ! » juste : on reprend un dé, ou tous les autres en perdent un
       memory: yes(o.memory, DEFAULTS.memory),                     // les annonces précédentes restent affichées
+      ghosts: oneOf(o.ghosts, ['parient', 'reviennent', 'regardent'], DEFAULTS.ghosts), // ce que font les éliminés
     };
   }
 
@@ -55,7 +59,7 @@ export class DesGame extends TableGame {
     this._clear();
   }
 
-  _clear() { this.order = []; this.count = new Map(); this.dice = new Map(); this.turnId = null; this.bid = null; this.bids = []; this.result = null; this.out = []; this.round = 0; this.endsAt = null; }
+  _clear() { this.order = []; this.count = new Map(); this.dice = new Map(); this.turnId = null; this.bid = null; this.bids = []; this.result = null; this.out = []; this.round = 0; this.endsAt = null; this.bets = new Map(); this.hits = new Map(); this.backs = new Set(); this.stats = new Map(); }
 
   start() {
     this.resetTable();
@@ -79,7 +83,7 @@ export class DesGame extends TableGame {
 
   _roll(first) {
     this.round += 1;
-    this.bid = null; this.bids = []; this.result = null;
+    this.bid = null; this.bids = []; this.result = null; this.bets = new Map();
     this.dice = new Map(this.alive().map((id) => [id, Array.from({ length: this.count.get(id) }, () => 1 + Math.floor(Math.random() * 6)).sort((a, b) => a - b)]));
     this.turnId = this.count.get(first) > 0 ? first : this._after(first);
     this._arm();
@@ -111,6 +115,14 @@ export class DesGame extends TableGame {
     this.room.emitGameState();
   }
 
+  /** Un éliminé, encore là, qui peut parier sur la manche. */
+  isGhost(id) { return this.options.ghosts !== 'regardent' && this.order.includes(id) && !this.count.get(id) && this.alive().length > 1; }
+
+  /** Revenir en finale volerait la victoire à ceux qui ont tenu jusque-là. */
+  _backOpen() { return this.options.ghosts === 'reviennent' && this.alive().length > FINAL && !this.oneSideLeft(this.alive()); }
+
+  _stat(id, k) { const x = this.stats.get(id) || { lies: 0, caught: 0, exact: 0 }; x[k] += 1; this.stats.set(id, x); }
+
   _call(pid, exact) {
     this.clearAllTimers();
     this.endsAt = null;
@@ -123,13 +135,21 @@ export class DesGame extends TableGame {
     } else loser = exact || real >= this.bid.count ? pid : this.bid.id;
     // l'écart entre l'annonce et la réalité coûte plus cher si l'hôte l'a voulu
     const lost = loser && this.options.loss === 'ecart' ? Math.max(1, Math.min(this.count.get(loser), Math.abs(real - this.bid.count))) : 1;
-    for (const id of loser ? [loser] : others) {
+    // pour les titres de la fin : mensonges passés sans se faire prendre, menteurs attrapés, « Pile ! » réussis
+    for (const b of this.bids.slice(0, -1)) if (countFace(all, b.face, this.options.wild) < b.count) this._stat(b.id, 'lies');
+    if (exact && !loser) this._stat(pid, 'exact'); else if (!exact && loser === this.bid.id) this._stat(pid, 'caught');
+    const losers = loser ? [loser] : others;
+    const right = [...this.bets].filter(([id, x]) => this.isGhost(id) && losers.includes(x)).map(([id]) => id);
+    for (const id of losers) {
       this.count.set(id, this.count.get(id) - (loser ? lost : 1));
       if (this.count.get(id) === 0) this.out.push(id);
     }
     if (gain) this.count.set(gain, this.count.get(gain) + 1);
     const eliminated = !!loser && this.count.get(loser) === 0;
-    this.result = { callerId: pid, exact, bid: this.bid, real, loserId: loser, lost, gainId: gain, othersLose: others.length > 0, eliminated };
+    for (const id of right) this.hits.set(id, (this.hits.get(id) || 0) + 1);
+    const back = this._backOpen() ? right.filter((id) => this.hits.get(id) >= BACK_AT && !this.backs.has(id)) : [];
+    for (const id of back) { this.backs.add(id); this.count.set(id, 1); this.out = this.out.filter((x) => x !== id); }
+    this.result = { callerId: pid, exact, bid: this.bid, real, loserId: loser, lost, gainId: gain, othersLose: others.length > 0, eliminated, right, back };
     this.room.broadcast('game:event', { type: 'dice', payload: { ok: loser !== pid } });
     const next = loser || pid;
     this.until(REVEAL_MS, () => this._resume(next));
@@ -173,12 +193,30 @@ export class DesGame extends TableGame {
       if (type === 'liar' && this.bid) return this._call(pid, false);
       if (type === 'exact' && this.bid && this.options.exact) return this._call(pid, true);
     }
+    if (type === 'bet' && this.phase === 'BID' && this.isGhost(pid)) {
+      if (!this.alive().includes(payload?.id)) return undefined;
+      this.bets.set(pid, payload.id);
+      return this.room.emitGameState();
+    }
     if (type === 'next' && this.phase === 'REVEAL' && (this.isHost(pid) || pid === this.nextFirst)) return this._resume(this.nextFirst);
     if (type === 'skip' && this.isHost(pid) && this.phase === 'BID') return this._auto();
   }
 
   /** Du vainqueur au premier éliminé. */
   places() { return [...this.alive().sort((a, b) => this.count.get(b) - this.count.get(a)), ...[...this.out].reverse()]; }
+
+  /** Les titres de la fin. */
+  _awards() {
+    const best = (val) => { const list = this.order.map((id) => ({ id, n: val(id) || 0 })); const n = Math.max(0, ...list.map((x) => x.n)); return n ? { ids: list.filter((x) => x.n === n).map((x) => x.id), n } : null; };
+    return { liar: best((id) => this.stats.get(id)?.lies), hunter: best((id) => this.stats.get(id)?.caught), exact: best((id) => this.stats.get(id)?.exact), ghost: best((id) => this.hits.get(id)) };
+  }
+
+  /** Le maître du jeu sait si l'annonce tient. */
+  getMasterState() {
+    if (this.phase !== 'BID' || !this.bid) return {};
+    const n = countFace([...this.dice.values()].flat(), this.bid.face, this.options.wild);
+    return { gmInfo: [{ label: 'En vrai', text: `${n} dé${n > 1 ? 's' : ''} de valeur ${this.bid.face}. L'annonce est ${n >= this.bid.count ? 'vraie' : 'fausse'}.` }] };
+  }
 
   getPublicState() {
     const show = this.phase === 'REVEAL';
@@ -191,9 +229,14 @@ export class DesGame extends TableGame {
       mins: this.phase === 'BID' ? [1, 2, 3, 4, 5, 6].map((f) => minCount(this.bid, f, this.options.wild)) : null,
       result: show ? this.result : null,
       nextFirst: show ? this.nextFirst : null,
+      average: this.phase === 'BID' ? Math.round(this.total() / (this.options.wild ? 3 : 6)) : null, // de chaque valeur, en moyenne
+      backAt: BACK_AT,
       ranking: this.phase === 'GAME_OVER' ? this.places().map((id) => this.person(id)) : null,
+      awards: this.phase === 'GAME_OVER' ? this._awards() : null,
     };
   }
 
-  getPrivateStateFor(pid) { return { seated: this.order.includes(pid), dice: this.phase === 'GAME_OVER' ? [] : this.dice.get(pid) || [] }; }
+  getPrivateStateFor(pid) {
+    return { seated: this.order.includes(pid), dice: this.phase === 'GAME_OVER' ? [] : this.dice.get(pid) || [], ghost: this.isGhost(pid) ? { bet: this.bets.get(pid) || null, hits: this.hits.get(pid) || 0, canBack: this._backOpen() && !this.backs.has(pid) } : null };
+  }
 }

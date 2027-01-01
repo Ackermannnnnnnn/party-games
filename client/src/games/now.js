@@ -199,10 +199,11 @@ export const NOW = {
     if (!few.length || few.length > 3) return say('Alors, d\'accord ? Expliquez-vous.');
     return few.includes(id) ? you(few.length > 1 ? 'Vous êtes peu nombreux : défendez votre choix.' : 'Tu es seul contre tous : défends ton choix.') : say(`${and(who(few))}, ${few.length > 1 ? 'expliquez-vous' : 'explique-toi'} !`);
   },
-  des: ({ p, id, name }) => {
-    if (p.phase !== 'BID') return p.phase === 'REVEAL' ? say('On compte les dés de toute la table.') : null;
+  des: ({ p, v, id, name, tv }) => {
+    if (p.phase !== 'BID' || tv) return null; // l'annonce et le tour sont déjà écrits en grand
+    if (v.ghost) return v.ghost.bet ? say(`Tu paries que ${name(v.ghost.bet)} perd un dé.`) : you('Plus de dés ! Parie sur celui qui va en perdre un.');
     if (p.turnId !== id) return say(`Au tour de ${name(p.turnId)}.`);
-    return you(p.bid ? 'Annonce plus que lui, ou crie « Menteur ! ».' : 'Combien de dés identiques sur toute la table ? Annonce.');
+    return you(p.bid ? 'Monte plus haut, ou crie « Menteur ! ».' : 'Combien de dés identiques sur toute la table ? Annonce.');
   },
 };
 

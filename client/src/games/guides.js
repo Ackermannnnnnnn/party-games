@@ -297,6 +297,7 @@ export const GUIDES = {
       ['Le suivant monte, ou crie « Menteur ! »', 'Monter : plus de dés, ou une valeur plus haute.'],
       ['On montre tous les dés', 'L\'annonce était fausse : celui qui l\'a faite perd un dé. Elle était vraie : c\'est celui qui a crié.'],
       c.o.exact !== false && ['« Pile ! »', 'Tu crois que le nombre est exact ? Si c\'est vrai, tu reprends un dé. Sinon, tu en perds un.'],
+      c.o.ghosts !== 'regardent' && ['Éliminé ? Tu paries', `À chaque manche, devine qui va perdre un dé.${c.o.ghosts === 'parient' ? '' : ' Deux bons paris, et tu reviens avec un dé, une seule fois. À trois joueurs, c\'est la finale : plus de retour.'}`],
     ]),
     win: c.teams ? 'La dernière équipe qui a encore des dés gagne.' : 'Le dernier qui a encore des dés gagne.',
   }),
