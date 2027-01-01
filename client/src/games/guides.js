@@ -272,9 +272,10 @@ export const GUIDES = {
       ['Une phrase vraie, avec un trou', 'Par exemple : « Au Japon, il existe un musée du ______. »'],
       ['Invente une fausse réponse', 'Assez crédible pour que les autres y croient.'],
       ['Toutes les réponses s\'affichent, mélangées', 'La vraie est dedans. Vote pour celle que tu crois vraie.'],
+      ['Les menteurs sont démasqués', 'Un bluff à la fois : qui y a cru, puis qui l\'a écrit. La vérité arrive en dernier.'],
       c.teams > 0 && ['En équipe', 'Tu vois le bluff de tes coéquipiers : inutile de voter pour lui. Les piéger ne rapporte rien.'],
     ]),
-    win: `${c.o.truthPts || 2} point${(c.o.truthPts || 2) > 1 ? 's' : ''} si tu trouves la vérité, ${c.o.trapPts || 1} point${(c.o.trapPts || 1) > 1 ? 's' : ''} par joueur piégé.${teamPoints(c)}`,
+    win: `${c.o.truthPts || 2} point${(c.o.truthPts || 2) > 1 ? 's' : ''} si tu trouves la vérité, ${c.o.trapPts || 1} point${(c.o.trapPts || 1) > 1 ? 's' : ''} par joueur piégé.${c.o.final > 1 ? ' À la dernière question, tout compte double.' : ''}${teamPoints(c)}`,
   }),
 
   quidenous: (c) => ({

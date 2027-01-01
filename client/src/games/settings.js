@@ -88,7 +88,7 @@ export const SETTINGS = {
     ],
   },
   bluff: {
-    defaults: { rounds: 8, writeSec: 60, voteSec: 45, fill: 4, truthPts: 2, trapPts: 1 },
+    defaults: { rounds: 8, writeSec: 60, voteSec: 45, fill: 4, truthPts: 2, trapPts: 1, final: 1 },
     fields: [
       { k: 'rounds', label: 'Manches', items: num(3, 5, 8, 12, 20) },
       { k: 'writeSec', label: 'Temps pour inventer', items: sec(30, 45, 60, 90, 120), live: true },
@@ -96,6 +96,7 @@ export const SETTINGS = {
       { k: 'fill', label: 'Réponses proposées au minimum', note: 'Le jeu ajoute de fausses réponses pour y arriver.', items: [[0, 'Que les nôtres'], [4, '4'], [5, '5'], [6, '6']], more: true, live: true },
       { k: 'truthPts', label: 'Trouver la vérité', items: [[1, '1 point'], [2, '2 points'], [3, '3 points']], more: true, live: true },
       { k: 'trapPts', label: 'Piéger quelqu\'un', items: [[1, '1 point'], [2, '2 points'], [3, '3 points']], more: true, live: true },
+      { k: 'final', label: 'Dernière question', items: [[1, 'Normale'], [2, 'Points doublés']], more: true, live: true },
     ],
   },
   quidenous: {

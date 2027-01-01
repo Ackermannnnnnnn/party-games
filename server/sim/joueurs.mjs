@@ -125,11 +125,13 @@ function talk(g, type, t, key, payload) {
   const chatting = Date.now() - s.at < s.len;
   return { live: chatting, busy: chatting ? set(all(g)) : set([]), acts: chatting ? [] : [next(g, type, [2, 6], `${key}!`, payload)] };
 }
-drivers.bluff = (g) => {
-  const p = g.getPublicState();
-  if (g.phase === 'WRITE') return { live: true, busy: set(all(g)), acts: here(g).filter((id) => !p.doneIds.includes(id)).map((id) => ({ pid: id, type: 'lie', t: [18, 42], key: `w${p.round}${id}`, payload: { text: `Un truc ${Math.floor(R() * 1e6)}` } })) };
-  if (g.phase === 'VOTE') return { live: true, busy: set(all(g)), acts: here(g).filter((id) => !p.doneIds.includes(id)).map((id) => ({ pid: id, type: 'vote', t: [5, 14], key: `v${p.round}${id}`, run: (q) => { const mine = g.getPrivateStateFor(q).mine; const c = p.choices.map((_, i) => i).filter((i) => i !== mine); g.handleAction(q, 'vote', { i: pick(c) }); } })) };
-  if (g.phase === 'REVEAL') return talk(g, 'next', [9, 18], `r${p.round}`);
+drivers.bluff = (g, x) => {
+  const p = g.getPublicState(); const m = x.memo;
+  // de vrais bluffs : les fausses pistes d'autres questions, pour avoir des réponses de toutes les formes
+  if (g.phase === 'WRITE') return { live: true, busy: set(all(g)), acts: here(g).filter((id) => !p.doneIds.includes(id)).map((id) => ({ pid: id, type: 'lie', t: [14, 46], key: `w${p.round}${id}`, run: (q) => { g.handleAction(q, 'lie', { text: m.lies?.[p.round]?.[q] || pick(pick(g.deck).decoys) }); if (!g.lies.has(q)) g.handleAction(q, 'lie', { text: `un machin ${Math.floor(R() * 99)}` }); } })) };
+  if (g.phase === 'VOTE') return { live: true, busy: set(all(g)), acts: here(g).filter((id) => !p.doneIds.includes(id)).map((id) => ({ pid: id, type: 'vote', t: [6, 24], key: `v${p.round}${id}`, run: (q) => { const v = g.getPrivateStateFor(q); const c = p.choices.map((_, i) => i).filter((i) => i !== v.mine && !v.mates.includes(i)); const t = g.choices.findIndex((y) => y.truth); g.handleAction(q, 'vote', { i: R() < 0.25 ? t : pick(c) }); } })) };
+  if (g.phase === 'REVEAL' && !p.shown) return { live: true, busy: set(all(g)), acts: [] };
+  if (g.phase === 'REVEAL') return talk(g, 'next', [6, 15], `r${p.round}`);
   return { over: g.phase === 'GAME_OVER' };
 };
 drivers.des = (g) => {

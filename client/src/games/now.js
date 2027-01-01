@@ -181,7 +181,9 @@ export const NOW = {
     if (lineup && lineup.of[id] !== lineup.of[p.drawerId]) return early ? say('Son équipe cherche d\'abord.') : you(together ? 'Volez le mot : criez vos réponses !' : 'Vole le mot : écris ta réponse !');
     return you(together ? 'C\'est quoi, ce dessin ? Crie tes réponses.' : 'C\'est quoi, ce dessin ? Écris tes réponses.');
   },
-  bluff: ({ p, v }) => {
+  bluff: ({ p, v, tv, watching }) => {
+    if (tv) return null; // la télé l'écrit déjà en grand
+    if (watching) return p.phase === 'WRITE' ? lead('Lis la phrase à voix haute. Ils inventent.') : p.phase === 'VOTE' ? lead('Lis toutes les réponses à voix haute, sur le même ton.') : null;
     if (p.phase === 'WRITE') return v.myLie ? say('Ton bluff est prêt. On attend les autres.') : you('Invente une fausse réponse pour piéger les autres.');
     if (p.phase === 'VOTE') return v.myVote !== null && v.myVote !== undefined ? say('Vote enregistré. On attend les autres.') : you('Laquelle est vraie ? Vote.');
     return null;

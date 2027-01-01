@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { historyStore } from '../src/history/history.js';
 import { DessinGame } from '../src/games/dessin/DessinGame.js';
-import { BluffGame, norm } from '../src/games/bluff/BluffGame.js';
+import { BluffGame, fit, norm, same } from '../src/games/bluff/BluffGame.js';
 import { FACTS } from '../src/games/bluff/facts.js';
 import { QuiDeNousGame } from '../src/games/quidenous/QuiDeNousGame.js';
 import { PREFERE, QUI } from '../src/games/quidenous/questions.js';
@@ -16,7 +16,7 @@ historyStore.add = () => {};
 const setup = (Game, n, opts = {}) => { const r = makeRoom(n); r.room.startGame(Game, opts); return { ...r, g: r.room.gameInstance }; };
 
 test('Bluff : contenus corrects', () => {
-  assert.ok(FACTS.length >= 85);
+  assert.ok(FACTS.length >= 170);
   assert.equal(new Set(FACTS.map((f) => f.text)).size, FACTS.length);
   for (const f of FACTS) {
     assert.equal(f.text.split('___').length, 2, f.text);
@@ -32,8 +32,8 @@ test('Bluff : vérité refusée, bluffs identiques regroupés, points', () => {
   g.fact = { id: 'x', text: 'Un ___.', answer: 'le miel', decoys: ['la soupe', 'le thé', 'le savon'], also: ['du nectar'] };
   g.handleAction(ids[0], 'lie', { text: 'Du miel' }); g.handleAction(ids[0], 'lie', { text: 'nectar' });
   assert.equal(g.lies.size, 0); assert.equal(sent.filter((m) => m.data?.code === 'TRUTH').length, 2);
-  g.handleAction(ids[0], 'lie', { text: 'Une brique' }); g.handleAction(ids[1], 'lie', { text: 'des briques' });
-  g.handleAction(ids[2], 'lie', { text: 'la brique' });
+  g.handleAction(ids[0], 'lie', { text: 'Une brique' }); g.handleAction(ids[1], 'lie', { text: 'des tuiles' });
+  g.handleAction(ids[2], 'lie', { text: 'des briques' });
   assert.ok(!JSON.stringify(g.getPublicState()).includes('brique'));
   g.handleAction(ids[3], 'lie', { text: 'un clou' });
   assert.equal(g.phase, 'VOTE');
@@ -46,6 +46,31 @@ test('Bluff : vérité refusée, bluffs identiques regroupés, points', () => {
   assert.deepEqual(ids.map((id) => g.scores.get(id)), [4, 0, 2, 1]);
   for (let k = 0; g.phase !== 'GAME_OVER' && k < 50; k++) g.handleAction(ids[0], 'next');
   assert.equal(g.phase, 'GAME_OVER'); g.cleanup();
+});
+
+test('Bluff : rien ne trahit la vérité, puis les bluffs sont démasqués un par un', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const f = { text: 'Une guerre contre des ___.', answer: 'émeus', also: [] };
+  assert.equal(fit('des lapins', f), 'lapins'); assert.equal(fit('les poules', f), 'poules'); assert.equal(fit('lapins', f), 'lapins'); assert.equal(fit('des', f), 'des');
+  assert.equal(fit('un homard', { text: 'Il promenait ___.', answer: 'un ours' }), 'un homard'); assert.equal(fit('la bière', { text: 'Des mots pour parler de ___.', answer: 'la neige' }), 'la bière'); assert.equal(fit('en bois', { text: 'Il est en ___.', answer: 'verre' }), 'bois');
+  assert.ok(same('sirop d\'erabl', 'sirop d\'érable')); assert.ok(same('les carottes', 'carotte')); assert.ok(!same('costumes', 'coutumes')); assert.ok(!same('chat', 'chaton')); assert.ok(!same('bouches', 'mouches'));
+  for (const x of FACTS) for (const d of x.decoys) assert.ok(![x.answer, ...x.also].some((a) => same(a, d)), `${x.text} : ${d}`);
+  const { g, ids } = setup(BluffGame, 4, { rounds: 3, fill: 6 });
+  assert.ok(g.fact.decoys.includes(g.getPublicState().example));
+  g.fact = { id: 'x', text: 'Un ___.', answer: 'miel', decoys: ['thé', 'savon', 'cirage'], also: [] }; g.example = 'thé';
+  ['clou', 'vase', 'pneu', 'trou'].forEach((text, i) => g.handleAction(ids[i], 'lie', { text }));
+  assert.equal(g.choices.length, 6); assert.ok(!g.choices.some((c) => c.text === 'thé'), 'l\'exemple ne sert pas de piège');
+  const at = (text) => g.choices.findIndex((c) => c.text === text); assert.equal(g.getMasterState().authors[at('miel')], 'LA VRAIE RÉPONSE'); assert.ok(!g.getMasterState().gmInfo);
+  g.handleAction(ids[0], 'vote', { i: at('vase') }); g.handleAction(ids[1], 'vote', { i: at('clou') }); g.handleAction(ids[2], 'vote', { i: at('clou') }); g.handleAction(ids[3], 'vote', { i: at('miel') });
+  const pub = () => g.getPublicState(); assert.equal(g.phase, 'REVEAL'); assert.deepEqual(g.getMasterState(), {}); assert.equal(pub().spot, null); assert.equal(pub().answer, null); assert.ok(pub().ranking.every((r) => r.score === 0)); assert.ok(!JSON.stringify(pub().choices).includes('truth'));
+  t.mock.timers.tick(2600); assert.equal(pub().spot.text, 'vase'); assert.deepEqual(pub().spot.votes, [ids[0]]);
+  t.mock.timers.tick(5100); assert.equal(pub().spot.text, 'clou'); assert.equal(pub().spot.votes.length, 2); assert.equal(pub().answer, null);
+  t.mock.timers.tick(5100); assert.equal(pub().answer, 'miel'); assert.equal(pub().spot, null); assert.equal(pub().gains[ids[0]], 2); assert.equal(pub().ranking[0].score, 2);
+  g.handleAction(ids[0], 'next'); assert.equal(g.phase, 'WRITE'); g._vote(); g._reveal(); assert.ok(pub().shown, 'sans vote, la vérité tout de suite');
+  g.handleAction(ids[0], 'next'); g.handleAction(ids[0], 'next'); g.handleAction(ids[0], 'next'); g.handleAction(ids[0], 'next'); assert.equal(g.phase, 'GAME_OVER');
+  assert.deepEqual(pub().liars, { ids: [ids[0]], n: 2 }); assert.deepEqual(pub().finders, { ids: [ids[3]], n: 1 }); assert.equal(pub().best.text, 'clou'); g.cleanup();
+  const d = setup(BluffGame, 3, { rounds: 3, final: 2 }); const h = d.g; assert.equal(h.factor, 1); h.round = 3; assert.equal(h.factor, 2);
+  h._vote(); h.handleAction(d.ids[0], 'vote', { i: h.choices.findIndex((c) => c.truth) }); h._reveal(); assert.equal(h.scores.get(d.ids[0]), 4); h.cleanup();
 });
 
 test('Bluff : un départ ne bloque pas la manche', () => {
