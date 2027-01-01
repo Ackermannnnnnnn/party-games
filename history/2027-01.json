@@ -1,5 +1,993 @@
 [
  {
+  "id": "2027-01-01-ddecda4d",
+  "game": "petitbac",
+  "label": "Petit Bac",
+  "room": "V4YUTN",
+  "startedAt": 1798769203933,
+  "endedAt": 1798769448509,
+  "durationSec": 245,
+  "host": "Mo",
+  "players": [
+   {
+    "pseudo": "Mo",
+    "avatar": "walter"
+   },
+   {
+    "pseudo": "Mehdi",
+    "avatar": "photo:720b60d21841a9ee"
+   },
+   {
+    "pseudo": "Souli",
+    "avatar": "photo:a87212ff92881544"
+   },
+   {
+    "pseudo": "Ness",
+    "avatar": "photo:422553e0fe6ee53d"
+   },
+   {
+    "pseudo": "Leila",
+    "avatar": "photo:66c98c84aa53a7e2"
+   },
+   {
+    "pseudo": "Chamsou",
+    "avatar": "photo:a147441419bb9071"
+   }
+  ],
+  "winner": "Mehdi",
+  "ranking": [
+   {
+    "rank": 1,
+    "pseudo": "Mehdi",
+    "avatar": "photo:720b60d21841a9ee",
+    "score": 160,
+    "detail": null
+   },
+   {
+    "rank": 2,
+    "pseudo": "Chamsou",
+    "avatar": "photo:a147441419bb9071",
+    "score": 140,
+    "detail": null
+   },
+   {
+    "rank": 3,
+    "pseudo": "Mo",
+    "avatar": "walter",
+    "score": 135,
+    "detail": null
+   },
+   {
+    "rank": 4,
+    "pseudo": "Leila",
+    "avatar": "photo:66c98c84aa53a7e2",
+    "score": 120,
+    "detail": null
+   },
+   {
+    "rank": 5,
+    "pseudo": "Souli",
+    "avatar": "photo:a87212ff92881544",
+    "score": 110,
+    "detail": null
+   },
+   {
+    "rank": 6,
+    "pseudo": "Ness",
+    "avatar": "photo:422553e0fe6ee53d",
+    "score": 85,
+    "detail": null
+   }
+  ],
+  "recap": {
+   "rounds": [
+    {
+     "round": 1,
+     "letter": "J",
+     "result": {
+      "Mo": {
+       "perCategory": {
+        "prenom": {
+         "value": "Jordan",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        },
+        "pays": {
+         "value": "Jordanie",
+         "valid": true,
+         "reason": "",
+         "duplicate": true,
+         "points": 5
+        },
+        "animal": {
+         "value": "Jaguar",
+         "valid": true,
+         "reason": "",
+         "duplicate": true,
+         "points": 5
+        },
+        "objet": {
+         "value": "Jupe",
+         "valid": true,
+         "reason": "",
+         "duplicate": true,
+         "points": 5
+        },
+        "ville": {
+         "value": "Jodogne",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        },
+        "marque": {
+         "value": "Jaguar",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        }
+       },
+       "total": 55,
+       "fullClear": true
+      },
+      "Mehdi": {
+       "perCategory": {
+        "prenom": {
+         "value": "Jonathan",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        },
+        "pays": {
+         "value": "Jordanie",
+         "valid": true,
+         "reason": "",
+         "duplicate": true,
+         "points": 5
+        },
+        "animal": {
+         "value": "Jaguar",
+         "valid": true,
+         "reason": "",
+         "duplicate": true,
+         "points": 5
+        },
+        "objet": {
+         "value": "Jouet",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        },
+        "ville": {
+         "value": "Jumet",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        },
+        "marque": {
+         "value": "Jeep",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        }
+       },
+       "total": 60,
+       "fullClear": true
+      },
+      "Souli": {
+       "perCategory": {
+        "prenom": {
+         "value": "Jamal",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        },
+        "pays": {
+         "value": "Jordanie",
+         "valid": true,
+         "reason": "",
+         "duplicate": true,
+         "points": 5
+        },
+        "animal": {
+         "value": "",
+         "valid": false,
+         "reason": "empty",
+         "duplicate": false,
+         "points": 0
+        },
+        "objet": {
+         "value": "",
+         "valid": false,
+         "reason": "empty",
+         "duplicate": false,
+         "points": 0
+        },
+        "ville": {
+         "value": "",
+         "valid": false,
+         "reason": "empty",
+         "duplicate": false,
+         "points": 0
+        },
+        "marque": {
+         "value": "Jott",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        }
+       },
+       "total": 25,
+       "fullClear": false
+      },
+      "Ness": {
+       "perCategory": {
+        "prenom": {
+         "value": "Justine",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        },
+        "pays": {
+         "value": "Jamaïque",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        },
+        "animal": {
+         "value": "Jaguar",
+         "valid": true,
+         "reason": "",
+         "duplicate": true,
+         "points": 5
+        },
+        "objet": {
+         "value": "",
+         "valid": false,
+         "reason": "empty",
+         "duplicate": false,
+         "points": 0
+        },
+        "ville": {
+         "value": "J",
+         "valid": false,
+         "reason": "too-short",
+         "duplicate": false,
+         "points": 0
+        },
+        "marque": {
+         "value": "Ji",
+         "valid": false,
+         "reason": "challenged",
+         "duplicate": false,
+         "points": 0
+        }
+       },
+       "total": 25,
+       "fullClear": false
+      },
+      "Leila": {
+       "perCategory": {
+        "prenom": {
+         "value": "Julie",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        },
+        "pays": {
+         "value": "Japon",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        },
+        "animal": {
+         "value": "Jaguar",
+         "valid": true,
+         "reason": "",
+         "duplicate": true,
+         "points": 5
+        },
+        "objet": {
+         "value": "Jante",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        },
+        "ville": {
+         "value": "",
+         "valid": false,
+         "reason": "empty",
+         "duplicate": false,
+         "points": 0
+        },
+        "marque": {
+         "value": "",
+         "valid": false,
+         "reason": "empty",
+         "duplicate": false,
+         "points": 0
+        }
+       },
+       "total": 35,
+       "fullClear": false
+      },
+      "Chamsou": {
+       "perCategory": {
+        "prenom": {
+         "value": "Javier",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        },
+        "pays": {
+         "value": "J",
+         "valid": false,
+         "reason": "too-short",
+         "duplicate": false,
+         "points": 0
+        },
+        "animal": {
+         "value": "Jaguar",
+         "valid": true,
+         "reason": "",
+         "duplicate": true,
+         "points": 5
+        },
+        "objet": {
+         "value": "Jupe",
+         "valid": true,
+         "reason": "",
+         "duplicate": true,
+         "points": 5
+        },
+        "ville": {
+         "value": "J",
+         "valid": false,
+         "reason": "too-short",
+         "duplicate": false,
+         "points": 0
+        },
+        "marque": {
+         "value": "Ju",
+         "valid": false,
+         "reason": "challenged",
+         "duplicate": false,
+         "points": 0
+        }
+       },
+       "total": 20,
+       "fullClear": false
+      }
+     }
+    },
+    {
+     "round": 2,
+     "letter": "R",
+     "result": {
+      "Mo": {
+       "perCategory": {
+        "prenom": {
+         "value": "René",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        },
+        "pays": {
+         "value": "Roumanie",
+         "valid": true,
+         "reason": "",
+         "duplicate": true,
+         "points": 5
+        },
+        "animal": {
+         "value": "Renard",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        },
+        "objet": {
+         "value": "R",
+         "valid": false,
+         "reason": "too-short",
+         "duplicate": false,
+         "points": 0
+        },
+        "ville": {
+         "value": "Rabat",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        },
+        "marque": {
+         "value": "Rols royce",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        }
+       },
+       "total": 45,
+       "fullClear": false
+      },
+      "Mehdi": {
+       "perCategory": {
+        "prenom": {
+         "value": "Raoul",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        },
+        "pays": {
+         "value": "Russie",
+         "valid": true,
+         "reason": "",
+         "duplicate": true,
+         "points": 5
+        },
+        "animal": {
+         "value": "Rat",
+         "valid": true,
+         "reason": "",
+         "duplicate": true,
+         "points": 5
+        },
+        "objet": {
+         "value": "Rasoir",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        },
+        "ville": {
+         "value": "Rotterdam",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        },
+        "marque": {
+         "value": "Rolex",
+         "valid": true,
+         "reason": "",
+         "duplicate": true,
+         "points": 5
+        }
+       },
+       "total": 55,
+       "fullClear": true
+      },
+      "Souli": {
+       "perCategory": {
+        "prenom": {
+         "value": "Rayan",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        },
+        "pays": {
+         "value": "Roumanie",
+         "valid": true,
+         "reason": "",
+         "duplicate": true,
+         "points": 5
+        },
+        "animal": {
+         "value": "Rat",
+         "valid": true,
+         "reason": "",
+         "duplicate": true,
+         "points": 5
+        },
+        "objet": {
+         "value": "Roue",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        },
+        "ville": {
+         "value": "Rochefort",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        },
+        "marque": {
+         "value": "Ralph Laurent",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        }
+       },
+       "total": 60,
+       "fullClear": true
+      },
+      "Ness": {
+       "perCategory": {
+        "prenom": {
+         "value": "Rania",
+         "valid": true,
+         "reason": "",
+         "duplicate": true,
+         "points": 5
+        },
+        "pays": {
+         "value": "Roumanie",
+         "valid": true,
+         "reason": "",
+         "duplicate": true,
+         "points": 5
+        },
+        "animal": {
+         "value": "Ra",
+         "valid": false,
+         "reason": "challenged",
+         "duplicate": false,
+         "points": 0
+        },
+        "objet": {
+         "value": "Rate",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        },
+        "ville": {
+         "value": "Roremond",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        },
+        "marque": {
+         "value": "",
+         "valid": false,
+         "reason": "empty",
+         "duplicate": false,
+         "points": 0
+        }
+       },
+       "total": 30,
+       "fullClear": false
+      },
+      "Leila": {
+       "perCategory": {
+        "prenom": {
+         "value": "Rachid",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        },
+        "pays": {
+         "value": "Roumanie",
+         "valid": true,
+         "reason": "",
+         "duplicate": true,
+         "points": 5
+        },
+        "animal": {
+         "value": "Rat",
+         "valid": true,
+         "reason": "",
+         "duplicate": true,
+         "points": 5
+        },
+        "objet": {
+         "value": "Rateau",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        },
+        "ville": {
+         "value": "Roubaix",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        },
+        "marque": {
+         "value": "Rolex",
+         "valid": true,
+         "reason": "",
+         "duplicate": true,
+         "points": 5
+        }
+       },
+       "total": 55,
+       "fullClear": true
+      },
+      "Chamsou": {
+       "perCategory": {
+        "prenom": {
+         "value": "Rania",
+         "valid": true,
+         "reason": "",
+         "duplicate": true,
+         "points": 5
+        },
+        "pays": {
+         "value": "Russie",
+         "valid": true,
+         "reason": "",
+         "duplicate": true,
+         "points": 5
+        },
+        "animal": {
+         "value": "Rinocerose",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        },
+        "objet": {
+         "value": "Rampe",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        },
+        "ville": {
+         "value": "Rouen",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        },
+        "marque": {
+         "value": "Range rover",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        }
+       },
+       "total": 60,
+       "fullClear": true
+      }
+     }
+    },
+    {
+     "round": 3,
+     "letter": "T",
+     "result": {
+      "Mo": {
+       "perCategory": {
+        "prenom": {
+         "value": "Thierry",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        },
+        "pays": {
+         "value": "Tanzanie",
+         "valid": true,
+         "reason": "",
+         "duplicate": true,
+         "points": 5
+        },
+        "animal": {
+         "value": "Tortue",
+         "valid": true,
+         "reason": "",
+         "duplicate": true,
+         "points": 5
+        },
+        "objet": {
+         "value": "Tente",
+         "valid": true,
+         "reason": "",
+         "duplicate": true,
+         "points": 5
+        },
+        "ville": {
+         "value": "T",
+         "valid": false,
+         "reason": "too-short",
+         "duplicate": false,
+         "points": 0
+        },
+        "marque": {
+         "value": "Toyota",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        }
+       },
+       "total": 35,
+       "fullClear": false
+      },
+      "Mehdi": {
+       "perCategory": {
+        "prenom": {
+         "value": "Thibaut",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        },
+        "pays": {
+         "value": "Turquie",
+         "valid": true,
+         "reason": "",
+         "duplicate": true,
+         "points": 5
+        },
+        "animal": {
+         "value": "T",
+         "valid": false,
+         "reason": "too-short",
+         "duplicate": false,
+         "points": 0
+        },
+        "objet": {
+         "value": "Tuyau",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        },
+        "ville": {
+         "value": "Tokyo",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        },
+        "marque": {
+         "value": "Tom ford",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        }
+       },
+       "total": 45,
+       "fullClear": false
+      },
+      "Souli": {
+       "perCategory": {
+        "prenom": {
+         "value": "Tarek",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        },
+        "pays": {
+         "value": "",
+         "valid": false,
+         "reason": "empty",
+         "duplicate": false,
+         "points": 0
+        },
+        "animal": {
+         "value": "Tortue",
+         "valid": true,
+         "reason": "",
+         "duplicate": true,
+         "points": 5
+        },
+        "objet": {
+         "value": "Tatamis",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        },
+        "ville": {
+         "value": "",
+         "valid": false,
+         "reason": "empty",
+         "duplicate": false,
+         "points": 0
+        },
+        "marque": {
+         "value": "",
+         "valid": false,
+         "reason": "empty",
+         "duplicate": false,
+         "points": 0
+        }
+       },
+       "total": 25,
+       "fullClear": false
+      },
+      "Ness": {
+       "perCategory": {
+        "prenom": {
+         "value": "Tawsen",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        },
+        "pays": {
+         "value": "Turquie",
+         "valid": true,
+         "reason": "",
+         "duplicate": true,
+         "points": 5
+        },
+        "animal": {
+         "value": "",
+         "valid": false,
+         "reason": "empty",
+         "duplicate": false,
+         "points": 0
+        },
+        "objet": {
+         "value": "Trousse",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        },
+        "ville": {
+         "value": "Tubize",
+         "valid": true,
+         "reason": "",
+         "duplicate": true,
+         "points": 5
+        },
+        "marque": {
+         "value": "",
+         "valid": false,
+         "reason": "empty",
+         "duplicate": false,
+         "points": 0
+        }
+       },
+       "total": 30,
+       "fullClear": false
+      },
+      "Leila": {
+       "perCategory": {
+        "prenom": {
+         "value": "Tifany",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        },
+        "pays": {
+         "value": "Tanzanie",
+         "valid": true,
+         "reason": "",
+         "duplicate": true,
+         "points": 5
+        },
+        "animal": {
+         "value": "T",
+         "valid": false,
+         "reason": "too-short",
+         "duplicate": false,
+         "points": 0
+        },
+        "objet": {
+         "value": "Tirelire",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        },
+        "ville": {
+         "value": "Tubize",
+         "valid": true,
+         "reason": "",
+         "duplicate": true,
+         "points": 5
+        },
+        "marque": {
+         "value": "",
+         "valid": false,
+         "reason": "empty",
+         "duplicate": false,
+         "points": 0
+        }
+       },
+       "total": 30,
+       "fullClear": false
+      },
+      "Chamsou": {
+       "perCategory": {
+        "prenom": {
+         "value": "Tania",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        },
+        "pays": {
+         "value": "Turquie",
+         "valid": true,
+         "reason": "",
+         "duplicate": true,
+         "points": 5
+        },
+        "animal": {
+         "value": "Truie",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        },
+        "objet": {
+         "value": "Tente",
+         "valid": true,
+         "reason": "",
+         "duplicate": true,
+         "points": 5
+        },
+        "ville": {
+         "value": "Tunis",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        },
+        "marque": {
+         "value": "Tamaris",
+         "valid": true,
+         "reason": "",
+         "duplicate": false,
+         "points": 10
+        }
+       },
+       "total": 60,
+       "fullClear": true
+      }
+     }
+    }
+   ]
+  },
+  "options": {
+   "categoryIds": [
+    "prenom",
+    "pays",
+    "animal",
+    "objet",
+    "ville",
+    "marque"
+   ],
+   "customCategories": [],
+   "nbRounds": 5,
+   "timePerRoundSec": 60,
+   "catSec": 10,
+   "validationMode": "collective",
+   "stopMode": "anyFull",
+   "hardLetters": false,
+   "stopSec": 3,
+   "samePts": 5,
+   "solo": false,
+   "fullBonus": 10
+  }
+ },
+ {
   "id": "2027-01-01-e9b7f0ef",
   "game": "quidenous",
   "label": "Qui de nous ?",
