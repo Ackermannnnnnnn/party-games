@@ -1,0 +1,121 @@
+[
+ {
+  "id": "2027-01-01-53614546",
+  "game": "mimes",
+  "label": "Mimes et mots",
+  "room": "V4YUTN",
+  "startedAt": 1798764108452,
+  "endedAt": 1798765084377,
+  "durationSec": 976,
+  "host": "Mo",
+  "players": [
+   {
+    "pseudo": "Mo",
+    "avatar": "walter"
+   },
+   {
+    "pseudo": "Mehdi",
+    "avatar": "photo:720b60d21841a9ee"
+   },
+   {
+    "pseudo": "Souli",
+    "avatar": "photo:a87212ff92881544"
+   },
+   {
+    "pseudo": "Ness",
+    "avatar": "photo:422553e0fe6ee53d"
+   },
+   {
+    "pseudo": "Leila",
+    "avatar": "photo:66c98c84aa53a7e2"
+   },
+   {
+    "pseudo": "Chamsou",
+    "avatar": "photo:a147441419bb9071"
+   }
+  ],
+  "winner": "Équipe rouge (Mo, Leila, Chamsou)",
+  "ranking": [
+   {
+    "rank": 1,
+    "pseudo": "Mo",
+    "avatar": "walter",
+    "score": 28,
+    "detail": "Équipe rouge",
+    "win": true
+   },
+   {
+    "rank": 2,
+    "pseudo": "Leila",
+    "avatar": "photo:66c98c84aa53a7e2",
+    "score": 28,
+    "detail": "Équipe rouge",
+    "win": true
+   },
+   {
+    "rank": 3,
+    "pseudo": "Chamsou",
+    "avatar": "photo:a147441419bb9071",
+    "score": 28,
+    "detail": "Équipe rouge",
+    "win": true
+   },
+   {
+    "rank": 4,
+    "pseudo": "Mehdi",
+    "avatar": "photo:720b60d21841a9ee",
+    "score": 22,
+    "detail": "Équipe bleu",
+    "win": false
+   },
+   {
+    "rank": 5,
+    "pseudo": "Souli",
+    "avatar": "photo:a87212ff92881544",
+    "score": 22,
+    "detail": "Équipe bleu",
+    "win": false
+   },
+   {
+    "rank": 6,
+    "pseudo": "Ness",
+    "avatar": "photo:422553e0fe6ee53d",
+    "score": 22,
+    "detail": "Équipe bleu",
+    "win": false
+   }
+  ],
+  "recap": {
+   "teams": [
+    {
+     "color": "rouge",
+     "rounds": [
+      28
+     ]
+    },
+    {
+     "color": "bleu",
+     "rounds": [
+      22
+     ]
+    }
+   ]
+  },
+  "options": {
+   "teams": 2,
+   "turnSec": 45,
+   "cards": 15,
+   "modes": [
+    "mime"
+   ],
+   "same": false,
+   "categories": [],
+   "laps": 2,
+   "bonus": 15,
+   "passes": -1,
+   "faults": "rien",
+   "judge": "joueur",
+   "kind": "tout"
+  }
+ }
+]
