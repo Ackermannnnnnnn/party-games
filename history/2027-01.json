@@ -1,5 +1,182 @@
 [
  {
+  "id": "2027-01-01-2377bff0",
+  "game": "quisuisje",
+  "label": "Qui suis-je ?",
+  "room": "V4YUTN",
+  "startedAt": 1798767742643,
+  "endedAt": 1798768812774,
+  "durationSec": 1070,
+  "host": "Mo",
+  "players": [
+   {
+    "pseudo": "Mo",
+    "avatar": "walter"
+   },
+   {
+    "pseudo": "Mehdi",
+    "avatar": "photo:720b60d21841a9ee"
+   },
+   {
+    "pseudo": "Souli",
+    "avatar": "photo:a87212ff92881544"
+   },
+   {
+    "pseudo": "Ness",
+    "avatar": "photo:422553e0fe6ee53d"
+   },
+   {
+    "pseudo": "Leila",
+    "avatar": "photo:66c98c84aa53a7e2"
+   },
+   {
+    "pseudo": "Chamsou",
+    "avatar": "photo:a147441419bb9071"
+   }
+  ],
+  "winner": "Mehdi, Leila",
+  "ranking": [
+   {
+    "rank": 1,
+    "pseudo": "Mehdi",
+    "avatar": "photo:720b60d21841a9ee",
+    "score": 10,
+    "detail": null,
+    "win": true
+   },
+   {
+    "rank": 2,
+    "pseudo": "Leila",
+    "avatar": "photo:66c98c84aa53a7e2",
+    "score": 10,
+    "detail": null,
+    "win": true
+   },
+   {
+    "rank": 3,
+    "pseudo": "Ness",
+    "avatar": "photo:422553e0fe6ee53d",
+    "score": 7,
+    "detail": null,
+    "win": false
+   },
+   {
+    "rank": 4,
+    "pseudo": "Chamsou",
+    "avatar": "photo:a147441419bb9071",
+    "score": 7,
+    "detail": null,
+    "win": false
+   },
+   {
+    "rank": 5,
+    "pseudo": "Mo",
+    "avatar": "walter",
+    "score": 4,
+    "detail": null,
+    "win": false
+   },
+   {
+    "rank": 6,
+    "pseudo": "Souli",
+    "avatar": "photo:a87212ff92881544",
+    "score": 4,
+    "detail": null,
+    "win": false
+   }
+  ],
+  "recap": {
+   "mode": "En équipes",
+   "events": [
+    {
+     "round": 1,
+     "text": "Manche 1"
+    },
+    {
+     "text": "Mo était « Autruche » · pas trouvé",
+     "accent": false
+    },
+    {
+     "text": "Mehdi était « Faucon » · 37 s",
+     "accent": true
+    },
+    {
+     "text": "Ness était « Boîte de nuit » · 112 s",
+     "accent": false
+    },
+    {
+     "round": 2,
+     "text": "Manche 2"
+    },
+    {
+     "text": "Souli était « Caméléon » · 80 s",
+     "accent": false
+    },
+    {
+     "text": "Leila était « Usine » · 117 s",
+     "accent": false
+    },
+    {
+     "text": "Chamsou était « Albert Einstein » · 78 s",
+     "accent": true
+    },
+    {
+     "round": 3,
+     "text": "Manche 3"
+    },
+    {
+     "text": "Mo était « Son Goku » · 47 s",
+     "accent": false
+    },
+    {
+     "text": "Mehdi était « Léopard » · 24 s",
+     "accent": true
+    },
+    {
+     "text": "Chamsou était « Bouclier » · pas trouvé",
+     "accent": false
+    },
+    {
+     "round": 4,
+     "text": "Manche 4"
+    },
+    {
+     "text": "Souli était « Big Ben » · pas trouvé",
+     "accent": false
+    },
+    {
+     "text": "Leila était « Abeille » · 42 s",
+     "accent": true
+    },
+    {
+     "text": "Ness était « Iron Man » · 53 s",
+     "accent": false
+    }
+   ]
+  },
+  "options": {
+   "format": "fixe",
+   "pace": "chrono",
+   "laps": 2,
+   "decks": [
+    "connus",
+    "gens",
+    "animaux",
+    "metiers",
+    "lieux",
+    "objets"
+   ],
+   "picker": "app",
+   "maxSec": 120,
+   "hints": "normal",
+   "points": "places",
+   "answerers": "equipe",
+   "swaps": 2,
+   "showKind": true,
+   "oral": true
+  }
+ },
+ {
   "id": "2027-01-01-c8d7a7d9",
   "game": "quisuisje",
   "label": "Qui suis-je ?",
