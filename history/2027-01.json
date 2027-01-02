@@ -1,5 +1,55 @@
 [
  {
+  "id": "2027-01-02-1eb84d90",
+  "game": "des",
+  "label": "Dés menteurs",
+  "room": "V2JNBW",
+  "startedAt": 1798849880136,
+  "endedAt": 1798850106091,
+  "durationSec": 226,
+  "host": "Mehdi",
+  "players": [
+   {
+    "pseudo": "Mehdi",
+    "avatar": "img:perso/joker"
+   },
+   {
+    "pseudo": "Fafa",
+    "avatar": "img:perso/scarlet-witch"
+   }
+  ],
+  "winner": "Fafa",
+  "ranking": [
+   {
+    "rank": 1,
+    "pseudo": "Fafa",
+    "avatar": "img:perso/scarlet-witch",
+    "score": null,
+    "detail": null
+   },
+   {
+    "rank": 2,
+    "pseudo": "Mehdi",
+    "avatar": "img:perso/joker",
+    "score": null,
+    "detail": null
+   }
+  ],
+  "recap": {
+   "rounds": 8
+  },
+  "options": {
+   "dice": 0,
+   "turnSec": 45,
+   "wild": true,
+   "exact": true,
+   "loss": "un",
+   "gain": "reprend",
+   "memory": true,
+   "ghosts": "reviennent"
+  }
+ },
+ {
   "id": "2027-01-02-06719ab7",
   "game": "bombparty",
   "label": "BombParty",
