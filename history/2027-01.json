@@ -1,5 +1,59 @@
 [
  {
+  "id": "2027-01-02-06719ab7",
+  "game": "bombparty",
+  "label": "BombParty",
+  "room": "V2JNBW",
+  "startedAt": 1798849690742,
+  "endedAt": 1798849727368,
+  "durationSec": 37,
+  "host": "Mehdi",
+  "players": [
+   {
+    "pseudo": "Mehdi",
+    "avatar": "img:perso/joker"
+   },
+   {
+    "pseudo": "Fafa",
+    "avatar": "img:perso/scarlet-witch"
+   }
+  ],
+  "winner": "Mehdi",
+  "ranking": [
+   {
+    "rank": 1,
+    "pseudo": "Mehdi",
+    "avatar": "img:perso/joker",
+    "score": null,
+    "detail": "2 mot(s) · plus long : concombre"
+   },
+   {
+    "rank": 2,
+    "pseudo": "Fafa",
+    "avatar": "img:perso/scarlet-witch",
+    "score": null,
+    "detail": "1 mot(s) · plus long : nule"
+   }
+  ],
+  "recap": {
+   "rounds": 2,
+   "wordsUsed": 3
+  },
+  "options": {
+   "lives": 2,
+   "difficulty": "normal",
+   "fuse": "normal",
+   "minTurn": 5,
+   "promptLife": 2,
+   "minLen": 0,
+   "bonus": true,
+   "order": "cercle",
+   "shrink": false,
+   "check": "ecrit",
+   "oral": false
+  }
+ },
+ {
   "id": "2027-01-02-aa30a559",
   "game": "bombparty",
   "label": "BombParty",
