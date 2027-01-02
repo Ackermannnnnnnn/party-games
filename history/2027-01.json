@@ -1,5 +1,187 @@
 [
  {
+  "id": "2027-01-02-02a7d436",
+  "game": "quiz",
+  "label": "Quiz culture G",
+  "room": "YNSHRX",
+  "startedAt": 1798849336498,
+  "endedAt": 1798849544392,
+  "durationSec": 208,
+  "host": "Mehdi",
+  "players": [
+   {
+    "pseudo": "Mehdi",
+    "avatar": "img:perso/joker"
+   },
+   {
+    "pseudo": "Fafa",
+    "avatar": "img:perso/scarlet-witch"
+   }
+  ],
+  "winner": "Mehdi",
+  "ranking": [
+   {
+    "rank": 1,
+    "pseudo": "Mehdi",
+    "avatar": "img:perso/joker",
+    "score": 1520,
+    "detail": "10 bonne(s) réponse(s)"
+   },
+   {
+    "rank": 2,
+    "pseudo": "Fafa",
+    "avatar": "img:perso/scarlet-witch",
+    "score": 1315,
+    "detail": "9 bonne(s) réponse(s)"
+   }
+  ],
+  "recap": {
+   "questions": [
+    {
+     "question": "Comment s'appelle notre galaxie ?",
+     "answer": "La Voie lactée",
+     "category": "espace",
+     "found": [
+      "Mehdi",
+      "Fafa"
+     ]
+    },
+    {
+     "question": "Combien de notes dans la gamme musicale occidentale ?",
+     "answer": "7",
+     "category": "musique",
+     "found": [
+      "Fafa"
+     ]
+    },
+    {
+     "question": "Qui est le dieu grec de la mer ?",
+     "answer": "Poséidon",
+     "category": "mythologie",
+     "found": [
+      "Fafa"
+     ]
+    },
+    {
+     "question": "Quelle est la planète la plus proche du Soleil ?",
+     "answer": "Mercure",
+     "category": "espace",
+     "found": [
+      "Mehdi",
+      "Fafa"
+     ]
+    },
+    {
+     "question": "Quelle ville abrite la Sagrada Família ?",
+     "answer": "Barcelone",
+     "category": "monuments",
+     "found": []
+    },
+    {
+     "question": "Quelle spécialité liégeoise est faite avec du sucre perlé ?",
+     "answer": "La gaufre de Liège",
+     "category": "belgique",
+     "found": [
+      "Mehdi",
+      "Fafa"
+     ]
+    },
+    {
+     "question": "Quel est le point faible d'Achille ?",
+     "answer": "Son talon",
+     "category": "mythologie",
+     "found": [
+      "Mehdi"
+     ]
+    },
+    {
+     "question": "Quel monument est à Rio de Janeiro ?",
+     "answer": "Christ Rédempteur",
+     "category": "culture",
+     "found": [
+      "Mehdi"
+     ]
+    },
+    {
+     "question": "Que veut dire « prendre ses jambes à son cou » ?",
+     "answer": "S'enfuir en courant",
+     "category": "langue",
+     "found": [
+      "Mehdi",
+      "Fafa"
+     ]
+    },
+    {
+     "question": "Quel film parle de jouets vivants ?",
+     "answer": "Toy Story",
+     "category": "cinema",
+     "found": [
+      "Mehdi",
+      "Fafa"
+     ]
+    },
+    {
+     "question": "Dans Pac-Man, que mange le héros ?",
+     "answer": "Des pac-gommes",
+     "category": "jeuxvideo",
+     "found": [
+      "Fafa"
+     ]
+    },
+    {
+     "question": "Que veut dire « tomber dans les pommes » ?",
+     "answer": "S'évanouir",
+     "category": "langue",
+     "found": [
+      "Mehdi",
+      "Fafa"
+     ]
+    },
+    {
+     "question": "Quel chanteur est surnommé \"le King\" ?",
+     "answer": "Elvis Presley",
+     "category": "musique",
+     "found": [
+      "Mehdi"
+     ]
+    },
+    {
+     "question": "Qui est le roi des dieux dans la mythologie grecque ?",
+     "answer": "Zeus",
+     "category": "mythologie",
+     "found": []
+    },
+    {
+     "question": "Comment appelle-t-on des œufs battus et cuits à la poêle, souvent pliés ?",
+     "answer": "Une omelette",
+     "category": "cuisine",
+     "found": [
+      "Mehdi"
+     ]
+    }
+   ]
+  },
+  "options": {
+   "categories": [],
+   "difficulty": "easy",
+   "nbQuestions": 15,
+   "timePerQuestionSec": 20,
+   "hardcoreMode": false,
+   "battleRoyaleMode": false,
+   "jokers": true,
+   "speed": true,
+   "streak": true,
+   "malus": 0,
+   "revealSec": 7,
+   "lives": 1,
+   "buzzer": false,
+   "buzzSec": 10,
+   "showQ": "maitre",
+   "worth": "niveau",
+   "buzzMalus": 0
+  }
+ },
+ {
   "id": "2027-01-02-716cf30e",
   "game": "quiz",
   "label": "Quiz culture G",
