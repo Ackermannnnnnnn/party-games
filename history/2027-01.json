@@ -1,5 +1,190 @@
 [
  {
+  "id": "2027-01-02-5b96788d",
+  "game": "quiz",
+  "label": "Quiz culture G",
+  "room": "V2JNBW",
+  "startedAt": 1798850153170,
+  "endedAt": 1798850329591,
+  "durationSec": 176,
+  "host": "Mehdi",
+  "players": [
+   {
+    "pseudo": "Mehdi",
+    "avatar": "img:perso/joker"
+   },
+   {
+    "pseudo": "Fafa",
+    "avatar": "img:perso/scarlet-witch"
+   }
+  ],
+  "winner": "Mehdi",
+  "ranking": [
+   {
+    "rank": 1,
+    "pseudo": "Mehdi",
+    "avatar": "img:perso/joker",
+    "score": 3050,
+    "detail": "12 bonne(s) réponse(s)"
+   },
+   {
+    "rank": 2,
+    "pseudo": "Fafa",
+    "avatar": "img:perso/scarlet-witch",
+    "score": 1035,
+    "detail": "5 bonne(s) réponse(s)"
+   }
+  ],
+  "recap": {
+   "questions": [
+    {
+     "question": "Quel pays a pour capitale Brasilia ?",
+     "answer": "Brésil",
+     "category": "geo",
+     "found": [
+      "Mehdi",
+      "Fafa"
+     ]
+    },
+    {
+     "question": "Quel est le plus grand désert du monde ?",
+     "answer": "Antarctique",
+     "category": "geo",
+     "found": []
+    },
+    {
+     "question": "Que veut dire « se mettre sur son trente-et-un » ?",
+     "answer": "S'habiller élégamment",
+     "category": "langue",
+     "found": [
+      "Mehdi",
+      "Fafa"
+     ]
+    },
+    {
+     "question": "Quel jeu utilise des \"épées laser\" et l'univers Star Wars ?",
+     "answer": "Tous",
+     "category": "internet",
+     "found": []
+    },
+    {
+     "question": "Comment s'appelle la partie colorée de l'œil ?",
+     "answer": "L'iris",
+     "category": "corps",
+     "found": [
+      "Mehdi"
+     ]
+    },
+    {
+     "question": "Quel est ce drapeau ?",
+     "answer": "Égypte",
+     "category": "drapeaux",
+     "found": [
+      "Mehdi"
+     ]
+    },
+    {
+     "question": "Quel est ce drapeau ?",
+     "answer": "Suède",
+     "category": "drapeaux",
+     "found": [
+      "Mehdi",
+      "Fafa"
+     ]
+    },
+    {
+     "question": "Quel pays est le plus grand par superficie ?",
+     "answer": "Russie",
+     "category": "geo",
+     "found": [
+      "Mehdi"
+     ]
+    },
+    {
+     "question": "Quelle ville traverse les deux continents Europe et Asie ?",
+     "answer": "Istanbul",
+     "category": "geo",
+     "found": [
+      "Mehdi"
+     ]
+    },
+    {
+     "question": "Quel pays est entre la France et l'Espagne ?",
+     "answer": "Andorre",
+     "category": "geo",
+     "found": []
+    },
+    {
+     "question": "Quel est ce drapeau ?",
+     "answer": "Turquie",
+     "category": "drapeaux",
+     "found": [
+      "Mehdi",
+      "Fafa"
+     ]
+    },
+    {
+     "question": "Quel jeu Bethesda se passe en Tamriel ?",
+     "answer": "The Elder Scrolls",
+     "category": "internet",
+     "found": [
+      "Mehdi",
+      "Fafa"
+     ]
+    },
+    {
+     "question": "Quel groupe sanguin est dit « donneur universel » ?",
+     "answer": "O négatif",
+     "category": "corps",
+     "found": [
+      "Mehdi"
+     ]
+    },
+    {
+     "question": "Quel est le pays le plus peuplé du monde en 2024 ?",
+     "answer": "Inde",
+     "category": "geo",
+     "found": [
+      "Mehdi"
+     ]
+    },
+    {
+     "question": "Quel est le plus petit pays du monde ?",
+     "answer": "Vatican",
+     "category": "geo",
+     "found": [
+      "Mehdi"
+     ]
+    }
+   ]
+  },
+  "options": {
+   "categories": [
+    "geo",
+    "internet",
+    "drapeaux",
+    "corps",
+    "langue"
+   ],
+   "difficulty": "medium",
+   "nbQuestions": 15,
+   "timePerQuestionSec": 20,
+   "hardcoreMode": false,
+   "battleRoyaleMode": false,
+   "jokers": true,
+   "speed": true,
+   "streak": true,
+   "malus": 0,
+   "revealSec": 7,
+   "lives": 1,
+   "buzzer": false,
+   "buzzSec": 10,
+   "showQ": "maitre",
+   "worth": "niveau",
+   "buzzMalus": 0
+  }
+ },
+ {
   "id": "2027-01-02-1eb84d90",
   "game": "des",
   "label": "Dés menteurs",
