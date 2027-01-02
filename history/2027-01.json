@@ -1,5 +1,116 @@
 [
  {
+  "id": "2027-01-02-716cf30e",
+  "game": "quiz",
+  "label": "Quiz culture G",
+  "room": "YNSHRX",
+  "startedAt": 1798849194087,
+  "endedAt": 1798849294319,
+  "durationSec": 100,
+  "host": "Mehdi",
+  "players": [
+   {
+    "pseudo": "Mehdi",
+    "avatar": "img:perso/joker"
+   },
+   {
+    "pseudo": "Fafa",
+    "avatar": "img:perso/scarlet-witch"
+   }
+  ],
+  "winner": "Fafa",
+  "ranking": [
+   {
+    "rank": 1,
+    "pseudo": "Fafa",
+    "avatar": "img:perso/scarlet-witch",
+    "score": 995,
+    "detail": "5 bonne(s) réponse(s)"
+   },
+   {
+    "rank": 2,
+    "pseudo": "Mehdi",
+    "avatar": "img:perso/joker",
+    "score": 595,
+    "detail": "3 bonne(s) réponse(s)"
+   }
+  ],
+  "recap": {
+   "questions": [
+    {
+     "question": "Quel est le total des points sur deux faces opposées d'un dé ?",
+     "answer": "7",
+     "category": "famille",
+     "found": [
+      "Fafa"
+     ]
+    },
+    {
+     "question": "Quelle céréale utilise-t-on dans le couscous ?",
+     "answer": "Le blé",
+     "category": "famille",
+     "found": [
+      "Mehdi",
+      "Fafa"
+     ]
+    },
+    {
+     "question": "De quelle ville anglaise viennent les Beatles ?",
+     "answer": "Liverpool",
+     "category": "famille",
+     "found": []
+    },
+    {
+     "question": "Quelle est la capitale du Maroc ?",
+     "answer": "Rabat",
+     "category": "famille",
+     "found": [
+      "Mehdi",
+      "Fafa"
+     ]
+    },
+    {
+     "question": "Combien de dents a un adulte, dents de sagesse comprises ?",
+     "answer": "32",
+     "category": "famille",
+     "found": [
+      "Fafa"
+     ]
+    },
+    {
+     "question": "Combien font 7 fois 8 ?",
+     "answer": "56",
+     "category": "famille",
+     "found": [
+      "Mehdi",
+      "Fafa"
+     ]
+    }
+   ]
+  },
+  "options": {
+   "categories": [
+    "famille"
+   ],
+   "difficulty": "medium",
+   "nbQuestions": 15,
+   "timePerQuestionSec": 20,
+   "hardcoreMode": false,
+   "battleRoyaleMode": false,
+   "jokers": true,
+   "speed": true,
+   "streak": true,
+   "malus": 0,
+   "revealSec": 7,
+   "lives": 1,
+   "buzzer": false,
+   "buzzSec": 10,
+   "showQ": "maitre",
+   "worth": "niveau",
+   "buzzMalus": 0
+  }
+ },
+ {
   "id": "2027-01-01-ddecda4d",
   "game": "petitbac",
   "label": "Petit Bac",
