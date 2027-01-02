@@ -1,5 +1,89 @@
 [
  {
+  "id": "2027-01-02-c0380387",
+  "game": "quisuisje",
+  "label": "Qui suis-je ?",
+  "room": "DJ7TB3",
+  "startedAt": 1798852283938,
+  "endedAt": 1798852470708,
+  "durationSec": 187,
+  "host": "Mehdi",
+  "players": [
+   {
+    "pseudo": "Mehdi",
+    "avatar": "img:perso/joker"
+   },
+   {
+    "pseudo": "Fafa",
+    "avatar": "img:perso/scarlet-witch"
+   }
+  ],
+  "winner": "Fafa, Mehdi",
+  "ranking": [
+   {
+    "rank": 1,
+    "pseudo": "Fafa",
+    "avatar": "img:perso/scarlet-witch",
+    "score": 3,
+    "detail": null
+   },
+   {
+    "rank": 2,
+    "pseudo": "Mehdi",
+    "avatar": "img:perso/joker",
+    "score": 3,
+    "detail": null
+   }
+  ],
+  "recap": {
+   "mode": "Chacun pour soi",
+   "events": [
+    {
+     "round": 1,
+     "text": "Manche 1"
+    },
+    {
+     "text": "Fafa était « Mouette » · 65 s",
+     "accent": false
+    },
+    {
+     "text": "Mehdi était « Homard » · 51 s",
+     "accent": true
+    },
+    {
+     "round": 2,
+     "text": "Manche 2"
+    },
+    {
+     "text": "Fafa était « Mouche » · 20 s",
+     "accent": true
+    },
+    {
+     "text": "Mehdi était « Dauphin » · 39 s",
+     "accent": false
+    }
+   ]
+  },
+  "options": {
+   "format": "fixe",
+   "pace": "chrono",
+   "laps": 2,
+   "decks": [
+    "connus",
+    "gens",
+    "animaux"
+   ],
+   "picker": "app",
+   "maxSec": 90,
+   "hints": "normal",
+   "points": "places",
+   "answerers": "equipe",
+   "swaps": 2,
+   "showKind": true,
+   "oral": false
+  }
+ },
+ {
   "id": "2027-01-02-0328940e",
   "game": "whoisit",
   "label": "Qui est-ce ?",
