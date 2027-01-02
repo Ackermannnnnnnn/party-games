@@ -1,5 +1,149 @@
 [
  {
+  "id": "2027-01-02-0328940e",
+  "game": "whoisit",
+  "label": "Qui est-ce ?",
+  "room": "V2JNBW",
+  "startedAt": 1798851635057,
+  "endedAt": 1798851879156,
+  "durationSec": 244,
+  "host": "Mehdi",
+  "players": [
+   {
+    "pseudo": "Mehdi",
+    "avatar": "img:perso/joker"
+   },
+   {
+    "pseudo": "Fafa",
+    "avatar": "img:perso/scarlet-witch"
+   }
+  ],
+  "winner": "Fafa",
+  "ranking": [
+   {
+    "rank": 1,
+    "pseudo": "Fafa",
+    "avatar": "img:perso/scarlet-witch",
+    "score": 2,
+    "detail": null,
+    "win": true
+   },
+   {
+    "rank": 2,
+    "pseudo": "Mehdi",
+    "avatar": "img:perso/joker",
+    "score": 0,
+    "detail": null,
+    "win": false
+   }
+  ],
+  "recap": {
+   "mode": "Duel",
+   "events": [
+    {
+     "text": "Manche 1 : Mehdi contre Fafa",
+     "accent": false
+    },
+    {
+     "text": "Mehdi : Question posée à voix haute → oui (répondu par Fafa)"
+    },
+    {
+     "text": "Fafa : Question posée à voix haute → non (répondu par Mehdi)"
+    },
+    {
+     "text": "Mehdi : Question posée à voix haute → non (répondu par Fafa)"
+    },
+    {
+     "text": "Fafa : Question posée à voix haute → non (répondu par Mehdi)"
+    },
+    {
+     "text": "Mehdi : Question posée à voix haute → non (répondu par Fafa)"
+    },
+    {
+     "text": "Fafa : Question posée à voix haute → non (répondu par Mehdi)"
+    },
+    {
+     "text": "Mehdi : Question posée à voix haute → non (répondu par Fafa)"
+    },
+    {
+     "text": "Fafa : Question posée à voix haute → non (répondu par Mehdi)"
+    },
+    {
+     "text": "Mehdi : Question posée à voix haute → oui (répondu par Fafa)"
+    },
+    {
+     "text": "Fafa propose Hermione : bonne réponse !",
+     "accent": true,
+     "danger": false
+    },
+    {
+     "text": "Manche 2 : Mehdi contre Fafa",
+     "accent": false
+    },
+    {
+     "text": "Fafa : Question posée à voix haute → non (répondu par Mehdi)"
+    },
+    {
+     "text": "Mehdi : Question posée à voix haute → oui (répondu par Fafa)"
+    },
+    {
+     "text": "Fafa : Question posée à voix haute → oui (répondu par Mehdi)"
+    },
+    {
+     "text": "Mehdi : Question posée à voix haute → non (répondu par Fafa)"
+    },
+    {
+     "text": "Fafa : Question posée à voix haute → je ne sais pas (répondu par Mehdi)"
+    },
+    {
+     "text": "Fafa : Question posée à voix haute → je ne sais pas (répondu par Mehdi)"
+    },
+    {
+     "text": "Fafa : Question posée à voix haute → non (répondu par Mehdi)"
+    },
+    {
+     "text": "Mehdi : Question posée à voix haute → non (répondu par Fafa)"
+    },
+    {
+     "text": "Fafa : Question posée à voix haute → oui (répondu par Mehdi)"
+    },
+    {
+     "text": "Mehdi : Question posée à voix haute → non (répondu par Fafa)"
+    },
+    {
+     "text": "Fafa : Question posée à voix haute → je ne sais pas (répondu par Mehdi)"
+    },
+    {
+     "text": "Fafa : Question posée à voix haute → non (répondu par Mehdi)"
+    },
+    {
+     "text": "Mehdi : Question posée à voix haute → non (répondu par Fafa)"
+    },
+    {
+     "text": "Fafa propose Jack Sparrow : bonne réponse !",
+     "accent": true,
+     "danger": false
+    }
+   ]
+  },
+  "options": {
+   "mode": "duel",
+   "universes": [
+    "marvel",
+    "cinema"
+   ],
+   "boardSize": 24,
+   "questions": "both",
+   "wrongGuess": "skip",
+   "meneur": "app",
+   "rounds": 5,
+   "autoFlip": true,
+   "wins": 2,
+   "turnSec": 60,
+   "oral": true
+  }
+ },
+ {
   "id": "2027-01-02-5b96788d",
   "game": "quiz",
   "label": "Quiz culture G",
